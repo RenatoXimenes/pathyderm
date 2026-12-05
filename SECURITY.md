@@ -24,3 +24,13 @@ Only the latest version on `main` receives security fixes.
   role, model, tokens, latency, cost, and trace id.
 - Dependencies are pinned with `uv.lock`.
 - Google OAuth is disabled by default and requests read-only Drive access.
+
+
+## Code execution tool (`run_python`)
+
+The agent's `run_python` tool executes LLM-written Python in-process
+(`src/pathyderm/agents/sandbox.py`). Python-level sandboxes are not a hard
+security boundary: a prompt injected through an uploaded document could try
+to reach it. For that reason the tool is **disabled by default**. Enable it
+only on deployments you control by setting `ENABLE_CODE_EXECUTION=true`,
+and prefer running such deployments in an isolated container/network.

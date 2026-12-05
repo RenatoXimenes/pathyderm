@@ -245,7 +245,6 @@ const GraphFast: React.FC<GraphProps> = ({ data, folderId, onRefresh, physicsCon
     // Setup graphic data, tracking degrees and types manually to construct score inside component.
     const graphData = React.useMemo(() => {
         const startProcessing = performance.now();
-        console.log(`[PERF_LOG] GraphFast data mapped started...`);
 
         let maxDegree = 1;
         const degrees = new Map<string, number>();
@@ -304,7 +303,6 @@ const GraphFast: React.FC<GraphProps> = ({ data, folderId, onRefresh, physicsCon
         });
         
         const endProcessing = performance.now();
-        console.log(`[PERF_LOG] GraphFast data mapped finished in ${(endProcessing - startProcessing).toFixed(2)} ms.`);
         return { nodes, edges: links };
     }, [data]);
 

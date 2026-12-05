@@ -74,13 +74,10 @@ const UploadConfigModal: React.FC<ConfigModalProps> = ({ open, onClose, files, o
 
   useEffect(() => {
     if (open) {
-      console.log("UploadConfigModal: Fetching user settings...");
       // Fetch user settings to show current defaults
       userAPI.getAPISettings().then(res => {
-        console.log("UploadConfigModal: Settings response:", res);
         if (res.data) {
           const settings = res.data;
-          console.log("UploadConfigModal: Settings data:", settings);
 
           // Update Extraction Options
           setExtractionOptions(prev => {

@@ -244,7 +244,7 @@ async def delete_folder(
         .filter(Thread.folder_id == folder_id, Thread.user_id == current_user.id)
         .all()
     )
-    print(f"DEBUG: Found {len(threads)} threads in folder {folder_id} to delete.")
+    logger.debug(f"DEBUG: Found {len(threads)} threads in folder {folder_id} to delete.")
     for thread in threads:
         # We explicitly delete the thread.
         # Since 'chats' relationship has cascade="all, delete-orphan", SQLAlchemy should delete associated chats.

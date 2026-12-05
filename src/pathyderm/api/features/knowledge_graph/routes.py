@@ -1,4 +1,7 @@
+import logging
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import ORJSONResponse
@@ -304,7 +307,7 @@ async def get_knowledge_graph(
         knowledge_graph = rag.chunk_entity_relation_graph
 
         t_rag = time.perf_counter()
-        print(f"[PERF_BACKEND] RAG instance loaded in {t_rag - t_start:.4f}s")
+        logger.debug(f"[PERF_BACKEND] RAG instance loaded in {t_rag - t_start:.4f}s")
 
         # Convert NetworkX graph to our schema
         nodes = []
@@ -320,7 +323,7 @@ async def get_knowledge_graph(
             node_data_map = await knowledge_graph.get_all_nodes_data()
             node_ids = list(node_data_map.keys())
             t_nodes_fetched = time.perf_counter()
-            print(
+            logger.debug(
                 f"[PERF_BACKEND] Nodes fetched ({len(node_ids)}) in {t_nodes_fetched - t_rag:.4f}s"
             )
 
@@ -329,7 +332,7 @@ async def get_knowledge_graph(
                 (src, tgt, rel, data or {}) for (src, tgt, rel), data in raw_edges_dict.items()
             ]
             t_edges_fetched = time.perf_counter()
-            print(
+            logger.debug(
                 f"[PERF_BACKEND] Edges fetched ({len(edges_iter)}) in {t_edges_fetched - t_nodes_fetched:.4f}s"
             )
 
@@ -358,7 +361,7 @@ async def get_knowledge_graph(
                 node_data_map = {nid: nx_graph.nodes[nid] for nid in node_ids}
 
             t_nodes_fetched = time.perf_counter()
-            print(
+            logger.debug(
                 f"[PERF_BACKEND] Nodes fetched ({len(node_ids)}) in {t_nodes_fetched - t_rag:.4f}s"
             )
 
@@ -387,7 +390,7 @@ async def get_knowledge_graph(
                 ]
 
             t_edges_fetched = time.perf_counter()
-            print(
+            logger.debug(
                 f"[PERF_BACKEND] Edges fetched ({len(edges_source_iter)}) in {t_edges_fetched - t_nodes_fetched:.4f}s"
             )
 
@@ -413,7 +416,7 @@ async def get_knowledge_graph(
             )
 
         t_nodes_parsed = time.perf_counter()
-        print(f"[PERF_BACKEND] Nodes parsed in {t_nodes_parsed - t_edges_fetched:.4f}s")
+        logger.debug(f"[PERF_BACKEND] Nodes parsed in {t_nodes_parsed - t_edges_fetched:.4f}s")
 
         # Process edges
         seen_edges = set()
@@ -453,7 +456,7 @@ async def get_knowledge_graph(
             )
 
         t_edges_parsed = time.perf_counter()
-        print(f"[PERF_BACKEND] Edges parsed in {t_edges_parsed - t_edges_fetched:.4f}s")
+        logger.debug(f"[PERF_BACKEND] Edges parsed in {t_edges_parsed - t_edges_fetched:.4f}s")
 
         t_model_dump = time.perf_counter()
 
@@ -464,7 +467,7 @@ async def get_knowledge_graph(
 
         t_after_dump = time.perf_counter()
         size_mb = len(json_bytes) / (1024 * 1024)
-        print(
+        logger.debug(
             f"[PERF_BACKEND] orjson.dumps took {t_after_dump - t_model_dump:.4f}s. Payload Size: {size_mb:.2f} MB"
         )
 

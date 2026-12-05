@@ -1756,7 +1756,6 @@ const PromptDesignPage: React.FC = () => {
     };
 
     const handleCitationClick = useCallback((filename: string, page: string | number, chatId: string, index: number, lines?: string, instanceId?: string) => {
-        console.log("FORCE API CALL: handleCitationClick called", { citation: { filename, page, index, instanceId, lines } });
 
         // Resolve variable retrieval data for graph/sources
         let varRetrievalMeta: any = null;

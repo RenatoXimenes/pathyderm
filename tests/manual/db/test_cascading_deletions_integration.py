@@ -192,7 +192,7 @@ import os
 from sqlalchemy import select, text
 
 from pathyderm.kg.postgres import PostgresGraphStorage, PostgresKVStorage, PostgresVectorDBStorage
-from pathyderm.kg.postgres.models import GraphNode, RagDocument
+from pathyderm.kg.postgres.models import ChunkEmbedding, GraphNode, RagDocument
 
 
 async def test_cascading_delete():
@@ -251,7 +251,7 @@ async def test_cascading_delete():
             session.execute(select(RagDocument).where(RagDocument.id == doc_id)).first() is not None
         )
         chunk_exists = (
-            session.execute(select(VectorStore).where(VectorStore.doc_id == doc_id)).first()
+            session.execute(select(ChunkEmbedding).where(ChunkEmbedding.doc_id == doc_id)).first()
             is not None
         )
         node_exists = (
@@ -274,7 +274,7 @@ async def test_cascading_delete():
             session.execute(select(RagDocument).where(RagDocument.id == doc_id)).first() is not None
         )
         chunk_exists_after = (
-            session.execute(select(VectorStore).where(VectorStore.doc_id == doc_id)).first()
+            session.execute(select(ChunkEmbedding).where(ChunkEmbedding.doc_id == doc_id)).first()
             is not None
         )
         node_exists_after = (

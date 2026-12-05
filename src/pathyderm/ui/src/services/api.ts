@@ -205,7 +205,6 @@ export const chatAPI = {
 
                 // Check for termination events
                 if (event.type === 'session.idle' || event.type === 'session.error' || event.type === 'error' || event.type === 'done') {
-                  console.log('Stream termination event received:', event.type);
                   await reader.cancel();
                   return;
                 }
@@ -226,7 +225,6 @@ export const chatAPI = {
         }
       } catch (error: any) {
         if (error.name === 'AbortError') {
-          console.log('Stream aborted by user');
           throw error; // Re-throw to be caught by caller
         }
         console.error('Error reading stream:', error);

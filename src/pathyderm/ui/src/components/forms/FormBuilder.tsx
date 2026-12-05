@@ -110,7 +110,6 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
     const isDraggingRef = React.useRef(false); // Guard against double handleDragEnd
 
     const handleDragStart = (e: React.DragEvent, index: number) => {
-        console.log(`[DND] 🟢 DRAG START: index=${index}, field="${fields[index]?.label}"`);
         setDraggedItemIndex(index);
         draggedItemRef.current = index;
         isDraggingRef.current = true;
@@ -170,7 +169,6 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
      * Fix orphaned items that have fractional spans but are alone on their row.
      */
     const normalizeRows = (arr: any[]) => {
-        console.log('[DND] normalizeRows BEFORE:', arr.map((f, i) => `[${i}] ${f.label} span=${f.gridSpan || 12}`).join(' | '));
         let i = 0;
         while (i < arr.length) {
             // Sections always full width
@@ -193,28 +191,23 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
             }
 
             const rowCount = i - rowStart;
-            console.log(`[DND]   row [${rowStart}..${i - 1}] count=${rowCount} sum=${rowSum}`);
 
             // If a single item sits alone with a fractional span, expand it to full
             if (rowCount === 1 && (arr[rowStart].gridSpan || 12) < 12) {
-                console.log(`[DND]   → orphan "${arr[rowStart].label}" span ${arr[rowStart].gridSpan} → 12`);
                 arr[rowStart].gridSpan = 12;
             }
             // If two items sit on a row but their spans don't add up to 12, equalize
             else if (rowCount === 2 && rowSum !== 12) {
-                console.log(`[DND]   → equalize 2 items to 6+6`);
                 arr[rowStart].gridSpan = 6;
                 arr[rowStart + 1].gridSpan = 6;
             }
             // If three items on a row, equalize
             else if (rowCount === 3 && rowSum !== 12) {
-                console.log(`[DND]   → equalize 3 items to 4+4+4`);
                 arr[rowStart].gridSpan = 4;
                 arr[rowStart + 1].gridSpan = 4;
                 arr[rowStart + 2].gridSpan = 4;
             }
         }
-        console.log('[DND] normalizeRows AFTER:', arr.map((f, i) => `[${i}] ${f.label} span=${f.gridSpan || 12}`).join(' | '));
     };
 
     /**
@@ -240,11 +233,9 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
                 i++;
             }
             if (targetIdx >= rowStart && targetIdx < i) {
-                console.log(`[DND] findRow(${targetIdx}): row=[${rowStart},${i}) count=${i - rowStart}`);
                 return [rowStart, i];
             }
         }
-        console.log(`[DND] findRow(${targetIdx}): fallback single`);
         return [targetIdx, targetIdx + 1];
     };
 
@@ -256,11 +247,8 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
         const srcIndex = draggedItemRef.current;
         const pos = dragPositionRef.current;
 
-        console.log(`[DND] 🔵 DROP: src=${srcIndex} → target=${targetIndex}, pos="${pos}"`);
-        console.log(`[DND]   fields before:`, fields.map((f, i) => `[${i}]"${f.label}" span=${f.gridSpan || 12}`).join(' | '));
 
         if (srcIndex === null || srcIndex === targetIndex || pos === null) {
-            console.log(`[DND] ❌ DROP CANCELLED: srcIndex=${srcIndex}, targetIndex=${targetIndex}, pos=${pos}`);
             handleDragEnd();
             return;
         }
@@ -268,23 +256,19 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
         const newFields = fields.map(f => ({ ...f })); // deep copy each field
         const draggedItem = { ...newFields[srcIndex] };
 
-        console.log(`[DND]   dragged="${draggedItem.label}" (idx ${srcIndex}) → target="${newFields[targetIndex]?.label}" (idx ${targetIndex})`);
 
         // Remove from original position
         newFields.splice(srcIndex, 1);
 
         // Adjust target index after removal
         const tgt = srcIndex < targetIndex ? targetIndex - 1 : targetIndex;
-        console.log(`[DND]   adjusted target index: ${tgt} (src was ${srcIndex < targetIndex ? 'before' : 'at/after'} target)`);
 
         if (pos === 'left' || pos === 'right') {
             // ───── Column merge logic ─────
             const target = newFields[tgt];
-            console.log(`[DND]   SIDE DROP (${pos}) onto "${target?.label}"`);
 
             // Don't allow merging sections
             if (draggedItem.type === 'section' || target?.type === 'section') {
-                console.log(`[DND]   → section detected, converting to vertical reorder`);
                 toast.info('Section splitters cannot share columns.');
                 draggedItem.gridSpan = 12;
                 const ins = pos === 'left' ? tgt : tgt + 1;
@@ -293,14 +277,11 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
                 // How many items are already on the target's row?
                 const [rowStart, rowEnd] = findRow(newFields, tgt);
                 const rowCount = rowEnd - rowStart;
-                console.log(`[DND]   target row: [${rowStart},${rowEnd}) has ${rowCount} items`);
 
                 if (rowCount >= 3) {
-                    console.log(`[DND]   → row full, inserting below`);
                     draggedItem.gridSpan = 12;
                     newFields.splice(tgt + 1, 0, draggedItem);
                 } else if (rowCount === 2) {
-                    console.log(`[DND]   → 2→3 items, all get span 4`);
                     for (let r = rowStart; r < rowEnd; r++) {
                         newFields[r].gridSpan = 4;
                     }
@@ -308,7 +289,6 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
                     const ins = pos === 'left' ? tgt : tgt + 1;
                     newFields.splice(ins, 0, draggedItem);
                 } else {
-                    console.log(`[DND]   → 1→2 items, both get span 6`);
                     target.gridSpan = 6;
                     draggedItem.gridSpan = 6;
                     const ins = pos === 'left' ? tgt : tgt + 1;
@@ -317,7 +297,6 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
             }
         } else {
             // ───── Reorder logic (top/bottom) ─────
-            console.log(`[DND]   VERTICAL DROP (${pos})`);
             draggedItem.gridSpan = 12;
             const ins = pos === 'top' ? tgt : tgt + 1;
             newFields.splice(ins, 0, draggedItem);
@@ -326,7 +305,6 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
         // Normalize all rows to fix orphans
         normalizeRows(newFields);
 
-        console.log(`[DND] ✅ RESULT:`, newFields.map((f, i) => `[${i}]"${f.label}" span=${f.gridSpan || 12}`).join(' | '));
 
         setFields(newFields);
         setIsDirty(true);
@@ -335,7 +313,6 @@ const FormBuilder = forwardRef<FormBuilderRef, {}>((props, ref) => {
 
     const handleDragEnd = () => {
         if (!isDraggingRef.current) return; // Prevent double fire
-        console.log(`[DND] 🔴 DRAG END`);
         isDraggingRef.current = false;
         setDraggedItemIndex(null);
         draggedItemRef.current = null;
@@ -466,7 +443,6 @@ Additional rules:
                     const lastTarget = draggedOverRef.current;
                     const lastPos = dragPositionRef.current;
                     if (lastTarget !== null && lastPos !== null) {
-                        console.log(`[DND] 🔵 OUTER DROP — using last target=${lastTarget}, pos=${lastPos}`);
                         handleDrop(e, lastTarget);
                     } else {
                         handleDragEnd();
@@ -487,7 +463,6 @@ Additional rules:
                             e.preventDefault();
                             const lastTarget = draggedOverRef.current;
                             const lastPos = dragPositionRef.current;
-                            console.log(`[DND] 🔵 GRID DROP — using last target=${lastTarget}, pos=${lastPos}`);
                             if (lastTarget !== null && lastPos !== null) {
                                 handleDrop(e, lastTarget);
                             } else {

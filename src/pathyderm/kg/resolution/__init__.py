@@ -1,1 +1,1 @@
-from .entity_resolution import EntityResolutionPipeline
+from .entity_resolution import EntityResolutionPipeline as EntityResolutionPipeline

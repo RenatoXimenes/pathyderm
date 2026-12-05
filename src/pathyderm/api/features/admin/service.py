@@ -21,7 +21,6 @@ from .utils import (
 # Define constants here or import?
 # REPORTS_DIR etc are used.
 EVAL_SCRIPT = PROJECT_ROOT / "scripts" / "eval" / "eval_pathrag_scifact_beir.py"
-SUITE_SCRIPT = PROJECT_ROOT / "scripts" / "eval" / "run_benchmark_suite.py"
 RAGAS_SCRIPT = PROJECT_ROOT / "scripts" / "eval" / "eval_ragas.py"
 RAGAS_PYTHON = PROJECT_ROOT / ".venv-ragas" / "bin" / "python"
 

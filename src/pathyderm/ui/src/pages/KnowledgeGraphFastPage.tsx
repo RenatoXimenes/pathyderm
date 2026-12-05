@@ -93,7 +93,6 @@ const KnowledgeGraphFastPage: React.FC = () => {
     const fetchId = ++currentFetchIdRef.current;
     
     const startFetch = performance.now();
-    console.log(`[PERF_LOG] fetchGraph started for folder: ${selectedFolderId} (ID: ${fetchId})`);
     setLoading(true);
     setIsSearchResult(false);
     try {
@@ -102,21 +101,18 @@ const KnowledgeGraphFastPage: React.FC = () => {
       
       // If a newer fetch was started, discard this result to prevent double-renders
       if (fetchId !== currentFetchIdRef.current) {
-         console.log(`[PERF_LOG] Discarding stale fetch ${fetchId} in favor of ${currentFetchIdRef.current}`);
          return;
       }
       
       const rawJsonString = JSON.stringify(response.data);
       const sizeMB = (rawJsonString.length / 1024 / 1024).toFixed(3);
       
-      console.log(`[PERF_LOG] fetchGraph API Network response took ${(afterFetch - startFetch).toFixed(2)} ms. Payload Size: ${sizeMB} MB. Nodes: ${response.data.nodes?.length}, Edges: ${response.data.edges?.length}`);
       setGraphData(response.data);
     } catch (error) {
       console.error(error);
     } finally {
       if (fetchId === currentFetchIdRef.current) {
         const afterSetData = performance.now();
-        console.log(`[PERF_LOG] fetchGraph finished (React State Updated). Total time: ${(afterSetData - startFetch).toFixed(2)} ms`);
         setLoading(false);
       }
     }

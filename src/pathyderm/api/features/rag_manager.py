@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from pathyderm.db.orm import Folder, UserSettings
 from pathyderm.llm import (
     gemini_complete_if_cache,
+    gemini_embedding,
     openai_complete,
     openai_complete_if_cache,
     openai_embedding,
@@ -103,43 +104,6 @@ def get_user_rag_instance(
         folder = db.query(Folder).filter(Folder.id == folder_id, Folder.user_id == user_id).first()
         if not folder:
             raise ValueError(f"Folder {folder_id} not found or access denied")
-
-    # ... (omitted helper functions)
-
-    # ... (omitted API key retrieval logic)
-
-    # Create PathRAG instance with user's configuration
-    try:
-        logger.info(
-            f"DEBUG: Creating PathRAG instance. Provider: {provider}, Model: {model}, BaseURL: {base_url}"
-        )
-        logger.info(
-            f"Creating PathRAG instance for user {user_id} with LLM provider {provider} and Embedding provider {embedding_provider} (Namespace: {namespace})"
-        )
-        addon_params = {}
-        if entity_types_override:
-            addon_params["entity_types"] = entity_types_override
-        elif settings.entity_types:
-            addon_params["entity_types"] = _parse_entity_types(settings.entity_types)
-
-        # If namespace is provided, pass it to storage configs via addon_params or directly if PathRAG supports it.
-        # PathRAG constructor doesn't take 'namespace' directly, but it passes kwargs to storage?
-        # Let's check PathRAG.__init__ signature.
-        # Assuming PathRAG passes **kwargs to storage or we need to configure storage manually.
-        # Wait, PathRAG takes 'namespace' argument? Let's check PathRAG.py first.
-        # If not, we might need to pass it via storage config.
-
-        # Let's assume for now we can pass it, but I should verify PathRAG.py.
-        # Actually, looking at previous context, PathRAG seems to use namespace in storage.
-        # Let's check PathRAG.py signature in next step if needed.
-        # But for now, let's pass it if supported.
-
-        # Actually, I should verify PathRAG.py before applying this change to be sure.
-        pass
-    except Exception:
-        pass
-
-    # Helper function to clean Azure endpoint URL
 
     # Create wrapper functions that use user's API keys
     # PathRAG expects functions with signature: (prompt, system_prompt=None, history_messages=None, **kwargs)

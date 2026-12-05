@@ -1,7 +1,10 @@
 import csv
 import io
+import logging
 import re
 import xml.etree.ElementTree as ET
+
+logger = logging.getLogger(__name__)
 
 
 def _csv_string_to_rows(csv_string: str) -> list[list[str]]:
@@ -15,8 +18,8 @@ def xml_to_json(xml_file):
         tree = ET.parse(xml_file)
         root = tree.getroot()
 
-        print(f"Root element: {root.tag}")
-        print(f"Root attributes: {root.attrib}")
+        logger.debug(f"Root element: {root.tag}")
+        logger.debug(f"Root attributes: {root.attrib}")
 
         data = {"nodes": [], "edges": []}
         namespace = {"": "http://graphml.graphdrawing.org/xmlns"}
@@ -55,13 +58,13 @@ def xml_to_json(xml_file):
             }
             data["edges"].append(edge_data)
 
-        print(f"Found {len(data['nodes'])} nodes and {len(data['edges'])} edges")
+        logger.debug(f"Found {len(data['nodes'])} nodes and {len(data['edges'])} edges")
         return data
     except ET.ParseError as e:
-        print(f"Error parsing XML file: {e}")
+        logger.debug(f"Error parsing XML file: {e}")
         return None
     except Exception as e:
-        print(f"An error occurred: {e}")
+        logger.debug(f"An error occurred: {e}")
         return None
 
 

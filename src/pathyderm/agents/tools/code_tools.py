@@ -62,6 +62,17 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
     Documents are pre-loaded from the DB and injected as variables.
     """
     import asyncio
+    import os
+
+    if os.getenv("ENABLE_CODE_EXECUTION", "false").strip().lower() not in (
+        "1",
+        "true",
+        "yes",
+    ):
+        return (
+            "run_python is disabled on this deployment. "
+            "Set ENABLE_CODE_EXECUTION=true to enable it (see SECURITY.md)."
+        )
 
     code = kwargs.get("code", "")
     document_ids = kwargs.get("document_ids", [])

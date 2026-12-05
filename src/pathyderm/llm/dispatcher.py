@@ -35,16 +35,15 @@ logger = logging.getLogger(__name__)
 
 
 # ----------------------------------------------------------------------------
-# Provider resolution — placeholder until register is populated
+# Provider resolution
 # ----------------------------------------------------------------------------
 async def _resolve_provider(request: LLMRequest) -> tuple[str, str, Any]:
-    """Solve (provider_name, model_name, client) for the request.
+    """Resolve (provider_name, model_name, client) for the request.
 
-    Read from `pathrag.llm.registry`. If model_override is set, use.
-    Otherwise, consult setting_used.
+    Delegates to `pathyderm.llm.registry.resolve`, which reads the
+    request's model override or the configured setting.
     """
-    # TODO PR 10: implementar registry real. Por enquanto stub.
-    from pathyderm.llm.registry import resolve as registry_resolve  # type: ignore
+    from pathyderm.llm.registry import resolve as registry_resolve
 
     return await registry_resolve(request)
 

@@ -151,12 +151,6 @@ const DocumentViewer: React.FC<DocumentViewerProps> = ({
   // We clean BOTH the chunk text AND the full document text before comparing,
   // then map the match position back to original document line numbers.
   const highlightRanges = React.useMemo(() => {
-    console.log("[DocumentViewer] Calculating highlight ranges...", {
-      highlightText: highlightText?.substring(0, 80),
-      highlightLines,
-      markdownTextLen: markdownText?.length,
-      initialPage,
-    });
 
     // ── Helper: build cleaned doc + char→line map ──
     const buildCleanMap = (raw: string) => {
@@ -230,7 +224,6 @@ const DocumentViewer: React.FC<DocumentViewerProps> = ({
         }
       });
       if (ranges.length > 0) {
-        console.log("[DocumentViewer] Using line numbers:", ranges);
         return ranges;
       }
     }
@@ -340,7 +333,6 @@ const DocumentViewer: React.FC<DocumentViewerProps> = ({
               }
               ranges.push({ start: rangeStart, end: rangeEnd });
 
-              console.log(`[DocumentViewer] Per-line match SUCCESS: ${ranges.map(r => `${r.start}-${r.end}`).join(', ')} (${matchedLineNums.size} lines, page=${initialPage})`);
               return ranges;
             }
           }
@@ -361,7 +353,6 @@ const DocumentViewer: React.FC<DocumentViewerProps> = ({
         setError(null);
         setPdfError(null);
 
-        console.log(`Fetching content and extracted text for document: ${documentId}`);
         const [contentResponse, extractedResponse] = await Promise.all([
           documentAPI.getDocumentContent(documentId),
           documentAPI.getDocumentExtractedText(documentId)

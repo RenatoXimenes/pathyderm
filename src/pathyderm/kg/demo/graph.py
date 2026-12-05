@@ -81,9 +81,7 @@ class NetworkXStorage(BaseGraphStorage):
                 f"Loaded graph from {self._graphml_xml_file} with {preloaded_graph.number_of_nodes()} nodes, {preloaded_graph.number_of_edges()} edges"
             )
         self._graph = preloaded_graph or nx.MultiDiGraph()
-        self._node_embed_algorithms = {
-            "node2vec": self._node2vec_embed,
-        }
+        self._node_embed_algorithms = {}
 
     async def index_done_callback(self):
         NetworkXStorage.write_nx_graph(self._graph, self._graphml_xml_file)
@@ -136,7 +134,7 @@ class NetworkXStorage(BaseGraphStorage):
         if source_node_id in pagerank_list:
             return pagerank_list[source_node_id]
         else:
-            print("pagerank failed")
+            logger.debug("pagerank failed")
 
     async def upsert_node(self, node_id: str, node_data: dict[str, str]):
         self._graph.add_node(node_id, **node_data)
@@ -163,18 +161,6 @@ class NetworkXStorage(BaseGraphStorage):
         if algorithm not in self._node_embed_algorithms:
             raise ValueError(f"Node embedding algorithm {algorithm} not supported")
         return await self._node_embed_algorithms[algorithm]()
-
-    # @TODO: NOT USED
-    async def _node2vec_embed(self):
-        from graspologic import embed
-
-        embeddings, nodes = embed.node2vec_embed(
-            self._graph,
-            **self.global_config["node2vec_params"],
-        )
-
-        nodes_ids = [self._graph.nodes[node_id]["id"] for node_id in nodes]
-        return embeddings, nodes_ids
 
     async def edges(self):
         return self._graph.edges()

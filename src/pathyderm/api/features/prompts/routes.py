@@ -274,7 +274,7 @@ async def get_variables(
 
                     var.context = context_str
                     var.context_data = json.dumps(reconstructed_data)
-                    print(f"[DEBUG] Context data length: {len(var.context_data)}")
+                    logger.debug(f"[DEBUG] Context data length: {len(var.context_data)}")
                 else:
                     var.context = ""
         else:

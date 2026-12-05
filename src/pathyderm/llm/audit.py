@@ -106,10 +106,38 @@ async def _audit_worker_loop() -> None:
 
 
 async def _persist_batch(batch: Iterable[LLMAuditEvent]) -> None:
-    """Continue batch via SQLAlchemy. Stub until PR 9 create table."""
-    # TODO PR 9: implementar via pathrag.db.models.LLMAuditEventModel
-    # session.bulk_insert_mappings(LLMAuditEventModel, [
-    #     dataclasses.asdict(e) for e in batch
-    # ])
-    count = sum(1 for _ in batch)
-    logger.debug("LLM audit batch persist (stub): %d events", count)
+    """Persist a batch of audit events to the `llm_audit_events` table."""
+    events = list(batch)
+    if not events:
+        return
+    await asyncio.to_thread(_persist_batch_sync, events)
+
+
+def _persist_batch_sync(events: list[LLMAuditEvent]) -> None:
+    from pathyderm.db.models.llm_audit_event import LLMAuditEventModel
+    from pathyderm.db.session import SessionLocal
+
+    rows = [
+        LLMAuditEventModel(
+            role=e.role,
+            setting_used=e.setting_used,
+            provider=e.provider,
+            model=e.model,
+            prompt_hash=e.prompt_hash,
+            input_tokens=e.input_tokens,
+            output_tokens=e.output_tokens,
+            latency_ms=e.latency_ms,
+            cost_usd=e.cost_usd,
+            trace_id=e.trace_id,
+            parent_trace_id=e.parent_trace_id,
+            status=e.status.value if hasattr(e.status, "value") else str(e.status),
+            error_type=e.error_type,
+            error_message=(e.error_message or "")[:500] or None,
+            extra_metadata=dict(e.metadata or {}),
+        )
+        for e in events
+    ]
+    with SessionLocal() as session:
+        session.add_all(rows)
+        session.commit()
+    logger.debug("LLM audit batch persisted: %d events", len(rows))

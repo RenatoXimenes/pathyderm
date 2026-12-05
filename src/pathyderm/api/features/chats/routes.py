@@ -1482,11 +1482,6 @@ async def get_citation_content(
                         if s is not None and e is not None and s <= cited_line <= e:
                             best = item
                             break
-                            # Fallback: check if content has [ln:cited_line]
-                            content = item.get("content") or ""
-                            if _re_ln.search(rf"\[ln:{cited_line}\]", content):
-                                best = item
-                                break
                     else:
                         # Prefer the source that starts earlier on the same page
                         # (it likely contains the cited content).

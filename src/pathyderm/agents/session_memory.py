@@ -2,7 +2,10 @@ import hashlib
 import json
 import logging
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from pathyderm.generation.citations.source_registry import SourceRegistry
 
 agent_logger = logging.getLogger("PathRAG_Agent")
 

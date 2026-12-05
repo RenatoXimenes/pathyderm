@@ -1045,14 +1045,6 @@ const ChatPage: React.FC = () => {
       setViewerHighlightLines(undefined);
       setViewerHighlightText(highlightOnlyText);
 
-      console.log('[openFullViewer] highlight debug:', {
-        lines: citationModal.lines,
-        citedSnippet: citationModal.citedSnippet?.substring(0, 80),
-        highlightOnlyTextLen: highlightOnlyText?.length,
-        highlightOnlyTextPreview: highlightOnlyText?.substring(0, 120),
-        chunkContentLen: citationModal.chunkContent?.length,
-        usedPath: citationModal.lines ? 'lines-extraction' : citationModal.citedSnippet ? 'citedSnippet' : 'full-chunk',
-      });
 
       setViewerDocumentName(citationModal.filename);
 
