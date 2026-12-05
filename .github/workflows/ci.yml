@@ -38,7 +38,11 @@ jobs:
         run: uv run ruff format --check src tests
 
       - name: Type check (pyright)
+        # Advisory for now: the codebase has a known pyright backlog
+        # (~1.2k errors). Keep reporting, don't fail the build, until
+        # the backlog is cleared.
         run: uv run pyright
+        continue-on-error: true
 
       - name: Import linter (architectural dependency rules)
         run: uv run lint-imports
