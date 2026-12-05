@@ -1,3 +1,6 @@
+# Extraction prompts and delimiters adapted from LightRAG (HKUDS, MIT) and
+# nano-graphrag (gusye1234, MIT). See THIRD_PARTY_NOTICES.md for the
+# upstream copyright and permission notices.
 AGENT_TOOL_GUIDES = {
     "_PREAMBLE": """\n# USANDO SUAS FERRAMENTAS
 

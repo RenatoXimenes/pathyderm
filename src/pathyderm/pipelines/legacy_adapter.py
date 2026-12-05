@@ -1,3 +1,5 @@
+# Adapted from BUPT-GAMMA/PathRAG (MIT License).
+# See THIRD_PARTY_NOTICES.md for the upstream copyright and permission notice.
 """LegacyPipelineAdapter — wraps kg_query_stream legacy in the new contract.
 
 Why there is: the current system runs 100% via `pathyderm.engine.query.

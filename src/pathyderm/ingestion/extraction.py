@@ -1,3 +1,5 @@
+# Adapted from BUPT-GAMMA/PathRAG (MIT License).
+# See THIRD_PARTY_NOTICES.md for the upstream copyright and permission notice.
 import asyncio
 import difflib
 import re

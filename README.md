@@ -130,7 +130,7 @@ If you use Pathyderm, please cite the original PathRAG paper:
 }
 ```
 
-Pathyderm is an independent implementation and is not affiliated with
+Pathyderm is an independent project, not affiliated with
 the paper's authors. See [docs/references.md](docs/references.md) for
 the full list of references this project draws on.
 
