@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# LLM RAILS CHEMICALS
+# LLM TOOL SCHEMAS
 # -----------------------------------------------------------------------------
 AGENT_TOOLS_SCHEMA = [
     {
@@ -28,7 +28,7 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "list_documents",
-            "description": "Lista TODOS os documentos disponíveis na pasta ou no workspace atual. Retorna os nomes dos arquivos e seus IDs.\n\nQUANDO USAR (whenToUse):\n- PRIMEIRO PASSO quando o usuário pede resumo/síntese de todos os documentos\n- Quando precisa saber quais documentos existem antes de delegar a spawn_worker\n- Para descobrir o ID correto de um arquivo que você sabe o nome\n- Antes de qualquer tarefa que envolva TODOS os documentos (não apenas um)",
+            "description": "Lists ALL documents available in the current folder or workspace. Returns the file names and their IDs.\n\nWHEN TO USE (whenToUse):\n- FIRST STEP when the user asks for a summary/synthesis of all documents\n- When you need to know which documents exist before delegating to spawn_worker\n- To find the correct ID of a file whose name you know\n- Before any task that involves ALL documents (not just one)",
             "parameters": {
                 "type": "object",
                 "properties": {},
@@ -39,17 +39,17 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "inspect_document",
-            "description": "Escaneia a estrutura de um documento com profundidade configurável. Zero custo de LLM — leitura direta do banco.\n\nNÍVEIS DE PROFUNDIDADE (depth):\n1 = Nome do arquivo + headings # (visão geral rápida)\n2 = + subheadings ## (estrutura completa)\n3 = + termos em **negrito** (índice semântico)\n4 = + primeiros 500 chars de cada seção (preview de conteúdo)\n\nUse ANTES de read_document para localizar a seção exata — paradigma 'inspect-then-read'.",
+            "description": "Scans the structure of a document with configurable depth. Zero LLM cost — direct database read.\n\nDEPTH LEVELS (depth):\n1 = File name + # headings (quick overview)\n2 = + ## subheadings (full structure)\n3 = + **bold** terms (semantic index)\n4 = + first 500 chars of each section (content preview)\n\nUse BEFORE read_document to locate the exact section — 'inspect-then-read' paradigm.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "document_id": {
                         "type": "string",
-                        "description": "O ID numérico do documento (obtido via list_documents ou pathrag_search).",
+                        "description": "The numeric ID of the document (obtained via list_documents or pathrag_search).",
                     },
                     "depth": {
                         "type": "integer",
-                        "description": "Nível de profundidade (1-4). Padrão: 2.",
+                        "description": "Depth level (1-4). Default: 2.",
                         "enum": ["1", "2", "3", "4"],
                     },
                 },
@@ -61,22 +61,22 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "read_document",
-            "description": "Lê o conteúdo completo de um documento a partir do offset especificado. Use após list_documents e inspect_document para ler um longo parágrafo contínuo, não para responder perguntas amplas.",
+            "description": "Reads the full content of a document starting from the specified offset. Use after list_documents and inspect_document to read a long continuous paragraph, not to answer broad questions.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "document_id": {
                         "type": "string",
-                        "description": "CRÍTICO: O ID numérico/alfanumérico do arquivo. Deve ser extraído EXCLUSIVAMENTE da propriedade 'id' da tag XML <document id='X'> ou do list_documents.",
+                        "description": "CRITICAL: The numeric/alphanumeric ID of the file. Must be extracted EXCLUSIVELY from the 'id' property of the XML tag <document id='X'> or from list_documents.",
                     },
                     "offset_chars": {
                         "type": "integer",
-                        "description": "Posição inicial da leitura em caracteres (útil para paginar se o documento for longo). Omita para ler do início.",
+                        "description": "Starting read position in characters (useful for paging if the document is long). Omit to read from the beginning.",
                         "default": 0,
                     },
                     "limit_tokens": {
                         "type": "integer",
-                        "description": "Limite opcional para leitura (padrão 3000 tokens ~ 12000 chars)",
+                        "description": "Optional read limit (default 3000 tokens ~ 12000 chars)",
                         "default": 3000,
                     },
                 },
@@ -88,13 +88,13 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "keyword_search",
-            "description": 'Busca Estruturada no banco via TSVECTOR (estilo Google). SÓ USE ESTA FERRAMENTA PARA SUBSTANTIVOS PRÓPRIOS (nomes, organizações, códigos, IDs). NUNCA use para buscar verbos, ações ou perguntas (ex: "executou", "onde foi", "condição"). Se a dúvida envolver verbos ou conceitos, USE O `rag_search`. Para palavras em qualquer ordem no texto, separe por espaço (ex: pessoa documento). Para frases EXATAS coladas, use aspas (ex: "evento técnico"). Para OR use OR maiúsculo (ex: termo1 OR termo2). Para excluir use menos (ex: termo -excluido). Extremamente rápida, use no lugar de regex ou buscas cegas.',
+            "description": 'Structured database search via TSVECTOR (Google-style). ONLY USE THIS TOOL FOR PROPER NOUNS (names, organizations, codes, IDs). NEVER use it to search for verbs, actions or questions (e.g.: "executou", "onde foi", "condição"). If the question involves verbs or concepts, USE `rag_search`. For words in any order in the text, separate them with spaces (e.g.: pessoa documento). For EXACT adjacent phrases, use quotes (e.g.: "evento técnico"). For OR use uppercase OR (e.g.: termo1 OR termo2). To exclude, use minus (e.g.: termo -excluido). Extremely fast, use it instead of regex or blind searches.',
             "parameters": {
                 "type": "object",
                 "properties": {
                     "term": {
                         "type": "string",
-                        "description": "O termo ou expressão de busca booleana estilo websearch.",
+                        "description": "The term or websearch-style boolean search expression.",
                     }
                 },
                 "required": ["term"],
@@ -105,22 +105,22 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "grep_search_db",
-            "description": "[USO AVANÇADO DO ORQUESTRADOR]: Busca cirúrgica via PostgreSQL Regular Expressions (PCRE). SÓ USE PARA PADRÕES ESTRUTURAIS EXATOS (ex: CEPs, regexes curtas em IDs). NUNCA use regex para tentar encontrar verbos desconexos ligados a substantivos distantes (ex: 'trabalhava.*?empresa' falhará letalmente se a ordem não for idêntica). Se a busca for semântica ou conceitual, USE O `rag_search`. Se a regex falhar, não insista repetindo-a. Alterne para o keyword_search.",
+            "description": "[ADVANCED ORCHESTRATOR USE]: Surgical search via PostgreSQL Regular Expressions (PCRE). ONLY USE FOR EXACT STRUCTURAL PATTERNS (e.g.: CEPs, short regexes on IDs). NEVER use regex to try to find disconnected verbs linked to distant nouns (e.g.: 'trabalhava.*?empresa' will fail fatally if the order is not identical). If the search is semantic or conceptual, USE `rag_search`. If the regex fails, do not insist by repeating it. Switch to keyword_search.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "regex_pattern": {
                         "type": "string",
-                        "description": "Padrão Regex estilo POSIX (aceito pelo PostgreSQL com ~*).",
+                        "description": "POSIX-style regex pattern (accepted by PostgreSQL with ~*).",
                     },
                     "output_mode": {
                         "type": "string",
                         "enum": ["count", "ids_only", "content"],
-                        "description": "Modo de saída. 'ids_only' retorna apenas quais docs deram match (economiza tokens intensamente). 'content' traz os trechos exatos. 'count' apenas o número de matches.",
+                        "description": "Output mode. 'ids_only' returns only which docs matched (saves tokens heavily). 'content' returns the exact passages. 'count' only the number of matches.",
                     },
                     "limit": {
                         "type": "integer",
-                        "description": "Número máximo de respostas.",
+                        "description": "Maximum number of results.",
                         "default": 20,
                     },
                 },
@@ -132,22 +132,22 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "read_chunk_detail",
-            "description": "LÊ DETALHES EXATOS DE UM DOCUMENTO: Lê o conteúdo real a partir de um preview. Retorna o texto XML cru daquele trecho específico do arquivo. Use quando encontrou o ID da evidência no `pathrag_search` e precisa validar ou gerar a citação daquela linha/trecho.",
+            "description": "READS EXACT DETAILS OF A DOCUMENT: Reads the actual content from a preview. Returns the raw XML text of that specific passage of the file. Use when you found the evidence ID in `pathrag_search` and need to validate or generate the citation for that line/passage.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "doc_id": {
                         "type": "string",
-                        "description": "O ID exato do documento retornado na busca (ex: '2403', '104').",
+                        "description": "The exact document ID returned by the search (e.g.: '2403', '104').",
                     },
                     "offset_chars": {
                         "type": "integer",
-                        "description": "Offset em caracteres para ler. Se a ferramenta retornar truncado, chame de novo somando o offset_chars para ler mais páginas/bytes.",
+                        "description": "Character offset to read from. If the tool returns truncated output, call it again adding to offset_chars to read more pages/bytes.",
                         "default": 0,
                     },
                     "limit_chars": {
                         "type": "integer",
-                        "description": "Máximo de caracteres a retornar. Padrão: 8000.",
+                        "description": "Maximum number of characters to return. Default: 8000.",
                         "default": 8000,
                     },
                 },
@@ -159,7 +159,7 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "spawn_worker",
-            "description": "DELEGAÇÃO A SUB-AGENTE: Aciona sub-agentes para completar tarefas complexas.\n\nQUANDO USAR:\n- Tarefas que exigem leitura profunda, sumarização, ou extração de múltiplos documentos.\n- Valioso para proteger sua janela de contexto principal e paralelizar análises.\n\nMODO DE ANÁLISE CRUZADA (NotebookLM):\nSe você precisa que o agente compare 2 ou mais documentos simultaneamente, deixe `map_reduce_mode` = false. Isso envia todos os IDs para UM SÓ agente.\n\nMODO MAP-REDUCE PARALELO:\nSe você precisa analisar/resumir VÁRIOS documentos independentes (ex: 30 documentos), defina `map_reduce_mode` = true. Basta enviar UMA ÚNICA chamada de `spawn_worker` contendo TODOS os 30 IDs no array `document_ids`. O motor do sistema spawnará automaticamente e massivamente 30 workers paralelos isolados (um para cada documento) e te retornará uma string concatenada.",
+            "description": "SUB-AGENT DELEGATION: Triggers sub-agents to complete complex tasks.\n\nWHEN TO USE:\n- Tasks that require deep reading, summarization, or extraction from multiple documents.\n- Valuable to protect your main context window and parallelize analyses.\n\nCROSS-ANALYSIS MODE (NotebookLM):\nIf you need the agent to compare 2 or more documents simultaneously, leave `map_reduce_mode` = false. This sends all IDs to ONE SINGLE agent.\n\nPARALLEL MAP-REDUCE MODE:\nIf you need to analyze/summarize MANY independent documents (e.g.: 30 documents), set `map_reduce_mode` = true. Just send ONE SINGLE `spawn_worker` call containing ALL 30 IDs in the `document_ids` array. The system engine will automatically and massively spawn 30 isolated parallel workers (one for each document) and return a concatenated string to you.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -175,25 +175,25 @@ AGENT_TOOLS_SCHEMA = [
                             "analyst",
                             "legal_reviewer",
                         ],
-                        "description": "O papel intelectual que o sub-agente vai assumir. 'extractor' (coleta fatos precisos), 'summarizer' (cria sumários densos de alto nível), 'analyst' (procura anomalias e cruza métricas lógicas), 'legal_reviewer' (caça ativamente cláusulas e dados contratuais exatos). Escolha o que melhor se adapta à Tarefa.",
+                        "description": "The intellectual role the sub-agent will assume. 'extractor' (collects precise facts), 'summarizer' (creates dense high-level summaries), 'analyst' (looks for anomalies and cross-checks logical metrics), 'legal_reviewer' (actively hunts for exact clauses and contractual data). Choose the one that best fits the Task.",
                     },
                     "tools_allowed": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "Lista de tools. Sugestão padrão: ['read_chunk_detail', 'grep_search_db', 'keyword_search', 'inspect_document', 'read_document'].",
+                        "description": "List of tools. Default suggestion: ['read_chunk_detail', 'grep_search_db', 'keyword_search', 'inspect_document', 'read_document'].",
                     },
                     "max_iterations": {
                         "type": "integer",
-                        "description": "Máximo de turnos iterativos para ele iterar com paginação (padrão 4).",
+                        "description": "Maximum number of iterative turns for it to iterate with pagination (default 4).",
                     },
                     "document_ids": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "Lista de document IDs numéricos para analisar. Envie TODOS os IDs que deseja processar nesta mesma chamada.",
+                        "description": "List of numeric document IDs to analyze. Send ALL the IDs you want to process in this same call.",
                     },
                     "map_reduce_mode": {
                         "type": "boolean",
-                        "description": "Define como os documentos serão processados. Se false, UM ÚNICO sub-agente receberá todos os documentos (Use false sempre que a tarefa exigir que o agente COMPARE os documentos entre si, estilo NotebookLM). Se true, ativa o processamento massivo criando um novo agente ISOLADO para CADA documento no array (Use verdadeiro para sumarizar ou extrair de listas longas independentes). O valor Padrão é false.",
+                        "description": "Defines how the documents will be processed. If false, ONE SINGLE sub-agent will receive all documents (Use false whenever the task requires the agent to COMPARE the documents with each other, NotebookLM-style). If true, enables massive processing by creating a new ISOLATED agent for EACH document in the array (Use true to summarize or extract from long independent lists). The Default value is false.",
                         "default": False,
                     },
                 },
@@ -205,17 +205,17 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "submit_answer",
-            "description": "Chame esta função APENAS quando você TIVER CERTEZA ABSOLUTA da resposta final, com 85%+ de confiança, ou quando esgotou completamente as possibilidades de busca. Ela encerra a investigação.",
+            "description": "Call this function ONLY when you are ABSOLUTELY CERTAIN of the final answer, with 85%+ confidence, or when you have completely exhausted the search possibilities. It ends the investigation.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "internal_reasoning": {
                         "type": "string",
-                        "description": "CRÍTICO: OBRIGATÓRIO, MAS SEJA EXTREMAMENTE SUCINTO. Escreva no máximo 3 sentenças justificando a resposta final baseada no contexto. Não faça bullet points infinitos, ou você causará truncate no payload.",
+                        "description": "CRITICAL: MANDATORY, BUT BE EXTREMELY SUCCINCT. Write at most 3 sentences justifying the final answer based on the context. Do not write endless bullet points, or you will cause the payload to be truncated.",
                     },
                     "answer": {
                         "type": "string",
-                        "description": "A resposta final ao usuário, usando markdown. SEJA CURTO, CONCISO E DIRETO. NÃO disserte além do perguntado. É OBRIGATÓRIO incluir citações no formato [E<ID_DO_DOC>|ln:N] ao final de cada afirmação factual. NUNCA mencione palavras-chave brutas como 'Documento X' nem crie cabeçalhos expondo IDs brutos na sua resposta visual. Responda num texto normal lido por humanos.\n\nATENÇÃO COM TABELAS: NUNCA use quebras de linha (\\n) dentro das células da tabela. O validador quebra parágrafos. Use <br> para separar linhas na célula.",
+                        "description": "The final answer to the user, using markdown. BE SHORT, CONCISE AND DIRECT. Do NOT elaborate beyond what was asked. It is MANDATORY to include citations in the format [E<DOC_ID>|ln:N] at the end of each factual statement. NEVER mention raw keywords such as 'Documento X' nor create headings exposing raw IDs in your visible answer. Answer in normal text read by humans.\n\nCAUTION WITH TABLES: NEVER use line breaks (\\n) inside table cells. The validator splits paragraphs. Use <br> to separate lines within a cell.",
                     },
                     "citations": {
                         "type": "array",
@@ -224,15 +224,15 @@ AGENT_TOOLS_SCHEMA = [
                             "properties": {
                                 "source": {
                                     "type": "string",
-                                    "description": "Nome do arquivo/documento. (Não preencha chaves aleatórias, puxe do PathRAG)",
+                                    "description": "File/document name. (Do not fill in random keys, pull it from PathRAG)",
                                 },
                                 "document_id": {
                                     "type": "string",
-                                    "description": "ID exato do documento do banco de dados (crucial para o clique na UI, ex: '12', '109')",
+                                    "description": "Exact document ID from the database (crucial for the click in the UI, e.g.: '12', '109')",
                                 },
                             },
                         },
-                        "description": "Lista de fontes consultadas.",
+                        "description": "List of consulted sources.",
                     },
                 },
                 "required": ["internal_reasoning", "answer"],
@@ -243,13 +243,13 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "sql_query",
-            "description": "[USO AVANÇADO DO ORQUESTRADOR]: Executa uma query SQL (Apenas SELECT) no banco de dados PostgreSQL.\nUSE PARA: Contagens absolutas (COUNT), agregações (SUM, AVG), cruzamento de metadados.\nTABELAS DISPONÍVEIS (schema real — NÃO invente outras):\n  - rag_documents (id, namespace, content, meta JSONB) — chunks de texto dos documentos\n  - graph_nodes (namespace, node_id, data JSONB) — entidades do grafo de conhecimento\n  - graph_edges (namespace, source_id, target_id, weight, data JSONB) — relações entre entidades\nFILTRO OBRIGATÓRIO: Adicione `WHERE namespace = 'seu_namespace'` a TODA query. Se o namespace terminar em asterisco, use `LIKE`.",
+            "description": "[ADVANCED ORCHESTRATOR USE]: Executes an SQL query (SELECT only) on the PostgreSQL database.\nUSE FOR: Absolute counts (COUNT), aggregations (SUM, AVG), metadata cross-referencing.\nAVAILABLE TABLES (real schema — do NOT invent others):\n  - rag_documents (id, namespace, content, meta JSONB) — text chunks of the documents\n  - graph_nodes (namespace, node_id, data JSONB) — knowledge graph entities\n  - graph_edges (namespace, source_id, target_id, weight, data JSONB) — relationships between entities\nMANDATORY FILTER: Add `WHERE namespace = 'your_namespace'` to EVERY query. If the namespace ends with an asterisk, use `LIKE`.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "query": {
                         "type": "string",
-                        "description": "A query SQL a ser executada. Exemplo OBRIGATÓRIO de filtro: SELECT COUNT(*) FROM rag_documents WHERE namespace = 'seu_namespace'",
+                        "description": "The SQL query to execute. MANDATORY filter example: SELECT COUNT(*) FROM rag_documents WHERE namespace = 'your_namespace'",
                     }
                 },
                 "required": ["query"],
@@ -260,7 +260,7 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "rag_search",
-            "description": "Busca Vetorial Semântica Híbrida (Vector + BM25). MANDATÓRIO PARA BUSCAS SEMÂNTICAS, CONCEITOS, VERBOS E AÇÕES! Se o usuário perguntar 'onde ela trabalhava?', 'qual foi o motivo?' ou fazer perguntas conceituais, DEVE usar o `rag_search`, pois a matemática vetorial mapeia verbos ('trabalhar') para substantivos físicos ('Hospital', 'Loja') sem precisar do termo exato. \nIDEAL FOR: Direct factual questions onde a semântica importa mais que o termo léxico exato.\nWHEN TO USE: FIRST tool para buscar eventos, fatos, doenças, e locais.",
+            "description": "Hybrid Semantic Vector Search (Vector + BM25). MANDATORY FOR SEMANTIC SEARCHES, CONCEPTS, VERBS AND ACTIONS! If the user asks 'onde ela trabalhava?', 'qual foi o motivo?' or asks conceptual questions, you MUST use `rag_search`, because vector math maps verbs ('trabalhar') to physical nouns ('Hospital', 'Loja') without needing the exact term. \nIDEAL FOR: Direct factual questions where semantics matter more than the exact lexical term.\nWHEN TO USE: FIRST tool to search for events, facts, diseases, and places.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -282,14 +282,14 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "record_findings",
-            "description": "Registra ativamente fatos descobertos no seu rascunho de sessão exclusivo. Use apenas para salvar informações RELEVANTES DIRETAMENTE à pergunta do usuário. Cada fato DEVE incluir a citação [E<ID_DO_DOC_NO_CONTEXTO>], etc.\nQUANDO USAR:\n- Após identificar dados-chave (nomes, datas, valores) que respondem à dúvida primária\n- Para consolidar fontes ANTES de formular a resposta final\nIMPORTANTE: Fatos registrados são apenas para sua reflexão privativa (scratchpad). Não os liste na resposta final a menos que correspondam estritamente ao que foi pedido. Tentar buscar ou deduzir informações não solicitadas (ex: frequência de um nome) é estritamente proibido.",
+            "description": "Actively records discovered facts in your exclusive session scratchpad. Use only to save information DIRECTLY RELEVANT to the user's question. Each fact MUST include the citation [E<DOC_ID_IN_CONTEXT>], etc.\nWHEN TO USE:\n- After identifying key data (names, dates, amounts) that answer the primary question\n- To consolidate sources BEFORE formulating the final answer\nIMPORTANT: Recorded facts are only for your private reflection (scratchpad). Do not list them in the final answer unless they strictly match what was asked. Trying to search for or deduce unrequested information (e.g.: frequency of a name) is strictly forbidden.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "facts": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "Lista de fatos específicos para a pergunta atual. Cada fato DEVE incluir citação: 'Nome da pessoa: Maria Silva [E42]', 'Valor: R$ 3.500,00 [E73]'.",
+                        "description": "List of facts specific to the current question. Each fact MUST include a citation: 'Person name: Maria Silva [E42]', 'Amount: R$ 3.500,00 [E73]'.",
                     }
                 },
                 "required": ["facts"],
@@ -300,18 +300,18 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "run_python",
-            "description": "Executa código Python em sandbox seguro para análise documental avançada. O código roda num ambiente isolado (sem acesso a disco, rede ou sistema) mas com SUPER-PODERES DE MAP-REDUCE.\n\nMÓDULOS E FUNÇÕES REPL EXCLUSIVAS (já injetados):\n- `sub_query(prompt: str, context: str) -> str`: Chama diretamente um LLM rápido DE DENTRO DO PYTHON. Ideal para resolver o padrão 'Agulha no Palheiro' sem gastar sua janela de contexto principal. Ex: `for k, text in docs.items(): results.append(sub_query('Resuma os ganhos', text))`.\n- `re, json, math, statistics, collections, datetime, csv, itertools` etc.\n\nVARIÁVEIS PRÉ-INJETADAS:\n- `docs`: dict {doc_id: conteúdo_str} com documentos pré-carregados\n- `doc_ids`: lista de IDs dos documentos carregados\n\nQUANDO USAR:\n- Encontrar 'Agulha no Palheiro' (Needle in a Haystack): Varra grandes dicionários via regex ou slice e passe apenas trechos específicos para `sub_query` para extração LLM, devolvendo apenas a resposta final.\n- Regex complexas, cruzamentos e estatísticas via Python puro.\n\nANTI-PATTERNS (NÃO USE ESTA FERRAMENTA PARA):\n- Busca global de ocorrências de palavras ou contagens diretas. Use `grep_search_db` para buscas textuais literais!\n- ATENÇÃO EXTREMA: A variável `docs` estará VAZIA `{}` a menos que você passe IDs explícitos em `document_ids` ou já possua documentos no histórico. Omissão causará loops silenciosos rotacionando no vácuo se o script iterar em `docs.items()`.\n\nRegra: USE print() para debug e sempre atribua a 'result' o valor final a ser retornado para você.",
+            "description": "Executes Python code in a secure sandbox for advanced document analysis. The code runs in an isolated environment (no disk, network or system access) but with MAP-REDUCE SUPERPOWERS.\n\nEXCLUSIVE REPL MODULES AND FUNCTIONS (already injected):\n- `sub_query(prompt: str, context: str) -> str`: Directly calls a fast LLM FROM INSIDE PYTHON. Ideal for solving the 'Needle in a Haystack' pattern without spending your main context window. E.g.: `for k, text in docs.items(): results.append(sub_query('Summarize the earnings', text))`.\n- `re, json, math, statistics, collections, datetime, csv, itertools` etc.\n\nPRE-INJECTED VARIABLES:\n- `docs`: dict {doc_id: content_str} with preloaded documents\n- `doc_ids`: list of IDs of the loaded documents\n\nWHEN TO USE:\n- Finding a 'Needle in a Haystack': Sweep large dictionaries via regex or slicing and pass only specific passages to `sub_query` for LLM extraction, returning only the final answer.\n- Complex regexes, cross-referencing and statistics via pure Python.\n\nANTI-PATTERNS (DO NOT USE THIS TOOL FOR):\n- Global search for word occurrences or direct counts. Use `grep_search_db` for literal text searches!\n- EXTREME CAUTION: The `docs` variable will be EMPTY `{}` unless you pass explicit IDs in `document_ids` or already have documents in the history. Omitting them will cause silent loops spinning in a vacuum if the script iterates over `docs.items()`.\n\nRule: USE print() for debugging and always assign to 'result' the final value to be returned to you.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "code": {
                         "type": "string",
-                        "description": "Código Python a executar. Máximo 10.000 caracteres. Use print() para output.",
+                        "description": "Python code to execute. Maximum 10,000 characters. Use print() for output.",
                     },
                     "document_ids": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "Lista de IDs de documentos para pré-carregar no namespace `docs`. Obtenha os IDs via pathrag_search, keyword_search, ou list_documents. Se omitido, docs ficará vazio.",
+                        "description": "List of document IDs to preload into the `docs` namespace. Get the IDs via pathrag_search, keyword_search, or list_documents. If omitted, docs will be empty.",
                     },
                 },
                 "required": ["code"],
@@ -322,13 +322,13 @@ AGENT_TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "intuition_exploration",
-            "description": "Aciona o raciocínio latente do modelo (HyDE). O LLM tenta responder à pergunta abstrata usando apenas seu conhecimento interno (sem RAG), simulando uma resposta ideal. É extremamente útil para gerar jargões, sinônimos, nomes hipotéticos de documentos e conceitos teóricos (Quebrando o Gap Semântico). Use o resultado retornado como base (bag of words) para fazer uma keyword_search ou pathrag_search muito mais assertiva.",
+            "description": "Triggers the model's latent reasoning (HyDE). The LLM tries to answer the abstract question using only its internal knowledge (without RAG), simulating an ideal answer. It is extremely useful for generating jargon, synonyms, hypothetical document names and theoretical concepts (Bridging the Semantic Gap). Use the returned result as a base (bag of words) to run a much more precise keyword_search or pathrag_search.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "topic": {
                         "type": "string",
-                        "description": "O tópico abstrato ou pergunta do usuário para explorar e expandir.",
+                        "description": "The abstract topic or user question to explore and expand.",
                     }
                 },
                 "required": ["topic"],
@@ -337,12 +337,12 @@ AGENT_TOOLS_SCHEMA = [
     },
 ]
 
-# Separate manage_todos schedule for conditional inclusion in the Submit-Only area
+# Separate manage_todos schema for conditional inclusion (Submit-Only tier)
 MANAGE_TODOS_SCHEMA = {
     "type": "function",
     "function": {
         "name": "manage_todos",
-        "description": "Crie e gerencie uma lista de tarefas para rastrear o progresso da sua investigação. Use PROATIVAMENTE quando a pergunta exigir 3+ passos distintos de busca. Marque como in_progress ANTES de começar cada passo, e completed IMEDIATAMENTE após concluir. Mantenha UMA tarefa in_progress por vez. Remova tarefas irrelevantes. NÃO use para perguntas triviais de 1-2 passos.",
+        "description": "Create and manage a task list to track the progress of your investigation. Use PROACTIVELY when the question requires 3+ distinct search steps. Mark as in_progress BEFORE starting each step, and completed IMMEDIATELY after finishing. Keep ONE task in_progress at a time. Remove irrelevant tasks. Do NOT use for trivial 1-2 step questions.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -353,17 +353,17 @@ MANAGE_TODOS_SCHEMA = {
                         "properties": {
                             "content": {
                                 "type": "string",
-                                "description": "Descrição imperativa da tarefa (ex: 'Buscar cláusula de rescisão no contrato')",
+                                "description": "Imperative description of the task (e.g.: 'Search for the termination clause in the contract')",
                             },
                             "status": {
                                 "type": "string",
                                 "enum": ["pending", "in_progress", "completed"],
-                                "description": "Estado atual da tarefa",
+                                "description": "Current state of the task",
                             },
                         },
                         "required": ["content", "status"],
                     },
-                    "description": "A lista COMPLETA e atualizada de tarefas (substituição atômica — envie todas, não apenas as alteradas)",
+                    "description": "The COMPLETE, updated task list (atomic replacement — send all of them, not just the changed ones)",
                 }
             },
             "required": ["todos"],
@@ -377,20 +377,20 @@ WEB_FETCH_SCHEMA = {
     "function": {
         "name": "web_fetch",
         "description": (
-            "Busca conteúdo de uma URL pública da internet e retorna como texto markdown. "
-            "Use APENAS quando os documentos internos não tiverem a informação necessária. "
-            "Resultados são marcados como FONTE EXTERNA e NÃO geram citações [E0]."
+            "Fetches content from a public internet URL and returns it as markdown text. "
+            "Use ONLY when the internal documents do not have the necessary information. "
+            "Results are marked as FONTE EXTERNA and do NOT generate [E0] citations."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "url": {
                     "type": "string",
-                    "description": "URL completa para buscar (ex: https://example.com/page)",
+                    "description": "Full URL to fetch (e.g.: https://example.com/page)",
                 },
                 "extraction_focus": {
                     "type": "string",
-                    "description": "Opcional: tópico específico para focar na extração do conteúdo.",
+                    "description": "Optional: specific topic to focus on when extracting the content.",
                 },
             },
             "required": ["url"],

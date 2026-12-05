@@ -1,14 +1,14 @@
 """
 Query rewriter v2 — uses the new dispatcher (Pathyderm v5).
 
-Rewrite follow-up queries by solving pronomes/referências using history.
+Rewrite follow-up queries by resolving pronouns/references using history.
 
-Exemplo:
+Example:
   History: "Who is the person mentioned?" → "The person mentioned is Mary..."
   Query: "What else do you know about her?"
   Rewrite: "What additional information is there about Mary?"
 
-Substitui `pathrag.core.engine.query.query_rewriter` (legado, 284 linhas).
+Replaces `pathrag.core.engine.query.query_rewriter` (legacy, 284 lines).
 """
 
 from __future__ import annotations
@@ -72,21 +72,21 @@ def _build_history_context(history_messages: list[dict], max_turns: int = 6) -> 
 
 
 _REWRITE_PROMPT = """\
-Dado o histórico de conversa abaixo e a última pergunta do usuário, reformule a pergunta para que ela seja AUTOCONTIDA — sem pronomes ambíguos e sem referências implícitas.
+Given the conversation history below and the user's latest question, rephrase the question so that it is SELF-CONTAINED — no ambiguous pronouns and no implicit references.
 
-REGRAS:
-1. Substitua TODOS os pronomes por nomes próprios ou conceitos explícitos do histórico.
-2. Mantenha a intenção original.
-3. Se a pergunta já for clara, retorne-a sem modificações.
-4. NÃO responda — apenas reformule.
-5. Retorne APENAS a pergunta reformulada em uma única linha, nada mais.
+RULES:
+1. Replace ALL pronouns with proper names or explicit concepts from the history.
+2. Keep the original intent.
+3. If the question is already clear, return it unchanged.
+4. Do NOT answer — only rephrase.
+5. Return ONLY the rephrased question on a single line, nothing else.
 
-Histórico:
+History:
 {history}
 
-Última pergunta: {query}
+Latest question: {query}
 
-Pergunta reformulada:"""
+Rewritten question:"""
 
 
 async def rewrite_query_for_retrieval(
@@ -94,20 +94,20 @@ async def rewrite_query_for_retrieval(
     history_messages: list[dict],
     trace_id: str | None = None,
 ) -> str:
-    """Rewrite follow-up query by solving pronomes/referências.
+    """Rewrite follow-up query by resolving pronouns/references.
 
     Args:
         Query: current user query
         history_messages: history list [{role, content}]
-        trace_id: rastreabilidade
+        trace_id: traceability
 
     Returns:
-        Query rewritten (or original if you don't need rewrite or fail).
+        Rewritten query (or the original if no rewrite is needed or it fails).
 
     Raises:
-        Do not raise. In case of error, returns original (graceful fallback) +
-        loga warning. Provider errors are audited (status=error) but not
-        propagated here (rewrite fail should not bring down whole kery).
+        Does not raise. On error, returns the original (graceful fallback) and
+        logs a warning. Provider errors are audited (status=error) but not
+        propagated here (a rewrite failure should not bring down the whole query).
     """
     if not _needs_rewriting(query, history_messages):
         return query
@@ -145,12 +145,15 @@ async def rewrite_query_for_retrieval(
 
     rewritten = (response.text or "").strip()
 
-    # Sanity: if empty or suspiciously the same, keeps original
+    # Sanity: if empty or suspiciously the same, keep the original
     if not rewritten or rewritten == query.strip():
         return query
 
-    # Removes "Recast question:" prefix if LLM echo
-    rewritten = re.sub(r"^(Pergunta reformulada:\s*)", "", rewritten, flags=re.IGNORECASE)
+    # Remove the "Rewritten question:" prefix if the LLM echoes it (the Portuguese
+    # form is still accepted for backward compatibility)
+    rewritten = re.sub(
+        r"^((?:Rewritten question|Pergunta reformulada):\s*)", "", rewritten, flags=re.IGNORECASE
+    )
     # Just take the first line (prompt rule 5)
     rewritten = rewritten.split("\n")[0].strip()
 
@@ -168,18 +171,18 @@ async def rewrite_query_for_retrieval(
 
 
 _DECOMPOSE_PROMPT = """\
-Dado a pergunta complexa do usuário, decomponha-a em 2 ou no máximo 3 consultas \
-simples, diretas e focadas.
-Isso ajudará nosso motor de busca vetorial a encontrar os trechos exatos de cada \
-elemento para então podermos comparar.
+Given the user's complex question, decompose it into 2 or at most 3 \
+simple, direct and focused queries.
+This will help our vector search engine find the exact passages for each \
+element so that we can then compare them.
 
-REGRAS:
-1. Retorne APENAS um array JSON válido contendo as consultas. Cada consulta deve ser uma string.
-2. Cada sub-consulta deve focar em APENAS UM sujeito da oração (ex: se "Comparar lucro da X e Y", gere ["Lucro da X", "Lucro da Y"]).
-3. Não adicione markdown além das aspas ou colchetes do JSON.
-4. Mantenha os conectivos soltos ou o contexto temporal em cada sub-consulta (ex "Lucro da X em 2023").
+RULES:
+1. Return ONLY a valid JSON array containing the queries. Each query must be a string.
+2. Each sub-query must focus on ONLY ONE subject of the sentence (e.g.: if "Compare the profit of X and Y", generate ["Profit of X", "Profit of Y"]).
+3. Do not add markdown beyond the JSON quotes or brackets.
+4. Keep the loose connectives or the temporal context in each sub-query (e.g. "Profit of X in 2023").
 
-Pergunta do usuário: {query}
+User question: {query}
 
 JSON Array:"""
 
@@ -224,7 +227,7 @@ async def decompose_query_for_retrieval(
     Returns `[query]` if:
     - very short or no signs of complexity
     - dispatcher fail (audit registers error but does not propagate here)
-    - parse JSON falhar
+    - JSON parsing fails
 
     Automatic Audit: Each call emits `LLMAuditEvent` (role="query_decompose").
     """

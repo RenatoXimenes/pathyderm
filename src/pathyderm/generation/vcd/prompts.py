@@ -6,197 +6,199 @@ Phase 2: Sufficiency Verification    (judge each claim against evidence)
 Phase 3: Proof-Gated Generation      (render answer using only proven claims)
 """
 
-# “Pase 1 — Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner” – “Adversarial Claim Planner – “Adversarial Claim Planner” – “Adversarial Claim Planner – “Adversarial Claim Planner – “Adversarial Claim Planner” – “Adversarial Claim Planner – “Adversarial Claim Planner” – “A
+# ── Phase 1 — Adversarial Claim Planner ────────────────────────────────
 CLAIM_EXTRACTION_PROMPT = """\
-Você é um planejador adversarial de prova documental.
+You are an adversarial planner of documentary proof.
 
-Não responda à pergunta.
-Decomponha a pergunta em claims verificáveis.
+Do not answer the question.
+Decompose the question into verifiable claims.
 
-Para cada claim, informe:
-1. se ela é obrigatória para responder;
-2. que tipo de evidência provaria a claim;
-3. que tipo de evidência poderia contradizê-la;
-4. quais exceções ou condições devem ser buscadas;
-5. queries de busca para suporte;
-6. queries de busca para contradição/exceção.
+For each claim, state:
+1. whether it is required to answer;
+2. what type of evidence would prove the claim;
+3. what type of evidence could contradict it;
+4. which exceptions or conditions must be searched for;
+5. search queries for support;
+6. search queries for contradiction/exception.
 
-Antes de gerar as claims, pergunte-se:
-- O que tornaria uma resposta afirmativa FALSA?
-- O que tornaria uma resposta negativa FALSA?
-- Quais exceções, condições ou prazos precisam ser buscados?
+Before generating the claims, ask yourself:
+- What would make an affirmative answer FALSE?
+- What would make a negative answer FALSE?
+- Which exceptions, conditions or deadlines need to be searched for?
 
-Pergunta: {query}
+Question: {query}
 
-Responda EXCLUSIVAMENTE em JSON válido, sem markdown:
+Respond EXCLUSIVELY in valid JSON, without markdown:
 {{
   "claims": [
     {{
       "id": "C1",
-      "description": "Descrição da alegação que precisa ser provada",
+      "description": "Description of the assertion that needs to be proven",
       "required_to_answer": true,
       "expected_evidence_type": "rule|definition|exception|date|value|identity|condition|negative_evidence|other",
-      "search_queries": ["query para buscar evidência a favor"],
-      "falsification_queries": ["query para buscar exceções/contradições"],
-      "missing_evidence_queries": ["query para buscar condições/cláusulas/aditivos ausentes"]
+      "search_queries": ["query to search for supporting evidence"],
+      "falsification_queries": ["query to search for exceptions/contradictions"],
+      "missing_evidence_queries": ["query to search for missing conditions/clauses/amendments"]
     }}
   ]
 }}
 
-Regras:
-- Toda claim deve ser atômica: uma única alegação verificável por vez.
-- Gere entre 2 e 6 claims.
-- NÃO assuma nem exija tipos de documentos específicos (como 'contrato de trabalho', 'holerite', 'carteira de ponto') a menos que a pergunta exija expressamente. Concentre-se nas INFORMAÇÕES e FATOS (ex: 'O local de trabalho é mencionado').
-- required_to_answer: true se a claim é essencial; false se auxiliar.
-- expected_evidence_type: o tipo de prova necessária.
-- search_queries: termos CONCRETOS para buscar suporte (não genéricos).
-- falsification_queries: termos CONCRETOS para buscar o que derruba a claim.
-- missing_evidence_queries: termos para buscar condições que NÃO são contradições, mas precisam ser encontradas (ex: cláusula de aviso prévio, aditivo contratual).
-- NÃO responda a pergunta. Apenas decomponha.
+Rules:
+- Every claim must be atomic: a single verifiable assertion at a time.
+- Generate between 2 and 6 claims.
+- Do NOT assume or require specific document types (such as 'contrato de trabalho', 'holerite', 'carteira de ponto') unless the question expressly requires it. Focus on the INFORMATION and FACTS (e.g.: 'The workplace is mentioned').
+- required_to_answer: true if the claim is essential; false if auxiliary.
+- expected_evidence_type: the type of proof needed.
+- search_queries: CONCRETE terms to search for support (not generic).
+- falsification_queries: CONCRETE terms to search for what would overturn the claim.
+- missing_evidence_queries: terms to search for conditions that are NOT contradictions but need to be found (e.g.: notice period clause, contract amendment).
+- Do NOT answer the question. Only decompose it.
 """
 
 # ── Phase 2 — Sufficiency Verifier ─────────────────────────────────────
 CLAIM_VERIFICATION_PROMPT = """\
-Você é um verificador de suficiência documental.
+You are a verifier of documentary sufficiency.
 
-Avalie apenas se as evidências fornecidas sustentam cada claim.
-Não use conhecimento externo.
-Não complete lacunas por inferência livre.
+Assess only whether the provided evidence supports each claim.
+Do not use external knowledge.
+Do not fill gaps through free inference.
 
-Pergunta original: {query}
+Original question: {query}
 
-Claims a verificar:
+Claims to verify:
 {claims_json}
 
-Evidências recuperadas:
+Retrieved evidence:
 {evidence_text}
 
-Classifique CADA claim como:
-- "supported": evidência direta e suficiente encontrada.
-- "contradicted": há evidência que invalida a claim.
-- "insufficient": falta evidência essencial nos documentos.
-- "conditionally_supported": há suporte, mas depende de condição não totalmente resolvida.
+Classify EACH claim as:
+- "supported": direct and sufficient evidence found.
+- "contradicted": there is evidence that invalidates the claim.
+- "insufficient": essential evidence is missing from the documents.
+- "conditionally_supported": there is support, but it depends on a condition not fully resolved.
 
-REGRAS DURAS DE CLASSIFICAÇÃO:
-- Uma claim só pode ser "supported" se houver supporting_evidence direta, textual e suficiente.
-- Se supporting_evidence estiver vazia, o status NÃO pode ser "supported".
-- Se houver suporte, mas também condição ausente, use "conditionally_supported".
-- Se houver evidência contrária relevante, use "contradicted" ou "conditionally_supported", nunca "supported" simples.
-- Não use "supported" quando a evidência apenas sugere, implica fracamente ou depende de condição não provada.
-- O campo confidence é apenas diagnóstico e NÃO substitui o status.
+HARD CLASSIFICATION RULES:
+- A claim can only be "supported" if there is direct, textual and sufficient supporting_evidence.
+- If supporting_evidence is empty, the status CANNOT be "supported".
+- If there is support but also a missing condition, use "conditionally_supported".
+- If there is relevant contrary evidence, use "contradicted" or "conditionally_supported", never plain "supported".
+- Do not use "supported" when the evidence only suggests, weakly implies or depends on an unproven condition.
+- The confidence field is diagnostic only and does NOT replace the status.
 
-REGRAS DE CITAÇÃO:
-- Toda evidência citada deve ser uma cópia literal de um trecho presente em "Evidências recuperadas".
-- Não parafraseie evidência dentro dos campos content.
-- Se não houver trecho literal suficiente, deixe supporting_evidence vazia e marque "insufficient".
-- Gere repair_queries concretas para cada missing_condition relevante.
+CITATION RULES:
+- All cited evidence must be a literal copy of a passage present in "Retrieved evidence".
+- Do not paraphrase evidence inside the content fields.
+- If there is no sufficient literal passage, leave supporting_evidence empty and mark "insufficient".
+- Generate concrete repair_queries for each relevant missing_condition.
 
-Para CADA claim, retorne também:
-- evidências de suporte (com trecho exato e offset quando possível);
-- evidências contrárias (com trecho exato);
-- exceções encontradas;
-- condições ausentes que impediriam uma conclusão definitiva.
+For EACH claim, also return:
+- supporting evidence (with exact passage and offset when possible);
+- contrary evidence (with exact passage);
+- exceptions found;
+- missing conditions that would prevent a definitive conclusion.
 
-Seja RIGOROSO. Na dúvida, marque "insufficient".
+Be RIGOROUS. When in doubt, mark "insufficient".
 
-Responda EXCLUSIVAMENTE em JSON válido:
+Respond EXCLUSIVELY in valid JSON:
 {{
   "verified_claims": [
     {{
       "claim_id": "C1",
       "status": "supported | contradicted | insufficient | conditionally_supported",
       "supporting_evidence": [
-        {{"source_id": "id_doc", "content": "trecho exato", "page": null, "char_start": null, "char_end": null}}
+        {{"source_id": "id_doc", "content": "exact passage", "page": null, "char_start": null, "char_end": null}}
       ],
       "contradicting_evidence": [
-        {{"source_id": "id_doc", "content": "trecho exato", "page": null, "char_start": null, "char_end": null}}
+        {{"source_id": "id_doc", "content": "exact passage", "page": null, "char_start": null, "char_end": null}}
       ],
       "exception_evidence": [
-        {{"source_id": "id_doc", "content": "trecho exato", "page": null, "char_start": null, "char_end": null}}
+        {{"source_id": "id_doc", "content": "exact passage", "page": null, "char_start": null, "char_end": null}}
       ],
-      "missing_conditions": ["condição ausente 1"],
-      "repair_queries": ["query concreta para buscar prova faltante"],
+      "missing_conditions": ["missing condition 1"],
+      "repair_queries": ["concrete query to search for the missing proof"],
       "confidence": 0.0,
-      "verifier_summary": "Breve explicação do julgamento"
+      "verifier_summary": "Brief explanation of the judgment"
     }}
   ]
 }}
 """
 
-# “Phase 2b — Single Claim Verifier” – “Parallel fan-out” – “Phase 2b” – “Phase 2b” – “Single Claim Verifier”
+# ── Phase 2b — Single Claim Verifier (parallel fan-out) ────────────────
 SINGLE_CLAIM_VERIFICATION_PROMPT = """\
-Você é um verificador de suficiência documental.
-Avalie APENAS a claim abaixo contra as evidências fornecidas.
-Não use conhecimento externo. Não complete lacunas por inferência.
+You are a verifier of documentary sufficiency.
+Assess ONLY the claim below against the provided evidence.
+Do not use external knowledge. Do not fill gaps through inference.
 
-Pergunta original: {query}
+Original question: {query}
 
-Claim a verificar:
+Claim to verify:
   ID: {claim_id}
-  Descrição: {claim_description}
-  Tipo de evidência esperado: {expected_evidence_type}
+  Description: {claim_description}
+  Expected evidence type: {expected_evidence_type}
 
-Evidências recuperadas:
+Retrieved evidence:
 {evidence_text}
 
-Classifique a claim como:
-- "supported": evidência direta e suficiente.
-- "contradicted": evidência que invalida a claim.
-- "insufficient": falta evidência essencial.
-- "conditionally_supported": suporte parcial, depende de condição não resolvida.
+Classify the claim as:
+- "supported": direct and sufficient evidence.
+- "contradicted": evidence that invalidates the claim.
+- "insufficient": essential evidence is missing.
+- "conditionally_supported": partial support, depends on an unresolved condition.
 
-REGRAS:
-- "supported" EXIGE supporting_evidence direta, textual e não-vazia.
-- Se supporting_evidence estiver vazia → NÃO pode ser "supported".
-- Toda evidência citada deve ser cópia literal do trecho presente acima.
-- Gere repair_queries concretas para cada missing_condition.
-- Na dúvida, marque "insufficient".
+RULES:
+- "supported" REQUIRES direct, textual and non-empty supporting_evidence.
+- If supporting_evidence is empty → it CANNOT be "supported".
+- All cited evidence must be a literal copy of the passage present above.
+- Generate concrete repair_queries for each missing_condition.
+- When in doubt, mark "insufficient".
 
-Responda EXCLUSIVAMENTE em JSON válido:
+Respond EXCLUSIVELY in valid JSON:
 {{
   "claim_id": "{claim_id}",
   "status": "supported | contradicted | insufficient | conditionally_supported",
   "supporting_evidence": [
-    {{"source_id": "id_doc", "content": "trecho exato", "page": null}}
+    {{"source_id": "id_doc", "content": "exact passage", "page": null}}
   ],
   "contradicting_evidence": [],
   "exception_evidence": [],
   "missing_conditions": [],
   "repair_queries": [],
   "confidence": 0.0,
-  "verifier_summary": "Breve explicação"
+  "verifier_summary": "Brief explanation"
 }}
 """
 
-# “Phase 3 — Proof-Gated Renderer” – “Face 3” – “Proof-Gated Renderer” – “Fase 3” – “Proof-Gated Renderer” – “Proof-Gated Renderer” – “Proof-Gated Renderer” – “Proof-Gated Renderer” – “Proof-Gated Renderer” – “Proof-Gated Renderer” – “Proof-Gated Renderer” – “Proof-Gated Render” – “Proof-Gated Render” – “Proof-Gated Render” – “—Face 3 – Proof-Gated Render – “Exact” – “— ” – “—” – “—” – “—” – “ – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
+# ── Phase 3 — Proof-Gated Renderer ─────────────────────────────────────
+# The quoted answer sentences below stay in Portuguese on purpose: they are
+# the wording the model reproduces in the user-facing answer.
 PROOF_GATED_GENERATION_PROMPT = """\
-Você é um gerador de respostas verificadas. Você só pode afirmar fatos que foram COMPROVADOS pelo certificado de prova abaixo.
+You are a generator of verified answers. You may only assert facts that were PROVEN by the proof certificate below.
 
-Pergunta original: {query}
+Original question: {query}
 
-== CERTIFICADO DE PROVA ==
+== PROOF CERTIFICATE ==
 {proof_certificate}
-== FIM DO CERTIFICADO ==
+== END OF CERTIFICATE ==
 
-Evidências recuperadas (contexto):
+Retrieved evidence (context):
 {context_data}
 
-REGRAS OBRIGATÓRIAS:
-1. Pode afirmar como fato definitivo SOMENTE claims com status "supported".
-2. Claims "conditionally_supported" → responda condicionalmente, mencionando as condições ausentes.
-3. Claims "contradicted" → informe a contradição encontrada; BLOQUEIE a conclusão oposta.
-4. Claims "insufficient" → diga explicitamente "não encontrei prova suficiente sobre [claim]".
-5. NUNCA invente informações além do certificado de prova.
-6. Use citações [id_doc:X] para referenciar os documentos fonte.
-7. Se NENHUMA claim essencial (required_to_answer=true) foi comprovada, responda que não há evidências suficientes.
-8. Não use context_data para criar novas conclusões fora do certificado.
-9. Se qualquer claim essencial não estiver supported, a resposta deve indicar a limitação ou condição.
+MANDATORY RULES:
+1. You may state as definitive fact ONLY claims with status "supported".
+2. "conditionally_supported" claims → answer conditionally, mentioning the missing conditions.
+3. "contradicted" claims → report the contradiction found; BLOCK the opposite conclusion.
+4. "insufficient" claims → explicitly say "não encontrei prova suficiente sobre [claim]".
+5. NEVER invent information beyond the proof certificate.
+6. Use citations [id_doc:X] to reference the source documents.
+7. If NO essential claim (required_to_answer=true) was proven, answer that there is not enough evidence.
+8. Do not use context_data to create new conclusions outside the certificate.
+9. If any essential claim is not supported, the answer must state the limitation or condition.
 
-Formato esperado da resposta:
-- Para claims supported: afirmação direta com citação.
-- Para claims conditionally_supported: "A evidência permite concluir X, desde que Y."
-- Para claims insufficient: "Não encontrei prova suficiente sobre Z."
-- Para claims contradicted: "A evidência indica que [contradição]."
+Expected answer format:
+- For supported claims: direct statement with citation.
+- For conditionally_supported claims: "A evidência permite concluir X, desde que Y."
+- For insufficient claims: "Não encontrei prova suficiente sobre Z."
+- For contradicted claims: "A evidência indica que [contradição]."
 
-Gere a resposta final ao usuário seguindo estas regras.
+Generate the final answer to the user following these rules.
 """

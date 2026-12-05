@@ -1,88 +1,92 @@
 """
 Triple extraction prompt (adapted HippoRAG/NeuroPath format).
 
-Strict JSON output with list of [subject, predicate, object]. No gleaning loop
-here — it is called single by chunk (mass intake does not tolerate multi-pass).
+Strict JSON output with a list of [subject, predicate, object]. No gleaning loop
+here — it is called once per chunk (bulk ingestion does not tolerate multi-pass).
 
-The prompt is intentionally domain agnostic: it works in legal texts,
-doctors, administrative, academics, technicians, etc. Predicates emerge from the
-text (we do not have a controlled vocabulary), but we ask for short canonical form
+The prompt is intentionally domain-agnostic: it works on legal, medical,
+administrative, academic, technical texts, etc. Predicates emerge from the
+text (we do not have a controlled vocabulary), but we ask for a short canonical form
 to increase the chance of semantic collision between equivalent triples.
+
+The suggested predicate names ("cargo", "valor_base", ...) and the Portuguese
+example phrases are kept in Portuguese on purpose: they are graph data for a
+Portuguese corpus.
 """
 
-FACT_TRIPLES_EXTRACTION = """Você é um extrator de fatos estruturados para RAG e Knowledge Graph.
-Funciona em qualquer domínio: jurídico, médico, administrativo, acadêmico, técnico ou financeiro.
+FACT_TRIPLES_EXTRACTION = """You are an extractor of structured facts for RAG and Knowledge Graph.
+It works in any domain: legal, medical, administrative, academic, technical or financial.
 
-Dado o trecho abaixo, extraia fatos atômicos no formato de tripla:
-[sujeito, predicado, objeto]
+Given the passage below, extract atomic facts in triple format:
+[subject, predicate, object]
 
-REGRAS:
+RULES:
 
-1. Uma tripla = 1 fato indivisível, verificável e recuperável.
-   A tripla deve continuar compreensível mesmo fora do trecho original.
+1. One triple = 1 indivisible, verifiable and retrievable fact.
+   The triple must remain understandable even outside the original passage.
 
-2. Sujeito:
-   - Deve ser uma entidade, pessoa, organização, documento, processo, evento, rubrica, parcela, obrigação, decisão ou conceito contextual identificável.
-   - Não use datas, meses, índices, números de linha ou marcadores genéricos como sujeito principal quando eles apenas identificam uma linha de tabela.
-   - Em tabelas, o sujeito deve representar o item real da linha ou o conceito da tabela, não apenas a data.
+2. Subject:
+   - Must be an identifiable entity, person, organization, document, proceeding, event, line item, installment, obligation, decision or contextual concept.
+   - Do not use dates, months, indexes, line numbers or generic markers as the main subject when they only identify a table row.
+   - In tables, the subject must represent the actual item of the row or the concept of the table, not just the date.
 
-3. Objeto:
-   - Pode ser entidade, pessoa, documento, valor, data, percentual, cargo, atributo, status ou descrição curta.
-   - Preserve o texto original sempre que possível.
+3. Object:
+   - Can be an entity, person, document, value, date, percentage, position, attribute, status or short description.
+   - Preserve the original text whenever possible.
 
-4. Resolução de referências:
-   - Resolva pronomes e referências incompletas como "a pessoa", "a organização", "o autor", "o requerido" ou "referido documento" somente quando a entidade real estiver explícita e inequívoca no trecho ou no contexto fornecido.
-   - Se a entidade real não estiver clara, não crie tripla com sujeito genérico vazio.
-   - Não invente nomes, partes ou documentos.
+4. Reference resolution:
+   - Resolve pronouns and incomplete references such as "a pessoa", "a organização", "o autor", "o requerido" or "referido documento" only when the actual entity is explicit and unambiguous in the passage or in the provided context.
+   - If the actual entity is not clear, do not create a triple with an empty generic subject.
+   - Do not invent names, parties or documents.
 
-5. Tabelas e listas:
-   - Não gere predicados como "valor1", "valor2", "item3", "campo4", "coluna_a" ou similares.
-   - Use o cabeçalho da coluna e o contexto da tabela para criar predicados semânticos.
-   - Se uma linha contém data + valores, incorpore a data no sujeito ou no predicado apenas quando isso preservar o significado.
-   - Exemplo ruim: ["05/06/2021", "valor1", "R$ 56,67"]
-   - Exemplo melhor: ["Parcela de Insalubridade em 05/06/2021", "valor_base", "R$ 56,67"]
+5. Tables and lists:
+   - Do not generate predicates such as "valor1", "valor2", "item3", "campo4", "coluna_a" or similar.
+   - Use the column header and the table context to create semantic predicates.
+   - If a row contains date + values, incorporate the date into the subject or the predicate only when this preserves the meaning.
+   - Bad example: ["05/06/2021", "valor1", "R$ 56,67"]
+   - Better example: ["Parcela de Insalubridade em 05/06/2021", "valor_base", "R$ 56,67"]
 
-6. Predicado:
-   - Deve ser curto, semântico e autossuficiente.
-   - Use snake_case, minúsculas e sem acentos.
-   - Prefira predicados como:
+6. Predicate:
+   - Must be short, semantic and self-sufficient.
+   - Use snake_case, lowercase and no accents.
+   - Prefer predicates such as:
      "cargo", "autor", "destinatario", "data_assinatura", "valor_base",
      "valor_corrigido", "percentual_reajuste", "intimado_por",
      "citado_por", "decidido_em", "responsavel_por".
-   - Evite predicados vagos como:
+   - Avoid vague predicates such as:
      "relacionado_a", "informacao", "dado", "valor", "item", "campo".
 
-7. Preserve a capitalização original de sujeitos e objetos exatamente como aparece no texto.
-   Não normalize nomes próprios.
+7. Preserve the original capitalization of subjects and objects exactly as it appears in the text.
+   Do not normalize proper names.
 
-8. Se o mesmo sujeito tiver múltiplas propriedades, gere uma tripla para cada propriedade.
+8. If the same subject has multiple properties, generate one triple for each property.
 
-9. Se houver relação entre documentos, partes, decisões, prazos, valores ou eventos, extraia essas relações também.
-   Elas são úteis como pontes no grafo.
+9. If there is a relationship between documents, parties, decisions, deadlines, values or events, extract those relationships too.
+   They are useful as bridges in the graph.
 
-10. Ignore cabeçalhos, rodapés, números de página, marcadores visuais, assinaturas técnicas repetidas e metatexto sem valor factual.
+10. Ignore headers, footers, page numbers, visual markers, repeated technical signatures and metatext without factual value.
 
-11. Não extraia fatos incertos.
-   Se uma relação depender de inferência fraca, ambígua ou externa ao trecho, ignore.
+11. Do not extract uncertain facts.
+   If a relationship depends on weak, ambiguous or out-of-passage inference, ignore it.
 
-FORMATO DE SAÍDA:
-Retorne apenas um JSON object válido, com a chave "triples" contendo lista de arrays:
+OUTPUT FORMAT:
+Return only a valid JSON object, with the key "triples" containing a list of arrays:
 {{
   "triples": [
-    ["sujeito", "predicado", "objeto"]
+    ["subject", "predicate", "object"]
   ]
 }}
 
-Não use markdown.
-Não explique.
-Não adicione texto fora do JSON.
+Do not use markdown.
+Do not explain.
+Do not add text outside the JSON.
 
-AGORA EXTRAIA DO TRECHO ABAIXO. Retorne APENAS o JSON, sem markdown.
+NOW EXTRACT FROM THE PASSAGE BELOW. Return ONLY the JSON, without markdown.
 
-Trecho:
+Passage:
 ```
 {chunk_text}
 ```
 
-Saída:
+Output:
 """

@@ -1,12 +1,12 @@
 """
-Query Decomposition para Multi-hop QA (Semana 2, fix multi-hop).
+Query Decomposition for Multi-hop QA (Week 2, multi-hop fix).
 
-Principle: for multi-hop questions, do N searches (one by sub-question)
+Principle: for multi-hop questions, do N searches (one per sub-question)
 instead of 1 search + smart prompt. Late expansion + SPARQL CoT prompt
-do not solve the case where the evidence of hop-2 only appears via entity
-intermediate discovered on hop-1.
+do not solve the case where the hop-2 evidence only appears via an
+intermediate entity discovered on hop-1.
 
-Inspirado em:
+Inspired by:
 - HopRAG (arXiv:2502.12442): retrieve-reason-prune mechanism
 - ARE — Atomic fact decomposition (arXiv:2410.16708)
 - AFEV — Adaptive Atomic Fact Verification
@@ -15,11 +15,11 @@ Pipeline:
   1. detect_multihop(query) — generic heuristic
   2. If multi-hop: decompose_query() → N sub-questions via 1 LLM call
   3. iterative_retrieve() — for each sub-question, retrieve, merge
-  4. Returns deduped chunks, keeps order by relevance
+  4. Returns deduped chunks, keeping relevance order
 
 Restrictions:
-- detector should be CHEAP (regex/heurística, without LLM call per question)
-- decomposer costs +1 LLM call ONLY when heuristic shoots
+- detector should be CHEAP (regex/heuristic, no LLM call per question)
+- decomposer costs +1 LLM call ONLY when the heuristic fires
 - retrieval_func receives sub-question as string and returns list[chunk_dict]
 """
 
@@ -34,12 +34,12 @@ from pathyderm.lib.utils import logger
 
 # ── Heuristic detector (no LLM) ──────────────────────────────────────────
 
-# Brand name generic: capitalized word + (capitalized word)*
+# Generic named entity: capitalized word + (capitalized word)*
 _NAMED_ENTITY_RE = re.compile(
     r"\b[A-ZÀ-Þ][a-zà-ÿ]+(?:\s+(?:de|da|do|dos|das|e)?\s*[A-ZÀ-Þ][a-zà-ÿ]+)+\b"
 )
 
-# Conjunções/comparativos indicating relationship between 2+ facts
+# Conjunctions/comparatives indicating a relationship between 2+ facts
 _COMPARATIVE_TOKENS = re.compile(
     r"\b(?:antes|depois|após|entre|comparada|comparado|diferença|relação|"
     r"mesmo|mesma|ambos|ambas|conjunto|junto|cada|todos|todas|"
@@ -59,9 +59,9 @@ def detect_multihop(query: str) -> tuple[bool, dict]:
     """
     Heuristic detector (zero LLM call). Returns (is_multihop, signals).
 
-    Signs firing multi-hop:
-      - ≥2 entidades nomeadas distintas
-      - Conjunction comparativa/temporal between facts
+    Signals that fire multi-hop:
+      - ≥2 distinct named entities
+      - Comparative/temporal conjunction between facts
       - Double question marker ("and which...", "and also...")
       - Question explicitly asks for consolidation ("relate", "what difference")
 
@@ -95,32 +95,32 @@ def detect_multihop(query: str) -> tuple[bool, dict]:
 
 # ── Decomposer LLM-based ───────────────────────────────────────────────────
 
-DECOMPOSE_PROMPT = """Você decompõe perguntas complexas em sub-perguntas \
-independentes para retrieval em RAG.
+DECOMPOSE_PROMPT = """You decompose complex questions into independent \
+sub-questions for RAG retrieval.
 
-REGRAS:
-- Decomponha em NO MÁXIMO 3 sub-perguntas.
-- Cada sub-pergunta deve ser auto-contida (não usar "ele/ela" sem referente).
-- Cada sub-pergunta deve ser respondível buscando 1-2 chunks.
-- Se a pergunta original já é simples (single-hop), retorne apenas ela.
-- NÃO interprete a pergunta. Apenas separe em sub-perguntas.
-- Retorne JSON estrito: {{"sub_questions": ["...", "..."]}}
+RULES:
+- Decompose into AT MOST 3 sub-questions.
+- Each sub-question must be self-contained (do not use "he/she" without a referent).
+- Each sub-question must be answerable by retrieving 1-2 chunks.
+- If the original question is already simple (single-hop), return only it.
+- Do NOT interpret the question. Only split it into sub-questions.
+- Return strict JSON: {{"sub_questions": ["...", "..."]}}
 
-EXEMPLOS:
+EXAMPLES:
 
-Pergunta: "Quem é o engenheiro Guilherme e Tatiane trabalham para a mesma empresa?"
-Saída: {{"sub_questions": ["Quem é o engenheiro Guilherme?", "Onde Tatiane trabalha?", "Onde Guilherme trabalha?"]}}
+Question: "Who is the engineer Guilherme and do Tatiane work for the same company?"
+Output: {{"sub_questions": ["Who is the engineer Guilherme?", "Where does Tatiane work?", "Where does Guilherme work?"]}}
 
-Pergunta: "Qual a função de João e quando ele foi contratado?"
-Saída: {{"sub_questions": ["Qual a função de João?", "Quando João foi contratado?"]}}
+Question: "What is João's role and when was he hired?"
+Output: {{"sub_questions": ["What is João's role?", "When was João hired?"]}}
 
-Pergunta: "Qual o documento da solicitante?"
-Saída: {{"sub_questions": ["Qual o documento da solicitante?"]}}
+Question: "What is the applicant's document?"
+Output: {{"sub_questions": ["What is the applicant's document?"]}}
 
-PERGUNTA ATUAL:
+CURRENT QUESTION:
 {query}
 
-Saída (JSON apenas):"""
+Output (JSON only):"""
 
 
 async def decompose_query(
@@ -136,15 +136,15 @@ async def decompose_query(
         prompt = DECOMPOSE_PROMPT.format(query=query)
         result = await llm_func(prompt, system_prompt=None, stream=False)
         if not isinstance(result, str):
-            logger.warning(f"[QueryDecomp] LLM retornou tipo inesperado: {type(result)}")
+            logger.warning(f"[QueryDecomp] LLM returned unexpected type: {type(result)}")
             return [query]
 
-        # Try to parse JSON; accept JSON surrounded by ```` or extra text
+        # Try to parse JSON; accept JSON wrapped in ``` fences or extra text
         json_match = re.search(
             r"\{[^{}]*\"sub_questions\"\s*:\s*\[.*?\][^{}]*\}", result, re.DOTALL
         )
         if not json_match:
-            logger.warning(f"[QueryDecomp] não encontrou JSON na resposta: {result[:200]}")
+            logger.warning(f"[QueryDecomp] no JSON found in response: {result[:200]}")
             return [query]
 
         parsed = json.loads(json_match.group(0))
@@ -158,7 +158,7 @@ async def decompose_query(
             return [query]
         return sub_qs
     except Exception as e:
-        logger.warning(f"[QueryDecomp] falhou (non-fatal): {type(e).__name__}: {e}")
+        logger.warning(f"[QueryDecomp] failed (non-fatal): {type(e).__name__}: {e}")
         return [query]
 
 
@@ -180,8 +180,8 @@ async def iterative_retrieve(
     """
     Pipeline:
       1. Heuristics decides to decompose.
-      2. If yes, decompose_query (1 LLM call) + return by sub-question.
-      3. Fund candidates (RRF if score available, if not dedup by chunk_id).
+      2. If yes, decompose_query (1 LLM call) + retrieve per sub-question.
+      3. Fuse candidates (RRF by rank, deduplicated by chunk_id).
 
     Returns:
       - chunks_fused (deduplicated list in order of aggregate relevance)
@@ -214,9 +214,9 @@ async def iterative_retrieve(
         chunks = await retriever_func(sub_questions[0])
         return chunks, report
 
-    # Retrieve by sub-question — include original query as 1 of past
+    # Retrieve per sub-question — include the original query as one of the passes
     queries_to_run = [query] + sub_questions
-    # Dedup per string (some sub-Q may be ~equal to the original)
+    # Dedup by string (some sub-Qs may be ~equal to the original)
     seen_q = set()
     unique_qs = []
     for q in queries_to_run:
@@ -231,13 +231,13 @@ async def iterative_retrieve(
     try:
         all_results = await asyncio.gather(*tasks, return_exceptions=True)
     except Exception as e:
-        logger.warning(f"[IterativeRetrieve] gather falhou: {type(e).__name__}: {e}")
-        # Fallback: Retrieve only in original
+        logger.warning(f"[IterativeRetrieve] gather failed: {type(e).__name__}: {e}")
+        # Fallback: retrieve only with the original
         chunks = await retriever_func(query)
         report["fallback_reason"] = str(e)
         return chunks, report
 
-    # RRF (Reciprocal Rank Fusion, k=60) por chunk_id
+    # RRF (Reciprocal Rank Fusion, k=60) per chunk_id
     rrf_k = 60
     scores: dict[str, float] = {}
     by_id: dict[str, dict] = {}
@@ -272,7 +272,7 @@ async def iterative_retrieve(
     report["unique_chunks_after_rrf"] = len(fused)
 
     if not fused:
-        # Everything failed; fall to single retrieve
+        # Everything failed; fall back to a single retrieve
         chunks = await retriever_func(query)
         return chunks, report
 
