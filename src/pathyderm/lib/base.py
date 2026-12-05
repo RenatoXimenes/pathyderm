@@ -66,7 +66,7 @@ class BaseVectorStorage(StorageNameSpace):
 
 
 @dataclass
-class BaseKVStorage(Generic[T], StorageNameSpace):
+class BaseKVStorage(Generic[T], StorageNameSpace):  # noqa: UP046 - keep explicit Generic base
     embedding_func: EmbeddingFunc
 
     async def all_keys(self) -> list[str]:
@@ -119,7 +119,7 @@ class BaseGraphStorage(StorageNameSpace):
         raise NotImplementedError
 
     async def get_edge(
-        self, source_node_id: str, target_node_id: str, edge_type: str = None
+        self, source_node_id: str, target_node_id: str, edge_type: str | None = None
     ) -> dict | None:
         raise NotImplementedError
 

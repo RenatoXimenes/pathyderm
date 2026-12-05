@@ -1,3 +1,4 @@
+import contextlib
 import hashlib
 import json
 import logging
@@ -23,12 +24,16 @@ _CACHEABLE_TOOLS = frozenset(
 )
 
 
-from pathyderm.agents.tools.schemas import AGENT_TOOLS_SCHEMA, MANAGE_TODOS_SCHEMA, WEB_FETCH_SCHEMA
+from pathyderm.agents.tools.schemas import (  # noqa: E402 - kept in original load order
+    AGENT_TOOLS_SCHEMA,
+    MANAGE_TODOS_SCHEMA,
+    WEB_FETCH_SCHEMA,
+)
 
 # -----------------------------------------------------------------------------
 # INTELLIGENT OUTPUT TRUNCATION (Inspired by Claude Code maxResultSizeChars)
 # -----------------------------------------------------------------------------
-from pathyderm.agents.tools.utils import (
+from pathyderm.agents.tools.utils import (  # noqa: E402 - kept in original load order
     _TRUNCATABLE_TOOLS,
     _truncate_tool_output,
 )
@@ -109,10 +114,8 @@ async def execute_tool(
 
         # Cache result for deterministic tools
         if _cache_key is not None and memory is not None:
-            try:
+            with contextlib.suppress(Exception):
                 memory.scratchpad.setdefault("_tool_cache", {})[_cache_key] = result
-            except Exception:
-                pass
 
         return result
     except Exception as e:
@@ -135,7 +138,7 @@ async def execute_tool(
 # "Blind Intent Fallacy" where the LLM hallucinates the tool parameters.
 def _inject_thought_process_parameter():
     # Includes the main schema and single schemas
-    all_schemas = AGENT_TOOLS_SCHEMA + [MANAGE_TODOS_SCHEMA, WEB_FETCH_SCHEMA]
+    all_schemas = [*AGENT_TOOLS_SCHEMA, MANAGE_TODOS_SCHEMA, WEB_FETCH_SCHEMA]
 
     for tool in all_schemas:
         func = tool.get("function")

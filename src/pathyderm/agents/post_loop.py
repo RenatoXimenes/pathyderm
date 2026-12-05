@@ -87,7 +87,6 @@ async def execute_post_loop(ctx: PostLoopContext) -> AsyncGenerator[str, None]:
     Performs all post-loop processing of the agentic engine.
     Emitt NDJSON yelds for frontend.
     """
-    import time
 
     final_answer = ctx.final_answer
     final_citations = ctx.final_citations
@@ -133,7 +132,6 @@ async def execute_post_loop(ctx: PostLoopContext) -> AsyncGenerator[str, None]:
     )
 
     # 3. Build real_context
-    total_elapsed = round(time.time() - ctx.total_start_time, 3)
     retrieved_data = memory.scratchpad.get("retrieved_context_data", {})
     real_context = build_real_context(retrieved_data, final_answer, final_citations)
 

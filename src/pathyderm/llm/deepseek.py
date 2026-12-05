@@ -69,7 +69,7 @@ async def deepseek_complete_if_cache(
             getattr(completion_details, "reasoning_tokens", 0) if completion_details else 0
         )
 
-        asyncio.create_task(
+        asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
             log_token_usage_async(
                 model=model,
                 prompt_tokens=prompt_t,
@@ -162,7 +162,6 @@ async def deepseek_complete_if_cache_stream(
     )
 
     is_reasoning = False
-    has_native_reasoning = False
     parsing_thinking_in_content = False
     content_buffer = ""
 
@@ -177,7 +176,6 @@ async def deepseek_complete_if_cache_stream(
             content = delta.content
 
             if reasoning:
-                has_native_reasoning = True
                 if not is_reasoning:
                     yield "<think>\n"
                     is_reasoning = True
@@ -233,7 +231,7 @@ async def deepseek_complete_if_cache_stream(
                 getattr(completion_details, "reasoning_tokens", 0) if completion_details else 0
             )
 
-            asyncio.create_task(
+            asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
                 log_token_usage_async(
                     model=model,
                     prompt_tokens=prompt_t,

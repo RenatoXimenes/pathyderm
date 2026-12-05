@@ -161,7 +161,7 @@ Use immediately when there is enough evidence for a quality answer.
 Do not keep investigating without a clear gain.\n""",
 }
 
-# ““Deferred Tool Hints” – “Tool Deferral Pattern, inspired by Claude-Code” –
+# ““Deferred Tool Hints” - “Tool Deferral Pattern, inspired by Claude-Code” -
 # One-liners for tools that may NOT be in the current tier.
 # inject_dynamic_tool_guides() lists them by name in the system prompt so that the
 # template KNOWS that there are. If you try to call them, escalate_tier_if_needed()

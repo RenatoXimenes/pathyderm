@@ -52,7 +52,7 @@ def patch_tables(doc):
         from docling_core.types.doc.document import TableItem, TextItem
 
         items_to_replace = []
-        for item, level in doc.iterate_items():
+        for item, _level in doc.iterate_items():
             if isinstance(item, TableItem):
                 # Convert table to HTML
                 html_content = item.export_to_html(doc=doc)
@@ -80,10 +80,13 @@ def promote_headers_footers(doc):
         count_modified = 0
         # Iterate directly over doc.texts as iterate_items() might skip furniture
         for item in doc.texts:
-            if item.label in [DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER]:
-                if hasattr(item, "content_layer") and item.content_layer == "furniture":
-                    item.content_layer = "body"
-                    count_modified += 1
+            if (
+                item.label in [DocItemLabel.PAGE_HEADER, DocItemLabel.PAGE_FOOTER]
+                and hasattr(item, "content_layer")
+                and item.content_layer == "furniture"
+            ):
+                item.content_layer = "body"
+                count_modified += 1
 
         if count_modified > 0:
             logger.info(f"Promoted {count_modified} header/footer items to body layer.")

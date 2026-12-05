@@ -123,7 +123,7 @@ async def test_bridge_preserves_legacy_event_shape(monkeypatch):
     assert len(bridge_output) == len(legacy_events)
 
     # Every event hits byte-a-byte
-    for original, bridged in zip(legacy_events, bridge_output):
+    for original, bridged in zip(legacy_events, bridge_output, strict=False):
         # Parse and re-serialize ensures normalization (key order may vary)
         assert json.loads(original.rstrip("\n")) == json.loads(bridged.rstrip("\n"))
 

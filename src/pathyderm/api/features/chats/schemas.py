@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -91,7 +92,6 @@ class NamespaceMemoryUpdate(BaseModel):
 
 
 # Agent Trace Schemas
-from typing import Any
 
 
 class AgentTraceStep(BaseModel):

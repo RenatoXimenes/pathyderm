@@ -26,7 +26,7 @@ def _toc_cache_get(key: tuple) -> str | None:
     hit = _toc_cache.get(key)
     if hit is None:
         return None
-    ts, value = hit
+    _ts, value = hit
     # Move to the end (LRU)
     _toc_cache.move_to_end(key)
     return value
@@ -40,7 +40,9 @@ def _toc_cache_put(key: tuple, value: str) -> None:
         _toc_cache.popitem(last=False)
 
 
-def estimate_model_capability(provider: str, model_name: str, global_config: dict = None) -> dict:
+def estimate_model_capability(
+    provider: str, model_name: str, global_config: dict | None = None
+) -> dict:
     """Estimates the capacity of the model based on the name, provider and data of LiteLLM.
 
     For custom/local models (llama.cpp, vLLM, Ollama), probes the
@@ -211,7 +213,7 @@ async def generate_preflight_toc(
     query: str,
     rag_instance,
     namespace: str,
-    global_config: dict = None,
+    global_config: dict | None = None,
     toc_budget_tokens: int = 8000,
     toc_detail_level: str = "full",
 ) -> str:
@@ -302,7 +304,7 @@ async def generate_preflight_toc(
 
                 stmt_count = text(
                     """
-                    SELECT COUNT(*) FROM rag_documents 
+                    SELECT COUNT(*) FROM rag_documents
                     WHERE namespace {op} :ns AND parent_doc_id = -1
                 """.replace("{op}", op)
                 )
@@ -323,11 +325,11 @@ async def generate_preflight_toc(
 
                     stmt = text(
                         """
-                        SELECT meta, content FROM rag_documents 
-                        WHERE (id::text = :doc_id 
-                               OR (parent_doc_id = :doc_id_int AND :doc_id_int != -1) 
-                               OR meta->>'full_doc_id' = :doc_id 
-                               OR meta->>'document_id' = :doc_id) 
+                        SELECT meta, content FROM rag_documents
+                        WHERE (id::text = :doc_id
+                               OR (parent_doc_id = :doc_id_int AND :doc_id_int != -1)
+                               OR meta->>'full_doc_id' = :doc_id
+                               OR meta->>'document_id' = :doc_id)
                         AND namespace {op} :ns
                         LIMIT 1
                     """.replace("{op}", op)
@@ -361,9 +363,8 @@ async def generate_preflight_toc(
                         entities = meta.get("entities", [])
                         kw_limit = 5 if toc_detail_level == "standard" else 10
                         keywords = list(set(topics + entities))[:kw_limit]
-                        if keywords:
-                            if not _add_line(f"  Keywords: {', '.join(keywords)}"):
-                                break
+                        if keywords and not _add_line(f"  Keywords: {', '.join(keywords)}"):
+                            break
 
                     if content and toc_detail_level in ("standard", "full"):
                         valid_lines = [ln.strip() for ln in content.split("\\n")][:500]
@@ -394,7 +395,7 @@ async def generate_preflight_toc(
                     stmt_all = text(
                         """
                         SELECT id, meta->>'filename' as fname
-                        FROM rag_documents 
+                        FROM rag_documents
                         WHERE namespace {op} :ns AND parent_doc_id = -1
                         LIMIT 200
                     """.replace("{op}", op)
@@ -404,9 +405,10 @@ async def generate_preflight_toc(
                         _add_line(f"\\n[ INVENTORY: {len(res_all)} Total Files ]")
                         for r in res_all:
                             nm = r.fname or "Unknown"
-                            if str(r.id) not in unique_doc_ids:
-                                if not _add_line(f"  - [{r.id}] {nm}"):
-                                    break
+                            if str(r.id) not in unique_doc_ids and not _add_line(
+                                f"  - [{r.id}] {nm}"
+                            ):
+                                break
 
             return "\\n".join(toc_lines)
         except Exception as e:

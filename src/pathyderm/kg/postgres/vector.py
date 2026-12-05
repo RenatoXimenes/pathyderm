@@ -2,7 +2,7 @@ import json
 import time
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, ClassVar
 
 from sqlalchemy import delete, exc, text
 from sqlalchemy.engine import Engine
@@ -45,7 +45,7 @@ class PostgresVectorDBStorage(BaseVectorStorage):
         self.Session = SessionLocal
 
     # Dimension map for known embedding models
-    KNOWN_MODELS = {
+    KNOWN_MODELS: ClassVar[dict] = {
         "text-embedding-ada-002": 1536,
         "text-embedding-3-small": 1536,
         "text-embedding-3-large": 3072,
@@ -61,11 +61,11 @@ class PostgresVectorDBStorage(BaseVectorStorage):
     HNSW_MAX_DIMS = 2000
 
     # Models that use halfvec HNSW indexes for efficiency (even if dim ≤ HNSW_MAX_DIMS)
-    FORCE_HALFVEC = {"Qwen/Qwen3-Embedding-4B"}
+    FORCE_HALFVEC: ClassVar[set[str]] = {"Qwen/Qwen3-Embedding-4B"}
 
     # Instruction-aware embedding models: at query time, prepend task instruction
     # for ~1-5% retrieval precision gain (per Qwen3 docs). No prefix at ingest time.
-    INSTRUCTION_AWARE_MODELS = {
+    INSTRUCTION_AWARE_MODELS: ClassVar[set[str]] = {
         "Qwen/Qwen3-Embedding-0.6B",
         "Qwen/Qwen3-Embedding-4B",
         "Qwen/Qwen3-Embedding-8B",
@@ -143,7 +143,7 @@ class PostgresVectorDBStorage(BaseVectorStorage):
         # 3. Insert (sync)
         def _sync_insert(embeddings_list):
             # Try to get model_name from the first item's metadata if available
-            first_item_meta = list(data.values())[0] if data else {}
+            first_item_meta = next(iter(data.values())) if data else {}
             model_name = first_item_meta.get("embedding_model") or self._get_model_name()
 
             node_params = []
@@ -884,7 +884,9 @@ class PostgresVectorDBStorage(BaseVectorStorage):
                 f"Batch embedding {len(missing_texts)} queries to maximize GPU throughput..."
             )
             embeddings = await self.embedding_func(missing_texts)
-            for idx, text_to_embed, emb in zip(missing_indices, missing_texts, embeddings):
+            for idx, text_to_embed, emb in zip(
+                missing_indices, missing_texts, embeddings, strict=False
+            ):
                 if len(_embedding_cache) >= _EMBEDDING_CACHE_MAX:
                     _embedding_cache.pop(next(iter(_embedding_cache)))
                 # embedding_func returns a list of embeddings. For batch size > 1, embeddings is a list.
@@ -912,7 +914,7 @@ class PostgresVectorDBStorage(BaseVectorStorage):
             with self.Session() as session:
                 if self.storage_type == "edges":
                     if document_ids:
-                        document_ids_int = [int(d) for d in document_ids]
+                        [int(d) for d in document_ids]
                         if self.namespace.endswith("_*"):
                             namespace_clause = "ee.namespace LIKE :namespace"
                             ns_val = self.namespace[:-1] + "%"
@@ -984,7 +986,7 @@ class PostgresVectorDBStorage(BaseVectorStorage):
                     ]
                 elif self.storage_type == "nodes":
                     if document_ids:
-                        document_ids_int = [int(d) for d in document_ids]
+                        [int(d) for d in document_ids]
                         if self.namespace.endswith("_*"):
                             namespace_clause = "ne.namespace LIKE :namespace"
                             ns_val = self.namespace[:-1] + "%"

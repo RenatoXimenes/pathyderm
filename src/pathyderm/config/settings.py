@@ -156,7 +156,9 @@ class Settings(BaseSettings):
     @classmethod
     def warn_raw_prompts_in_prod(cls, v: bool, info) -> bool:
         if v and info.data.get("env") == "prod":
-            raise ValueError("audit_log_raw_prompts=True is forbidden in prod (leaks sensitive data)")
+            raise ValueError(
+                "audit_log_raw_prompts=True is forbidden in prod (leaks sensitive data)"
+            )
         return v
 
 

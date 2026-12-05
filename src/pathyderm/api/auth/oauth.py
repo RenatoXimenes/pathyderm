@@ -142,7 +142,7 @@ async def openai_device_poll(
         return {"status": "success"}
 
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 """

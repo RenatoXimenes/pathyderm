@@ -1,7 +1,7 @@
 import inspect
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import Any, ClassVar
 
 agent_logger = logging.getLogger("PathRAG_Agent")
 
@@ -13,7 +13,7 @@ class ToolRegistry:
     Tools self-register using the @register_tool. decorator
     """
 
-    _registry: dict[str, Callable] = {}
+    _registry: ClassVar[dict[str, Callable]] = {}
 
     @classmethod
     def register(cls, name: str) -> Callable:

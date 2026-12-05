@@ -48,7 +48,7 @@ def load_hotpotqa(
         context_sentences: list[list[str]] = row["context"]["sentences"]
 
         passages: list[Passage] = []
-        for title, sents in zip(context_titles, context_sentences):
+        for title, sents in zip(context_titles, context_sentences, strict=False):
             passages.append(
                 Passage(
                     id=title,
@@ -61,7 +61,7 @@ def load_hotpotqa(
         # --- Gold evidence ---
         sp_titles: list[str] = row["supporting_facts"]["title"]
         sp_sent_ids: list[int] = row["supporting_facts"]["sent_id"]
-        gold_facts = list(zip(sp_titles, sp_sent_ids))
+        gold_facts = list(zip(sp_titles, sp_sent_ids, strict=False))
         gold_passage_ids = set(sp_titles)
 
         samples.append(

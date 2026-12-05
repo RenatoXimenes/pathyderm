@@ -15,6 +15,7 @@ Force-submit (end of loop) stays inline because it uses `continue`.
 """
 
 import asyncio
+import contextlib
 import logging
 from typing import Any
 
@@ -32,7 +33,7 @@ async def persist_iteration_checkpoint(
     """Save session checkpoint via asyncio.to_thread — best-effort."""
     if not session_persistence:
         return
-    try:
+    with contextlib.suppress(Exception):
         await asyncio.to_thread(
             session_persistence.save_checkpoint,
             thread_uuid,
@@ -43,8 +44,6 @@ async def persist_iteration_checkpoint(
             memory.scratchpad.get("valid_document_ids", []),
             iteration,
         )
-    except Exception:
-        pass
 
 
 def maybe_extend_max_iterations(

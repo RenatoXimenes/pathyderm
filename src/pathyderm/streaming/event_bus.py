@@ -60,9 +60,7 @@ class AgentEventBus:
             callback: Function that receives (payload: dict) -> None.
         """
         if event not in self.EVENTS:
-            agent_logger.warning(
-                f"[EventBus] Unknown event: '{event}'. Valid: {self.EVENTS}"
-            )
+            agent_logger.warning(f"[EventBus] Unknown event: '{event}'. Valid: {self.EVENTS}")
             return
         self._hooks[event].append(callback)
 
@@ -133,7 +131,7 @@ def hook_validate_citations_pre_submit(payload: dict) -> None:
     import re
 
     answer = payload.get("answer", "")
-    valid_ids = set(str(v) for v in payload.get("valid_document_ids", []))
+    valid_ids = {str(v) for v in payload.get("valid_document_ids", [])}
 
     if not valid_ids:
         return

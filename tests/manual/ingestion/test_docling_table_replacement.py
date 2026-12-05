@@ -21,7 +21,7 @@ def test_replace(file_path):
 
     print("\n--- Before Replacement ---")
     items_to_replace = []
-    for item, level in doc.iterate_items():
+    for item, _level in doc.iterate_items():
         if isinstance(item, PictureItem):
             print(f"Found PictureItem: {item.label}")
             items_to_replace.append(item)
@@ -46,7 +46,7 @@ def test_replace(file_path):
     print("\n--- After Replacement ---")
     # Check if it's gone
     found_replaced = False
-    for item, level in doc.iterate_items():
+    for item, _level in doc.iterate_items():
         if isinstance(item, TextItem) and item.text == "REPLACED_TEXT":
             print("Found REPLACED_TEXT!")
             found_replaced = True

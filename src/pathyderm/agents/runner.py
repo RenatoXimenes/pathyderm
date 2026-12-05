@@ -234,7 +234,9 @@ class AgentRunner:
         _reasoning_main = _addon.get("enable_reasoning_main", False)
         _show_reasoning_main = _addon.get("show_reasoning_main", True)
 
-        def _completion_args_builder(mdl: str, overrides: dict = None, role: str = "main") -> dict:
+        def _completion_args_builder(
+            mdl: str, overrides: dict | None = None, role: str = "main"
+        ) -> dict:
             from pathyderm.llm.model_registry import ModelRegistry
 
             args = dict(safe_kwargs)
@@ -255,22 +257,24 @@ class AgentRunner:
                 args.pop("temperature", None)
                 args.pop("top_p", None)
 
-            if reasoning_type == "hybrid" and ("openrouter" in provider or "deepinfra" in provider):
-                if _role_reasoning:
-                    existing_extra = args.pop("extra_body", {}) or {}
-                    existing_extra["reasoning"] = {"enabled": True, "effort": "medium"}
-                    existing_extra["include_reasoning"] = (
-                        _show_reasoning_main if role == "main" else False
-                    )
-                    args["extra_body"] = existing_extra
+            if (
+                reasoning_type == "hybrid"
+                and ("openrouter" in provider or "deepinfra" in provider)
+                and _role_reasoning
+            ):
+                existing_extra = args.pop("extra_body", {}) or {}
+                existing_extra["reasoning"] = {"enabled": True, "effort": "medium"}
+                existing_extra["include_reasoning"] = (
+                    _show_reasoning_main if role == "main" else False
+                )
+                args["extra_body"] = existing_extra
 
             args["model"] = mdl
-            if "openrouter" in provider or "openrouter" in mdl:
-                if "extra_headers" not in args:
-                    args["extra_headers"] = {
-                        "HTTP-Referer": "https://pathrag.ai",
-                        "X-Title": "PathRAG",
-                    }
+            if ("openrouter" in provider or "openrouter" in mdl) and "extra_headers" not in args:
+                args["extra_headers"] = {
+                    "HTTP-Referer": "https://pathrag.ai",
+                    "X-Title": "PathRAG",
+                }
             if (
                 provider == "custom"
                 or "custom" in mdl.lower()
@@ -347,9 +351,9 @@ class AgentRunner:
         rag_instance: Any,
         namespace: str,
         # Maintaining compatibility with original signature
-        chat_history: list = None,
-        context_data: dict = None,
-        session_id: str = None,
+        chat_history: list | None = None,
+        context_data: dict | None = None,
+        session_id: str | None = None,
         max_iterations: int = 5,
     ) -> AsyncGenerator[str, None]:
         import time
@@ -363,7 +367,6 @@ class AgentRunner:
         if self.memory is None:
             self.memory = SessionMemory(thread_uuid=thread_uuid)
 
-        total_start_time = time.time()
         _phase_t = time.time()
 
         # --- SESSION PERSISTENCE: Try to resume previous session ---
@@ -408,9 +411,7 @@ class AgentRunner:
                     f"[AgentRunner] Previous session restored — {len(_clean_facts)} facts, {len(_clean_ids)} references"
                 )
         except Exception as _sp_err:
-            agent_logger.debug(
-                f"[AgentRunner] Could not load previous session: {_sp_err}"
-            )
+            agent_logger.debug(f"[AgentRunner] Could not load previous session: {_sp_err}")
 
         # --- AUTO-MEMORY: Loads learning of namespace ---
         if (
@@ -439,17 +440,16 @@ class AgentRunner:
 
                     for _vid in _ns_memory.get("valid_ids") or []:
                         _vid_str = str(_vid).strip()
-                        if not _vid_str.isdigit():
-                            if _vid_str not in self.memory.scratchpad.get("valid_document_ids", []):
-                                self.memory.scratchpad.setdefault("valid_document_ids", []).append(
-                                    _vid_str
-                                )
+                        if not _vid_str.isdigit() and _vid_str not in self.memory.scratchpad.get(
+                            "valid_document_ids", []
+                        ):
+                            self.memory.scratchpad.setdefault("valid_document_ids", []).append(
+                                _vid_str
+                            )
 
                     agent_logger.info(f"[AgentRunner] AutoMemory inherited for {namespace}")
             except Exception as _am_err:
-                agent_logger.debug(
-                    f"[AgentRunner] Failed to load namespace memory: {_am_err}"
-                )
+                agent_logger.debug(f"[AgentRunner] Failed to load namespace memory: {_am_err}")
 
         # --- EVENT BUS ---
         try:
@@ -532,11 +532,10 @@ class AgentRunner:
                     "Provider is required for OAuth keys. Define llm_model_kwargs.provider explicitly."
                 )
 
-        if not api_key_val:
-            if provider == "openai":
-                api_key_val = self.config.get("keyword_extraction_api_keys", {}).get("openai")
-                if not api_key_val:
-                    api_key_val = os.environ.get("OPENAI_API_KEY", "")
+        if not api_key_val and provider == "openai":
+            api_key_val = self.config.get("keyword_extraction_api_keys", {}).get("openai")
+            if not api_key_val:
+                api_key_val = os.environ.get("OPENAI_API_KEY", "")
 
         yield (
             json.dumps(

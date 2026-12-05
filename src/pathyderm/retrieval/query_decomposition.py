@@ -215,7 +215,7 @@ async def iterative_retrieve(
         return chunks, report
 
     # Retrieve per sub-question — include the original query as one of the passes
-    queries_to_run = [query] + sub_questions
+    queries_to_run = [query, *sub_questions]
     # Dedup by string (some sub-Qs may be ~equal to the original)
     seen_q = set()
     unique_qs = []

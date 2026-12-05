@@ -1,13 +1,16 @@
 import asyncio
+import contextlib
 import datetime
 import json
 import logging
 import os
+import re
 import uuid as uuid_pkg
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
+from sqlalchemy import false, text
 from sqlalchemy.orm import Session
 
 from pathyderm.api.auth.jwt_handler import get_current_active_user
@@ -43,7 +46,6 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Chit-chat / greeting detection -- skip RAG retrieval for trivial messages
 # ---------------------------------------------------------------------------
-import re
 
 _CHIT_CHAT_PATTERN = re.compile(
     r"""^
@@ -239,7 +241,7 @@ async def get_threads(
     """Get all chat threads for the current user"""
     threads = (
         db.query(Thread)
-        .filter(Thread.user_id == current_user.id, Thread.is_deleted == False)
+        .filter(Thread.user_id == current_user.id, Thread.is_deleted == false())
         .order_by(Thread.updated_at.desc())
         .all()
     )
@@ -290,7 +292,7 @@ async def get_thread(
         .filter(
             Thread.uuid == thread_uuid,
             Thread.user_id == current_user.id,
-            Thread.is_deleted == False,
+            Thread.is_deleted == false(),
         )
         .first()
     )
@@ -349,7 +351,7 @@ async def update_thread(
         .filter(
             Thread.uuid == thread_uuid,
             Thread.user_id == current_user.id,
-            Thread.is_deleted == False,
+            Thread.is_deleted == false(),
         )
         .first()
     )
@@ -399,7 +401,7 @@ async def get_recent_threads(
     """Get the 5 most recent chat threads for the current user"""
     recent_threads = (
         db.query(Thread)
-        .filter(Thread.user_id == current_user.id, Thread.is_deleted == False)
+        .filter(Thread.user_id == current_user.id, Thread.is_deleted == false())
         .order_by(Thread.updated_at.desc())
         .limit(5)
         .all()
@@ -434,7 +436,7 @@ async def create_chat(
                 .filter(
                     Thread.uuid == thread_uuid,
                     Thread.user_id == current_user.id,
-                    Thread.is_deleted == False,
+                    Thread.is_deleted == false(),
                 )
                 .first()
             )
@@ -481,7 +483,6 @@ async def create_chat(
         # IMPORTANT: chat.max_tokens = LLM generation limit (e.g. 100 response tokens).
         # max_token_for_text_unit = context retrieval budget (e.g., 4000 context tokens).
         # These are DIFFERENT concepts and must NOT be mixed.
-        max_tokens = chat.max_tokens  # For LLM generation (passed via llm_kwargs)
 
         # Context retrieval budget: Request > UserSettings > Default (4000)
         # Floor: minimum 2000 tokens to prevent misconfigured values from zeroing out retrieval
@@ -544,7 +545,9 @@ async def create_chat(
                         sources = ctx.get("sources", [])
                         if sources:
                             # We limit the context size so it doesn't blow up the prompt
-                            mem_str = "\n\n[System Internal Memory - Previously Retrieved Documents]:\n"
+                            mem_str = (
+                                "\n\n[System Internal Memory - Previously Retrieved Documents]:\n"
+                            )
                             mem_str += "Below are excerpts you consulted to generate this answer. Use them internally to maintain continuity in case the user asks follow-up questions:\n"
                             for src in sources[:3]:  # Top 3 to avoid token limit overflow
                                 doc_id = src.get("id", "?")
@@ -695,17 +698,16 @@ async def create_chat(
                                             "model": used_model,
                                         }
                                     )
-                                elif data["type"] == "meta":
-                                    if full_context_json:
-                                        ctx = json.loads(full_context_json)
-                                        if isinstance(ctx.get("meta"), dict) and isinstance(
-                                            data.get("data"), dict
-                                        ):
-                                            ctx["meta"].update(data["data"])
-                                        else:
-                                            ctx["meta"] = data.get("data", {})
-                                        full_context_json = json.dumps(ctx)
-                            except:
+                                elif data["type"] == "meta" and full_context_json:
+                                    ctx = json.loads(full_context_json)
+                                    if isinstance(ctx.get("meta"), dict) and isinstance(
+                                        data.get("data"), dict
+                                    ):
+                                        ctx["meta"].update(data["data"])
+                                    else:
+                                        ctx["meta"] = data.get("data", {})
+                                    full_context_json = json.dumps(ctx)
+                            except Exception:
                                 pass
                     finally:
                         # Update the previously created system chat
@@ -1006,17 +1008,16 @@ async def create_chat(
                                         "model": used_model,
                                     }
                                 )
-                            elif data["type"] == "meta":
-                                if full_context_json:
-                                    ctx = json.loads(full_context_json)
-                                    if isinstance(ctx.get("meta"), dict) and isinstance(
-                                        data.get("data"), dict
-                                    ):
-                                        ctx["meta"].update(data["data"])
-                                    else:
-                                        ctx["meta"] = data.get("data", {})
-                                    full_context_json = json.dumps(ctx)
-                        except:
+                            elif data["type"] == "meta" and full_context_json:
+                                ctx = json.loads(full_context_json)
+                                if isinstance(ctx.get("meta"), dict) and isinstance(
+                                    data.get("data"), dict
+                                ):
+                                    ctx["meta"].update(data["data"])
+                                else:
+                                    ctx["meta"] = data.get("data", {})
+                                full_context_json = json.dumps(ctx)
+                        except Exception:
                             pass
                 finally:
                     original_response_text = full_response_text  # Keep original for save
@@ -1187,7 +1188,7 @@ async def create_chat(
         raise
     except Exception as e:
         logger.error(f"Unexpected error in create_chat: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Unexpected error: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Unexpected error: {e!s}") from e
 
 
 @router.post("/transcribe")
@@ -1247,7 +1248,7 @@ async def transcribe_audio(
         return {"text": transcript}
     except Exception as e:
         logger.error(f"Error transcribing audio: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Transcription failed: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Transcription failed: {e!s}") from e
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -1273,40 +1274,39 @@ async def get_citation_content(
     # find the most recent previous assistant chat in the same thread that does have context.
     context_to_use = chat.context
 
-    if not context_to_use or context_to_use.strip() in ("", "[]", "{}"):
-        if chat.thread_id:
-            previous_chats = (
-                db.query(Chat)
-                .filter(
-                    Chat.thread_id == chat.thread_id,
-                    Chat.user_id == current_user.id,
-                    Chat.id < chat.id,
-                    Chat.context.isnot(None),
-                )
-                .order_by(Chat.id.desc())
-                .all()
+    if (not context_to_use or context_to_use.strip() in ("", "[]", "{}")) and chat.thread_id:
+        previous_chats = (
+            db.query(Chat)
+            .filter(
+                Chat.thread_id == chat.thread_id,
+                Chat.user_id == current_user.id,
+                Chat.id < chat.id,
+                Chat.context.isnot(None),
             )
-            for prev_chat in previous_chats:
-                if prev_chat.context and prev_chat.context.strip() not in (
-                    "",
-                    "[]",
-                    "{}",
-                ):
-                    try:
-                        parsed = json.loads(prev_chat.context)
-                        # Check if it has actual sources
-                        has_sources = False
-                        if (
-                            isinstance(parsed, dict) and "sources" in parsed and parsed["sources"]
-                        ) or (isinstance(parsed, list) and parsed):
-                            has_sources = True
+            .order_by(Chat.id.desc())
+            .all()
+        )
+        for prev_chat in previous_chats:
+            if prev_chat.context and prev_chat.context.strip() not in (
+                "",
+                "[]",
+                "{}",
+            ):
+                try:
+                    parsed = json.loads(prev_chat.context)
+                    # Check if it has actual sources
+                    has_sources = False
+                    if (isinstance(parsed, dict) and "sources" in parsed and parsed["sources"]) or (
+                        isinstance(parsed, list) and parsed
+                    ):
+                        has_sources = True
 
-                        if has_sources:
-                            context_to_use = prev_chat.context
-                            logger.info(f"Fallback to context from previous chat {prev_chat.id}")
-                            break
-                    except json.JSONDecodeError:
-                        continue
+                    if has_sources:
+                        context_to_use = prev_chat.context
+                        logger.info(f"Fallback to context from previous chat {prev_chat.id}")
+                        break
+                except json.JSONDecodeError:
+                    continue
 
     if not context_to_use or context_to_use.strip() in ("", "[]", "{}"):
         raise HTTPException(
@@ -1580,15 +1580,14 @@ async def get_citation_content(
                 "filename": "Unknown",
                 "page_number": None,
             }
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as exc:
         logger.error(f"Error parsing chat context JSON for chat {chat_id}")
-        raise HTTPException(status_code=500, detail="Error parsing chat context")
+        raise HTTPException(status_code=500, detail="Error parsing chat context") from exc
     except Exception as e:
         logger.error(f"Error retrieving citation content: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error retrieving citation content: {e!s}")
-
-
-from sqlalchemy import text
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving citation content: {e!s}"
+        ) from e
 
 
 @router.get("/namespace-memory/{namespace}", response_model=NamespaceMemoryView)
@@ -1627,10 +1626,8 @@ async def get_namespace_memory(
             for vid in valid_ids:
                 vid_str = str(vid).strip()
                 if vid_str.startswith("doc-"):
-                    try:
+                    with contextlib.suppress(ValueError):
                         doc_ids_to_fetch.append(int(vid_str[4:]))
-                    except ValueError:
-                        pass
                 elif vid_str.isdigit():
                     doc_ids_to_fetch.append(int(vid_str))
 
@@ -1650,7 +1647,7 @@ async def get_namespace_memory(
         )
     except Exception as e:
         logger.error(f"Error fetching namespace memory: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to fetch namespace memory")
+        raise HTTPException(status_code=500, detail="Failed to fetch namespace memory") from e
 
 
 @router.put("/namespace-memory/{namespace}", response_model=NamespaceMemoryView)
@@ -1681,7 +1678,7 @@ async def update_namespace_memory(
         if existing:
             db.execute(
                 text("""
-                    UPDATE agent_namespace_memory 
+                    UPDATE agent_namespace_memory
                     SET facts = CAST(:facts AS jsonb),
                         valid_ids = CAST(:ids AS jsonb),
                         updated_at = NOW()
@@ -1708,4 +1705,4 @@ async def update_namespace_memory(
     except Exception as e:
         db.rollback()
         logger.error(f"Error updating namespace memory: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to update namespace memory")
+        raise HTTPException(status_code=500, detail="Failed to update namespace memory") from e

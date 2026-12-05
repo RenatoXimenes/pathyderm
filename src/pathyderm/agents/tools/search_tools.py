@@ -71,7 +71,7 @@ async def _tool_pathrag_search(
     keyword_results = await asyncio.gather(*keyword_tasks, return_exceptions=True)
 
     gather_tasks = []
-    for q, kw_res in zip(sub_queries, keyword_results):
+    for q, kw_res in zip(sub_queries, keyword_results, strict=False):
         # A7: Keyword fallback with distinct channels. Before it was (q, q) —
         # same string in both LL and HL — degraded recall ~60% because LL and
         # HL ended up running the same search. Now: LL=sub-query (local focus),
@@ -152,11 +152,7 @@ async def _tool_pathrag_search(
             )
             if _ns:
                 _bm25_result = await _tool_keyword_search({"term": sub_query}, _ns)
-                if (
-                    _bm25_result
-                    and "No results" not in _bm25_result
-                    and "Erro" not in _bm25_result
-                ):
+                if _bm25_result and "No results" not in _bm25_result and "Erro" not in _bm25_result:
                     agent_logger.info(
                         f"[pathrag_search] BM25 fallback recovered results ({len(_bm25_result)}c)"
                     )
@@ -331,7 +327,7 @@ async def _tool_pathrag_search(
                     min_score=0.45,
                 )
 
-                # “Cross-encoder rerank of triples” –
+                # “Cross-encoder rerank of triples” -
                 # Distinguish among triples with bi-encoder score nearby
                 # (ex.: "Alan Turing → data_nascimento → 1912-06-23" vs
                 # "Alan Turing → profissao → mathematician" for "when was born?").
@@ -359,7 +355,7 @@ async def _tool_pathrag_search(
                             )
                             if ce_scores and len(ce_scores) == len(facts):
                                 scored = sorted(
-                                    zip(facts, ce_scores),
+                                    zip(facts, ce_scores, strict=False),
                                     key=lambda x: x[1],
                                     reverse=True,
                                 )
@@ -555,11 +551,7 @@ async def _tool_rag_search(
             )
             if _ns:
                 _bm25_result = await _tool_keyword_search({"term": query}, _ns)
-                if (
-                    _bm25_result
-                    and "No results" not in _bm25_result
-                    and "Erro" not in _bm25_result
-                ):
+                if _bm25_result and "No results" not in _bm25_result and "Erro" not in _bm25_result:
                     agent_logger.info(
                         f"[rag_search] Direct BM25 fallback recovered results ({len(_bm25_result)}c)"
                     )
@@ -585,7 +577,7 @@ async def _tool_rag_search(
 
     # --- Format output as indexed previews ---
     index_results = []
-    for idx, key in enumerate(top_results):
+    for _idx, key in enumerate(top_results):
         item = item_map[key]
         rrf_score = rrf_scores[key]
 
@@ -613,7 +605,7 @@ async def _tool_rag_search(
         # Assign citation ID
         item["citation_id"] = citation_id
 
-        # “SourceRegistry: Evidence Pack registration with chunk lines” –
+        # “SourceRegistry: Evidence Pack registration with chunk lines” -
         if memory is not None:
             record = memory.source_registry.add(
                 document_id=citation_id,
@@ -724,7 +716,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
 
                 stmt = text(f"""
                     SELECT id, meta, ts_headline('portuguese', content, websearch_to_tsquery('portuguese', :term), 'StartSel="**", StopSel="**", MaxWords=80, MinWords=40, MaxFragments=2, FragmentDelimiter=" … "') as headline
-                    FROM rag_documents 
+                    FROM rag_documents
                     WHERE namespace {op} :ns
                     AND to_tsvector('portuguese', content) @@ websearch_to_tsquery('portuguese', :term)
                     LIMIT 20
@@ -750,7 +742,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                     if isinstance(meta, str):
                         try:
                             meta = json.loads(meta)
-                        except:
+                        except Exception:
                             meta = {}
 
                     filename = meta.get("filename") or meta.get("doc_id", "Unknown")
@@ -787,7 +779,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
 
                         stmt_fb = text(f"""
                             SELECT id, meta, ts_headline('portuguese', content, websearch_to_tsquery('portuguese', :term), 'StartSel="**", StopSel="**", MaxWords=80, MinWords=40, MaxFragments=2, FragmentDelimiter=" … "') as headline
-                            FROM rag_documents 
+                            FROM rag_documents
                             WHERE namespace {op} :ns
                             AND to_tsvector('portuguese', content) @@ websearch_to_tsquery('portuguese', :term)
                             LIMIT 20
@@ -799,7 +791,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                             if isinstance(m, str):
                                 try:
                                     m = json.loads(m)
-                                except:
+                                except Exception:
                                     m = {}
                             f_name = m.get("filename") or m.get("doc_id", "Unknown")
                             head = row._mapping["headline"].replace("\n", " ").replace("\r", "")
@@ -1035,8 +1027,8 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
 
                 # ── SEARCH MODES: ids_only / snippets (with LIMIT) ──
                 stmt = text(f"""
-                    SELECT id, meta, content 
-                    FROM rag_documents 
+                    SELECT id, meta, content
+                    FROM rag_documents
                     WHERE namespace {op} :ns
                     AND content ~* :pattern
                     LIMIT :limit
@@ -1057,7 +1049,7 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
                     if isinstance(meta, str):
                         try:
                             meta = json.loads(meta)
-                        except:
+                        except Exception:
                             meta = {}
                     filename = meta.get("filename") or meta.get("doc_id", "Unknown")
                     content = row._mapping["content"]
@@ -1115,9 +1107,7 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
                                     f"- [{evidence_id}] ID: {doc_id} | Document: {filename} (Match in opaque multi-line pattern)"
                                 )
                         except Exception:
-                            results.append(
-                                f"- [{evidence_id}] ID: {doc_id} | Document: {filename}"
-                            )
+                            results.append(f"- [{evidence_id}] ID: {doc_id} | Document: {filename}")
 
                 if mode == "ids_only":
                     for pid, (fname, cnt) in seen_parent_docs.items():

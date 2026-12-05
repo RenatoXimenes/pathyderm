@@ -13,7 +13,7 @@ async def run_and_format_tool(
     t_name_inner,
     t_args_inner,
     # --- Injected ---
-    global_config: dict = None,
+    global_config: dict | None = None,
     memory=None,
     rag_instance=None,
     namespace: str = "",
@@ -66,7 +66,7 @@ async def run_and_format_tool(
         # the registry so the prefetch mechanism always works.
         _worker_doc_ids = t_args_inner.get("document_ids")
         if not _worker_doc_ids and memory and memory.source_registry:
-            _auto_ids = list(set(r.document_id for r in memory.source_registry if r.document_id))[
+            _auto_ids = list({r.document_id for r in memory.source_registry if r.document_id})[
                 :10
             ]  # Cap at 10 to prevent context overflow
             if _auto_ids:
@@ -124,7 +124,7 @@ async def run_and_format_tool(
                                     if isinstance(_m, str):
                                         try:
                                             _m = json.loads(_m)
-                                        except:
+                                        except Exception:
                                             _m = {}
                                     if isinstance(_m, dict) and "filename" in _m:
                                         _pf_fname = _m["filename"]

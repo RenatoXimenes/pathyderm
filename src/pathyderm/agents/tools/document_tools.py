@@ -47,10 +47,10 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
             def _fetch_doc_direct():
                 with engine.connect() as conn:
                     stmt = text("""
-                        SELECT content, meta 
-                        FROM rag_documents 
-                        WHERE (id::text = :doc_id) 
-                           OR (parent_doc_id = :doc_id_int AND :doc_id_int IS NOT NULL) 
+                        SELECT content, meta
+                        FROM rag_documents
+                        WHERE (id::text = :doc_id)
+                           OR (parent_doc_id = :doc_id_int AND :doc_id_int IS NOT NULL)
                            OR (meta->>'document_id' = :doc_id)
                            OR (meta->>'full_doc_id' = :doc_id)
                         LIMIT 1
@@ -80,7 +80,7 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
 
         try:
             meta = json.loads(meta)
-        except:
+        except Exception:
             meta = {}
 
     filename = meta.get("filename") or meta.get("doc_id") or "Unknown"
@@ -117,9 +117,7 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
         if mapped_item:
             source_page = mapped_item.get("page_number") or mapped_item.get("page")
 
-    response = (
-        f"[Reading document {filename} | Characters {offset} to {offset + len(page)} of {total}]\n\n"
-    )
+    response = f"[Reading document {filename} | Characters {offset} to {offset + len(page)} of {total}]\n\n"
     response += f'<document id="{doc_id_str}">\n{page_with_lines}\n</document>'
 
     if has_more:
@@ -208,11 +206,11 @@ async def _tool_list_documents(rag_instance) -> str:
                 op = "LIKE" if namespace.endswith("_*") else "="
 
                 stmt = text(f"""
-                    SELECT 
+                    SELECT
                         COALESCE(meta->>'full_doc_id', meta->>'document_id', parent_doc_id::text, id) as base_id,
                         COALESCE(MAX(meta->>'filename'), MAX(meta->>'doc_id'), MAX(meta->>'source'), 'Unknown') as file_name,
                         SUM(length(content)) as total_size
-                    FROM rag_documents 
+                    FROM rag_documents
                     WHERE namespace {op} :ns
                     GROUP BY 1
                     ORDER BY 3 DESC
@@ -294,10 +292,10 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
             try:
                 with engine.connect() as conn:
                     stmt = text("""
-                        SELECT content, meta FROM rag_documents 
-                        WHERE id::text = :did 
+                        SELECT content, meta FROM rag_documents
+                        WHERE id::text = :did
                            OR (parent_doc_id = :did_int AND :did_int IS NOT NULL)
-                           OR meta->>'document_id' = :did 
+                           OR meta->>'document_id' = :did
                            OR meta->>'full_doc_id' = :did
                         LIMIT 1
                     """)
@@ -318,7 +316,7 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
 
                         try:
                             m = json.loads(m)
-                        except:
+                        except Exception:
                             m = {}
                     fn = (
                         m.get("filename", m.get("doc_id", "Unknown"))
@@ -411,9 +409,7 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
         if unique_bolds:
             result += f"\nKey terms: {', '.join(unique_bolds)}\n"
 
-    result += (
-        f"\nUse read_document(document_id='{doc_id}', offset_chars=OFFSET) to read a section."
-    )
+    result += f"\nUse read_document(document_id='{doc_id}', offset_chars=OFFSET) to read a section."
 
     if memory is not None and register_source:
         if "retrieved_context_data" not in memory.scratchpad:
@@ -498,10 +494,10 @@ async def _tool_distill_context(kwargs, rag_instance, global_config, memory=None
             def _fetch_doc_direct():
                 with engine.connect() as conn:
                     stmt = text("""
-                        SELECT content, meta 
-                        FROM rag_documents 
-                        WHERE (id::text = :doc_id) 
-                           OR (parent_doc_id = :doc_id_int AND :doc_id_int IS NOT NULL) 
+                        SELECT content, meta
+                        FROM rag_documents
+                        WHERE (id::text = :doc_id)
+                           OR (parent_doc_id = :doc_id_int AND :doc_id_int IS NOT NULL)
                            OR (meta->>'document_id' = :doc_id)
                            OR (meta->>'full_doc_id' = :doc_id)
                         LIMIT 1
@@ -540,12 +536,10 @@ async def _tool_distill_context(kwargs, rag_instance, global_config, memory=None
 
             try:
                 meta = json.loads(meta)
-            except:
+            except Exception:
                 meta = {}
 
-        filename = (
-            doc.get("filename") or meta.get("filename") or meta.get("doc_id") or "Unknown"
-        )
+        filename = doc.get("filename") or meta.get("filename") or meta.get("doc_id") or "Unknown"
         chunk = content[offset : offset + limit]
 
     except Exception as e:
@@ -703,10 +697,10 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
                 with engine.connect() as conn:
                     # We search on 3 UUID fronts in Postgres for raw chunks (final fallback)
                     stmt = text("""
-                        SELECT content, meta 
-                        FROM rag_documents 
-                        WHERE (id::text = :doc_id) 
-                           OR (parent_doc_id = :doc_id_int AND :doc_id_int IS NOT NULL) 
+                        SELECT content, meta
+                        FROM rag_documents
+                        WHERE (id::text = :doc_id)
+                           OR (parent_doc_id = :doc_id_int AND :doc_id_int IS NOT NULL)
                            OR (meta->>'document_id' = :doc_id)
                            OR (meta->>'full_doc_id' = :doc_id)
                         LIMIT 1
@@ -723,8 +717,8 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
 
                     # Fallback with blind ID (context index number)
                     stmt_fallback = text("""
-                        SELECT content, meta 
-                        FROM rag_documents 
+                        SELECT content, meta
+                        FROM rag_documents
                         WHERE (id::text = :blind_id)
                            OR (parent_doc_id = :blind_int AND :blind_int IS NOT NULL)
                         LIMIT 1
@@ -755,7 +749,7 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
 
         try:
             meta = json.loads(meta)
-        except:
+        except Exception:
             meta = {}
     filename = doc.get("filename") or meta.get("filename") or meta.get("doc_id") or "Unknown"
 

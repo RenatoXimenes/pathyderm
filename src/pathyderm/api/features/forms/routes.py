@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseUpload
-from sqlalchemy import desc
+from sqlalchemy import desc, true
 from sqlalchemy.orm import Session
 
 from pathyderm.api.auth.jwt_handler import get_current_user
@@ -64,7 +64,7 @@ async def list_public_forms(db: Session = Depends(get_db)):
     """Endpoint for listing all active and public forms."""
     forms = (
         db.query(Form)
-        .filter(Form.is_active == True, Form.is_public == True)
+        .filter(Form.is_active == true(), Form.is_public == true())
         .order_by(desc(Form.created_at))
         .all()
     )
@@ -194,7 +194,7 @@ async def generate_form_schema(
 
         logger.info(f"Querying PathRAG for form schema generation: {final_prompt[:100]}...")
 
-        response_text, context_data, retrieval_info = await rag.aquery(
+        response_text, _context_data, _retrieval_info = await rag.aquery(
             final_prompt,
             param=QueryParam(
                 mode="hybrid",
@@ -229,7 +229,7 @@ async def generate_form_schema(
 
     except Exception as e:
         logger.error(f"Error generating form schema: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error generating schema: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error generating schema: {e!s}") from e
 
 
 # --- Form Response Endpoints ---
@@ -279,7 +279,9 @@ async def submit_response(
     return db_response
 
 
-async def _handle_drive_uploads(db: Session, db_form: Form, data: dict, responder_name: str = None):
+async def _handle_drive_uploads(
+    db: Session, db_form: Form, data: dict, responder_name: str | None = None
+):
     """Refactored helper to upload base64 files to Google Drive if configured in the form schema."""
     form_schema = db_form.schema or []
     files_to_upload = []

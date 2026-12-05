@@ -27,8 +27,8 @@ def _friendly(name: str) -> str:
 def _prof_end(
     span: dict,
     output_summary: str = "",
-    profiler_timeline: list = None,
-    profiler_totals: dict = None,
+    profiler_timeline: list | None = None,
+    profiler_totals: dict | None = None,
 ):
     import time
 
@@ -178,7 +178,7 @@ async def execute_llm_inference(
             ):
                 _msg = "WORKER_FALHOU: Authentication error (401). Check the credentials."
                 agent_logger.error(_msg)
-                raise ValueError(_msg)
+                raise ValueError(_msg) from _llm_err
 
             else:
                 raise
@@ -368,7 +368,7 @@ async def execute_llm_inference(
         try:
             from pathyderm.llm.audit_logger import log_token_usage_async
 
-            _aio.create_task(
+            _aio.create_task(  # noqa: RUF006 - fire-and-forget background task
                 log_token_usage_async(
                     model=model_name,
                     prompt_tokens=_llm_tokens_prompt or 0,

@@ -30,10 +30,7 @@ def is_mojibake(text: str) -> bool:
     # If we have more than 50 CJK chars and they make up > 5% of the text, it's likely Mojibake.
     # Or if we have a very high number of CJK chars (e.g. > 100) regardless of ratio (for long docs).
 
-    if cjk_count > 20 and ratio > 0.05:
-        return True
-
-    return False
+    return bool(cjk_count > 20 and ratio > 0.05)
 
 
 bad_text = """

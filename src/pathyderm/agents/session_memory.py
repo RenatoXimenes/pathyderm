@@ -2,7 +2,7 @@ import hashlib
 import json
 import logging
 import re
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 if TYPE_CHECKING:
     from pathyderm.generation.citations.source_registry import SourceRegistry
@@ -91,7 +91,7 @@ class SessionMemory:
     # L1: MicroCompact
     # =========================================================================
     # Tool limits (chars) — Claude Code maxResultSizeChars + agent MAX_BYTES
-    _TOOL_MAX_CHARS = {
+    _TOOL_MAX_CHARS: ClassVar[dict] = {
         "keyword_search": 3000,  # Textual results — preview is enough
         "grep_search_db": 2500,  # Regex matches — targeted
         "inspect_document": 1200,  # Headings/TOC — very compact
@@ -109,7 +109,7 @@ class SessionMemory:
     _DEFAULT_MAX_CHARS = 12000
 
     # Delegation Hints per tool type (tool-output truncation pattern)
-    _TRUNCATION_HINTS = {
+    _TRUNCATION_HINTS: ClassVar[dict] = {
         "keyword_search": "Refine the search with more specific terms or use 'spawn_worker' for detailed analysis.",
         "grep_search_db": "Refine the regex or use 'spawn_worker' for detailed content analysis.",
         "inspect_document": "Use 'read_document' with offset_chars to read specific sections.",
@@ -252,9 +252,7 @@ class SessionMemory:
         Auto-cleanup: If all tasks are completed, zero the list.
         """
         if new_todos and all(t.get("status") == "completed" for t in new_todos):
-            agent_logger.info(
-                "[TodoWrite] All tasks completed. List cleared (auto-cleanup)."
-            )
+            agent_logger.info("[TodoWrite] All tasks completed. List cleared (auto-cleanup).")
             self.todos = []
         else:
             self.todos = new_todos

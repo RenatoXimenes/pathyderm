@@ -48,4 +48,4 @@ async def clear_database(
 
     except Exception as e:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error clearing database: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error clearing database: {e!s}") from e

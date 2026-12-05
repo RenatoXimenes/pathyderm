@@ -149,7 +149,7 @@ def generate_report(
     # --- Joint metrics (if available) ---
     has_joint = any(r.joint_f1 > 0 for r in results.values())
     if has_joint:
-        lines.append("## Joint Metrics (Answer × Evidence)")
+        lines.append("## Joint Metrics (Answer × Evidence)")  # noqa: RUF001 - report heading
         lines.append("")
         lines.append("| Condition | Joint EM | Joint F1 |")
         lines.append("|-----------|----------|----------|")

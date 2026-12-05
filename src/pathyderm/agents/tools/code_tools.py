@@ -41,9 +41,7 @@ async def _tool_sql_query(kwargs, namespace: str) -> str:
             with engine.connect() as conn:
                 res = conn.execute(text(query))
                 rows = [dict(r._mapping) for r in res.fetchmany(50)]  # Hard cap on rows
-                agent_logger.info(
-                    f"Running isolated SQL query. Rows capped at 50: {len(rows)}"
-                )
+                agent_logger.info(f"Running isolated SQL query. Rows capped at 50: {len(rows)}")
                 import json
 
                 return json.dumps(rows, default=str)
@@ -80,9 +78,7 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
     if not code or not code.strip():
         return "Error: no code provided."
 
-    agent_logger.info(
-        f"[run_python] Executing code ({len(code)} chars, {len(document_ids)} docs)"
-    )
+    agent_logger.info(f"[run_python] Executing code ({len(code)} chars, {len(document_ids)} docs)")
 
     # --- Pre-load documents from DB ---
     documents: dict[str, str] = {}
@@ -113,7 +109,7 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
                 )
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
-            for doc_id, res in zip(batch, results):
+            for doc_id, res in zip(batch, results, strict=False):
                 if isinstance(res, Exception):
                     agent_logger.warning(f"[run_python] Failed to load doc {doc_id}: {res}")
                 elif res and not res.startswith("Erro"):

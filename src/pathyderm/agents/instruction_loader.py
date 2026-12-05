@@ -51,11 +51,11 @@ class InstructionLoader:
                           OR (scope = 'workspace' AND namespace = :ns)
                           OR (scope = 'folder' AND namespace = :ns AND folder_id = :fid)
                       )
-                    ORDER BY 
-                        CASE scope 
-                            WHEN 'global' THEN 0 
-                            WHEN 'workspace' THEN 1 
-                            WHEN 'folder' THEN 2 
+                    ORDER BY
+                        CASE scope
+                            WHEN 'global' THEN 0
+                            WHEN 'workspace' THEN 1
+                            WHEN 'folder' THEN 2
                         END,
                         priority ASC
                 """)

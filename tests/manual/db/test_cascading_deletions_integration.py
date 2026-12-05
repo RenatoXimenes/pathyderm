@@ -318,7 +318,7 @@ def test_cascade():
         print(f"Creating dummy document: {doc_id}")
         conn.execute(
             text("""
-            INSERT INTO rag_documents (namespace, id, content, meta) 
+            INSERT INTO rag_documents (namespace, id, content, meta)
             VALUES ('test_ns', :doc_id, 'test content', '{}')
             ON CONFLICT (namespace, id) DO NOTHING
         """),
@@ -330,7 +330,7 @@ def test_cascade():
         print(f"Creating dummy node: {node_id}")
         conn.execute(
             text("""
-            INSERT INTO graph_nodes (namespace, node_id, doc_id, data) 
+            INSERT INTO graph_nodes (namespace, node_id, doc_id, data)
             VALUES ('test_ns', :node_id, :doc_id, '{}')
             ON CONFLICT (namespace, node_id, doc_id) DO NOTHING
         """),
@@ -342,7 +342,7 @@ def test_cascade():
         print(f"Creating dummy vector: {vector_key}")
         conn.execute(
             text("""
-            INSERT INTO vector_store (namespace, key, doc_id, node_id, content, meta) 
+            INSERT INTO vector_store (namespace, key, doc_id, node_id, content, meta)
             VALUES ('test_ns', :key, :doc_id, :node_id, 'vector content', :meta)
             ON CONFLICT (namespace, key) DO UPDATE SET node_id = :node_id
         """),
@@ -435,17 +435,17 @@ async def test_cascading_delete():
         session.execute(
             text("""
             CREATE TABLE vector_store (
-                namespace VARCHAR NOT NULL, 
-                key VARCHAR NOT NULL, 
-                doc_id VARCHAR, 
-                content TEXT, 
-                source VARCHAR, 
-                page_number INTEGER, 
-                chunk_index INTEGER, 
-                char_index INTEGER, 
-                topics JSONB, 
-                meta JSONB, 
-                embedding_1536 vector(1536), 
+                namespace VARCHAR NOT NULL,
+                key VARCHAR NOT NULL,
+                doc_id VARCHAR,
+                content TEXT,
+                source VARCHAR,
+                page_number INTEGER,
+                chunk_index INTEGER,
+                char_index INTEGER,
+                topics JSONB,
+                meta JSONB,
+                embedding_1536 vector(1536),
                 PRIMARY KEY (namespace, key)
             )
         """)

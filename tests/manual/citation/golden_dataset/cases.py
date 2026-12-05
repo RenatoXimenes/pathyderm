@@ -17,7 +17,7 @@ from tests.manual.citation.golden_dataset.documents import (
     DOC_MANUAL_TECNICO,
 )
 
-# “Should I like it?” “Should I like it?” “Should I like it? ”
+# --- Case 1: Direct citation ---
 # LLM almost literally copies of the document — easier case
 CASO_CITACAO_DIRETA = {
     "id": "citacao_direta_001",
@@ -36,7 +36,7 @@ CASO_CITACAO_DIRETA = {
     "expected_abstentions": 0,
 }
 
-# “‘Case 2: Paraphrased quote “‘” – “‘” – “‘” – “‘” – ““’” – “‘” – “‘” – “‘” – ““’” – “[“]” – “‘” – “‘” – ““’” – ““’” – “ ““’” – ““ ““” – ““” – ““ ” – ““ ” ““ ” ” – ““ ““ ” ” ” – ““ “ ” ” “ “ ” ” ” ” “ “ ” “ “ ” ” “ “ “ “ ” ” ” ” ” “ “ “ “ ” “ “ “ ” “ ” “ ” “ ” “ “ “ “ ” “ “ ” “ ” “ ” “ “ ” “ ” “ ” “ ” “ ” “ ” “ ” “ “ “ ” “ ” “ ” “ “ ” “ ” “ ” “ “ ” “ ” “ ” “ ” “ “ “ “ “ ” “ ” “ “ “ ” “ “ ” “ “ ” “ “ “ ” “ ” ” ” “ ” ” “ “ ” ” ” “ ” “ ” “ “ ” “ ” ” ” “ “ ” “ ” ” “ ” “ ” “ “ “ “ ” “ ” “ ” “ “ “ ” ” “ “ “ ” “ “ “ “ ” “ “ ” “ “ “ “ “ “ ” ” ” “ “ “ “ “ ” “ “ “ “ “ “ “ “ ” “ “ “ “ “ “ “ ” “ “ “ “ “ “ “ ” “ “ “ “ “ “ “ “ “ “ ” “ “ “ “ ” “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “ “
+# --- Case 2: Paraphrased citation ---
 # The LLM paraphrases — intermediate case
 CASO_PARAFRASE = {
     "id": "parafase_002",
@@ -55,7 +55,7 @@ CASO_PARAFRASE = {
     "expected_abstentions": 0,
 }
 
-# “Case 3: Multiple citations from different documents ““—”—“—”—“—”
+# --- Case 3: Multiple citations from different documents ---
 CASO_MULTIPLAS_CITACOES = {
     "id": "multiplas_citacoes_003",
     "description": "LLM sintetiza informação de múltiplos documentos. Cada claim deve ter sua própria citação.",
@@ -81,7 +81,7 @@ O contrato com a ABC Ltda tem vigência de 12 meses, iniciando em 01/04/2025 e t
     "expected_abstentions": 0,
 }
 
-# “Case 4: Citation with non-existent ID (hallucination) ““—“—”—“—“—“—“—“—”
+# --- Case 4: Citation with non-existent ID (hallucination) ---
 CASO_ALUCINACAO_ID = {
     "id": "alucinacao_id_004",
     "description": "LLM inventa um ID de documento que não existe nos sources. Citação deve ser removida ou corrigida.",
@@ -99,7 +99,7 @@ CASO_ALUCINACAO_ID = {
     "expected_abstentions": 0,
 }
 
-# “Case 5: Unsourced affirmation in sources “—“—“—”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—““—“—“—“—“—“—“—“—“—“““—““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““““ — ” —“““““““““““ ” —“ — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” —
+# --- Case 5: Claim not supported by any source ---
 CASO_SEM_FONTE = {
     "id": "sem_fonte_005",
     "description": "LLM faz afirmação que não está em nenhum dos sources. Deve receber abstention.",
@@ -119,7 +119,7 @@ Para 2026, a empresa planeja expandir para o mercado europeu, abrindo escritóri
     "expected_abstentions": 1,  # Paragraph 1 must receive abstention
 }
 
-# “Set 6: Inconsistent quote format “...” – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – Case 6: – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – Case – – – – – – – – – – – – – – – – – – – – – –
+# --- Case 6: Inconsistent citation format ---
 CASO_FORMATO_INCONSISTENTE = {
     "id": "formato_inconsistente_006",
     "description": "LLM usa formatos variados de citação. Todos devem ser normalizados.",
@@ -161,7 +161,7 @@ O health check retorna status ok na versão 3.2.0 [id_doc:doc_manual_003|pag:1|l
     "expected_abstentions": 0,
 }
 
-# “Case 7: Scholarly article summary ““—”—“—“—”—“—“—”—“—“—“—“—”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—““—““—“—“—“—“—“—“—“—““““““““““““““““““““—“““—““““““““““““““““““““““““““—“““““—““““—“—““—“—“““““ ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” —
+# --- Case 7: Scholarly article summary ---
 CASO_SINTESE_ARTIGO = {
     "id": "sintese_artigo_007",
     "description": "LLM sintetiza informações de survey acadêmico. Múltiplos claims de um único documento.",
@@ -195,7 +195,7 @@ O modelo HyPE de 2025 alcança 85% no HotpotQA e 91% no 2WikiMultiHopQA.""",
     "expected_abstentions": 0,
 }
 
-# “If you don’t have any quotes?” – “I don’t have any quotes.” – “I don’t have any quotes.” – “I love you.”
+# --- Case 8: Answer without any citation ---
 CASO_SEM_CITACAO = {
     "id": "sem_citacao_008",
     "description": "LLM responde corretamente mas sem adicionar nenhuma citação. CiteFix deve inserir ou marcar abstention.",
@@ -212,7 +212,7 @@ CASO_SEM_CITACAO = {
     "expected_abstentions": 0,
 }
 
-# “A list of all cases.” – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
+# --- A list of all cases. ---
 ALL_CASES = [
     CASO_CITACAO_DIRETA,
     CASO_PARAFRASE,

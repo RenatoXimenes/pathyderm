@@ -1,8 +1,6 @@
 import logging
 from typing import Any
 
-logger = logging.getLogger(__name__)
-
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import ORJSONResponse
 from sqlalchemy.orm import Session
@@ -22,6 +20,8 @@ from .schemas import (
     ToolKeywordsRequest,
     ToolSearchRequest,
 )
+
+logger = logging.getLogger(__name__)
 
 # Initialize PathRAG
 rag = PathRAG(
@@ -106,7 +106,9 @@ async def query_knowledge_graph(
             e_result = nx_graph.get_edges(edge_triples)
             edge_data_list = (await e_result) if inspect.isawaitable(e_result) else e_result
             edge_data_map = {
-                triple: data for triple, data in zip(edge_triples, edge_data_list) if data
+                triple: data
+                for triple, data in zip(edge_triples, edge_data_list, strict=False)
+                if data
             }
 
             for src, tgt, rel in edge_triples:
@@ -139,7 +141,9 @@ async def query_knowledge_graph(
             node_data_list = (
                 (await data_result) if inspect.isawaitable(data_result) else data_result
             )
-            node_data_map = {nid: data for nid, data in zip(node_ids, node_data_list) if data}
+            node_data_map = {
+                nid: data for nid, data in zip(node_ids, node_data_list, strict=False) if data
+            }
         else:
             node_data_map = {nid: nx_graph.nodes[nid] for nid in node_ids}
 
@@ -287,7 +291,7 @@ async def query_knowledge_graph(
         return ORJSONResponse({"nodes": nodes, "edges": edges})
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error querying knowledge graph: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error querying knowledge graph: {e!s}") from e
 
 
 @router.get("/", response_class=ORJSONResponse)
@@ -356,7 +360,9 @@ async def get_knowledge_graph(
                 node_data_list = (
                     (await data_result) if inspect.isawaitable(data_result) else data_result
                 )
-                node_data_map = {nid: data for nid, data in zip(node_ids, node_data_list) if data}
+                node_data_map = {
+                    nid: data for nid, data in zip(node_ids, node_data_list, strict=False) if data
+                }
             else:
                 node_data_map = {nid: nx_graph.nodes[nid] for nid in node_ids}
 
@@ -377,7 +383,9 @@ async def get_knowledge_graph(
                 e_result = nx_graph.get_edges(edge_triples)
                 edge_data_list = (await e_result) if inspect.isawaitable(e_result) else e_result
                 edge_data_map = {
-                    triple: data for triple, data in zip(edge_triples, edge_data_list) if data
+                    triple: data
+                    for triple, data in zip(edge_triples, edge_data_list, strict=False)
+                    if data
                 }
                 edges_iter = [
                     (src, tgt, rel, edge_data_map.get((src, tgt, rel)) or {})
@@ -477,7 +485,7 @@ async def get_knowledge_graph(
         import traceback
 
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Error getting knowledge graph: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error getting knowledge graph: {e!s}") from e
 
 
 @router.post("/deduplicate/analyze")
@@ -522,7 +530,9 @@ async def analyze_deduplication(
         import traceback
 
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Error during deduplication analysis: {e!s}")
+        raise HTTPException(
+            status_code=500, detail=f"Error during deduplication analysis: {e!s}"
+        ) from e
 
 
 @router.post("/deduplicate/apply")
@@ -549,7 +559,7 @@ async def apply_deduplication(
         import traceback
 
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Error applying deduplication: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error applying deduplication: {e!s}") from e
 
 
 # --- TOOL ENDPOINTS ---
@@ -586,7 +596,7 @@ async def tool_search(
             "context_preview": str(context_data)[:500] if context_data else "No context data",
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @router.post("/tool/keywords")
@@ -603,7 +613,7 @@ async def tool_keywords(
         kw = await rag.extract_keywords(req.text)
         return {"text": req.text, "keywords": kw}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @router.post("/tool/inspect")

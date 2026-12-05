@@ -55,8 +55,8 @@ def get_rag_instance():
 def get_user_rag_instance(
     db: Session,
     user_id: int,
-    llm_override: dict = None,
-    embedding_override: dict = None,
+    llm_override: dict | None = None,
+    embedding_override: dict | None = None,
     namespace: str | None = None,
     entity_types_override: list | None = None,
     fact_triples_override: str | None = None,
@@ -98,8 +98,8 @@ def get_user_rag_instance(
     if namespace and namespace not in ("default", "*", "root"):
         try:
             folder_id = int(namespace)
-        except ValueError:
-            raise ValueError("Invalid folder namespace")
+        except ValueError as exc:
+            raise ValueError("Invalid folder namespace") from exc
 
         folder = db.query(Folder).filter(Folder.id == folder_id, Folder.user_id == user_id).first()
         if not folder:
@@ -110,9 +110,9 @@ def get_user_rag_instance(
     def create_llm_func(
         provider: str,
         model: str,
-        api_key: str = None,
-        base_url: str = None,
-        api_version: str = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        api_version: str | None = None,
     ):
         """Create an LLM function with user's API keys that matches PathRAG's expected signature"""
         if provider in ("openai", "openai_oauth"):
@@ -181,10 +181,10 @@ def get_user_rag_instance(
                         if not api_key:
                             raise ValueError(
                                 "OpenAI API key is missing. Please configure it in Settings."
-                            )
+                            ) from e
                         raise ConnectionError(
                             f"Failed to connect to OpenAI API at {base_url or 'default'}. Check your API key and network connection."
-                        )
+                        ) from e
                     raise
 
             return llm_func
@@ -254,7 +254,7 @@ def get_user_rag_instance(
                             pass
                         raise ConnectionError(
                             f"Failed to connect to Custom API at {base_url}. Check your settings and network connection."
-                        )
+                        ) from e
                     raise
 
             return llm_func
@@ -310,10 +310,10 @@ def get_user_rag_instance(
                         if not api_key:
                             raise ValueError(
                                 "DeepSeek API key is missing. Please configure it in Settings."
-                            )
+                            ) from e
                         raise ConnectionError(
                             "Failed to connect to DeepSeek API. Check your API key and network connection."
-                        )
+                        ) from e
                     raise
 
             return llm_func
@@ -359,12 +359,11 @@ def get_user_rag_instance(
 
                         return locate_json_string_body_from_string(result)
                     return result
-                except Exception as e:
-                    error_msg = str(e)
+                except Exception as exc:
                     if not api_key:
                         raise ValueError(
                             "Gemini API key is missing. Please configure it in Settings."
-                        )
+                        ) from exc
                     raise
 
             return llm_func
@@ -412,12 +411,11 @@ def get_user_rag_instance(
 
                         return locate_json_string_body_from_string(result)
                     return result
-                except Exception as e:
-                    error_msg = str(e)
+                except Exception as exc:
                     if not api_key:
                         raise ValueError(
                             "OpenRouter API key is missing. Please configure it in Settings."
-                        )
+                        ) from exc
                     raise
 
             return llm_func
@@ -493,11 +491,10 @@ def get_user_rag_instance(
                     return result
                 except Exception as e:
                     logger.error(f"MiMo API Error: {e!s}")
-                    error_msg = str(e)
                     if not api_key:
                         raise ValueError(
                             "MiMo API key is missing. Please configure it in Settings."
-                        )
+                        ) from e
                     raise
 
             return llm_func
@@ -552,7 +549,7 @@ def get_user_rag_instance(
                     if not api_key:
                         raise ValueError(
                             "DeepInfra API key is missing. Please configure it in Settings."
-                        )
+                        ) from e
                     raise
 
             return llm_func
@@ -579,9 +576,9 @@ def get_user_rag_instance(
     def create_embedding_func(
         provider: str,
         model: str,
-        api_key: str = None,
-        base_url: str = None,
-        api_version: str = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        api_version: str | None = None,
     ):
         """Create an embedding function with user's API keys"""
         from pathyderm.lib.utils import wrap_embedding_func_with_attrs
@@ -1317,14 +1314,14 @@ def get_user_rag_instance(
         except (TypeError, ValueError):
             _chunk_min = None
 
-        _pathrag_kwargs = dict(
-            working_dir=WORKING_DIR,
-            llm_model_func=llm_func,
-            embedding_func=embedding_func,
-            llm_model_name=model,
-            chunk_token_size=settings.chunk_token_size or 600,
-            chunk_overlap_token_size=settings.chunk_overlap_token_size or 80,
-        )
+        _pathrag_kwargs = {
+            "working_dir": WORKING_DIR,
+            "llm_model_func": llm_func,
+            "embedding_func": embedding_func,
+            "llm_model_name": model,
+            "chunk_token_size": settings.chunk_token_size or 600,
+            "chunk_overlap_token_size": settings.chunk_overlap_token_size or 80,
+        }
         try:
             from pathyderm.generation.focused_qa_engine import set_rerank_concurrency
 

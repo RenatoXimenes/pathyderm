@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -156,7 +157,7 @@ async def background_process_document(
 
         # Helper: save processing_meta incrementally to DB
         def _save_meta(
-            stage_name: str = None, is_complete: bool = True, custom_meta: dict = None
+            stage_name: str | None = None, is_complete: bool = True, custom_meta: dict | None = None
         ) -> bool:
             """Save current timings to DB after each stage completes. Returns False if document was deleted."""
             try:
@@ -164,10 +165,8 @@ async def background_process_document(
                 if doc:
                     existing_meta = {}
                     if doc.processing_meta:
-                        try:
+                        with contextlib.suppress(BaseException):
                             existing_meta = json.loads(doc.processing_meta)
-                        except:
-                            pass
 
                     meta = existing_meta.copy()
                     meta.update(timings)
@@ -196,10 +195,8 @@ async def background_process_document(
                     return False
             except Exception as meta_err:
                 logger.warning(f"Failed to save incremental meta: {meta_err}")
-                try:
+                with contextlib.suppress(BaseException):
                     bg_db.rollback()
-                except:
-                    pass
                 return True  # Assume it exists to avoid false cancellation on DB error
 
         logger.info(f"🚀 [1/3] Starting document processing for file: {filename}")
@@ -285,7 +282,7 @@ async def background_process_document(
                 class TempUploadFile:
                     def __init__(self, file_path):
                         self.filename = os.path.basename(file_path)
-                        self.file = open(file_path, "rb")
+                        self.file = open(file_path, "rb")  # noqa: SIM115 - closed by the wrapper owner
 
                     async def seek(self, pos):
                         self.file.seek(pos)
@@ -331,7 +328,7 @@ async def background_process_document(
             try:
                 # page_map is list of (page_num, start, end)
                 page_count = max([p[0] for p in page_map]) if page_map else 0
-            except:
+            except Exception:
                 page_count = len(page_map)
         timings["page_count"] = page_count
         timings["page_map"] = page_map
@@ -347,10 +344,8 @@ async def background_process_document(
                 bg_db.commit()
         except Exception as e:
             logger.warning(f"Failed to cache extracted_text early: {e}")
-            try:
+            with contextlib.suppress(BaseException):
                 bg_db.rollback()
-            except:
-                pass
 
         # Save metadata after extraction completes
         _save_meta()
@@ -510,7 +505,7 @@ async def background_process_document(
                         raise TimeoutError(
                             "Document processing timed out after 60 minutes. "
                             "The file may be very large or the API may be responding slowly."
-                        )
+                        ) from e
                     raise e
 
         # Record total time
@@ -537,7 +532,7 @@ async def background_process_document(
             if folder_id:
                 query = query.filter(Document.folder_id == folder_id)
             else:
-                query = query.filter(Document.folder_id == None)
+                query = query.filter(Document.folder_id is None)
 
             existing_doc = query.first()
 
@@ -565,10 +560,8 @@ async def background_process_document(
         )
     except asyncio.CancelledError:
         if bg_db is not None:
-            try:
+            with contextlib.suppress(Exception):
                 bg_db.rollback()
-            except Exception:
-                pass
         logger.warning(f"Background processing task for {filename} was cancelled.")
         # Mark as failed via a fresh short-lived session — bg_db may be in a
         # bad state or never opened (cancelled before slot acquired).
@@ -578,8 +571,7 @@ async def background_process_document(
                 if document and document.status == "processing":
                     document.status = "failed"
                     document.error_message = (
-                        "Processing cancelled (server restart). "
-                        "Click reprocess to try again."
+                        "Processing cancelled (server restart). Click reprocess to try again."
                     )
                     s.commit()
         except Exception as cancel_db_err:
@@ -587,10 +579,8 @@ async def background_process_document(
         raise
     except Exception as e:
         if bg_db is not None:
-            try:
+            with contextlib.suppress(Exception):
                 bg_db.rollback()
-            except Exception:
-                pass
         logger.error(f"Error processing document {filename}: {e}", exc_info=True)
         # Update document status on error using a fresh short-lived session
         try:
@@ -685,7 +675,7 @@ async def upload_file(
         if folder_id:
             query = query.filter(Document.folder_id == folder_id)
         else:
-            query = query.filter(Document.folder_id == None)
+            query = query.filter(Document.folder_id is None)
 
         existing_doc = query.first()
 
@@ -805,7 +795,7 @@ async def upload_file(
         logger.info("Document upload completed.")
         return db_document
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
     finally:
         _upload_semaphore.release()
 
@@ -848,10 +838,8 @@ async def reprocess_document(
     # Read original ingestion flags from processing_meta so reprocess repeats the same choices
     _prev_meta = {}
     if document.processing_meta:
-        try:
+        with contextlib.suppress(Exception):
             _prev_meta = json.loads(document.processing_meta)
-        except Exception:
-            pass
     _rag_enabled = _prev_meta.get("rag_enabled", True)
     _pathrag_enabled = _prev_meta.get("pathrag_enabled", True)
 
@@ -891,7 +879,7 @@ async def reprocess_document(
 
 @router.get("/", response_model=DocumentList)
 async def get_documents(
-    folder_id: int = None,
+    folder_id: int | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
@@ -911,7 +899,7 @@ async def get_documents(
         # However, FastAPI treats missing query param as None.
         # If we want to support "All Documents" view, we might need a flag.
         # But for now, the user expectation "root" means "no folder".
-        query = query.filter(Document.folder_id == None)
+        query = query.filter(Document.folder_id is None)
 
     documents = query.all()
 
@@ -947,8 +935,7 @@ async def get_documents(
             )
             doc.status = "failed"
             doc.error_message = (
-                "Processing interrupted (server restart or timeout). "
-                "Click reprocess to try again."
+                "Processing interrupted (server restart or timeout). Click reprocess to try again."
             )
             needs_commit = True
 
@@ -1021,7 +1008,7 @@ async def search_documents(
         return {"results": []}
 
     # Separate docs with and without extracted_text
-    docs_with_text = {d.id: d for d in documents if d.extracted_text}
+    {d.id: d for d in documents if d.extracted_text}
     docs_without_text_ids = [d.id for d in documents if not d.extracted_text]
 
     # For docs without extracted_text, fetch content from rag_documents chunks
@@ -1144,8 +1131,8 @@ async def get_citation_content(
     # Fallback to checking source_filename as well
     chunks_query = text("""
         SELECT content, meta, parent_doc_id
-        FROM rag_documents 
-        WHERE namespace = :namespace 
+        FROM rag_documents
+        WHERE namespace = :namespace
         AND (meta->>'filename' = :filename OR meta->>'source_filename' = :filename)
     """)
 
@@ -1161,10 +1148,8 @@ async def get_citation_content(
 
         # Parse meta if it's a string (though SQLAlchemy should return dict for JSONB)
         if isinstance(meta, str):
-            try:
+            with contextlib.suppress(BaseException):
                 meta = json.loads(meta)
-            except:
-                pass
 
         # Check if this chunk matches the page
         # Usually meta has 'page_number'
@@ -1421,7 +1406,7 @@ async def _delete_single_document(document: Document, db: Session, current_user:
                 class TempUploadFile:
                     def __init__(self, file_path, content_type):
                         self.filename = os.path.basename(file_path)
-                        self.file = open(file_path, "rb")
+                        self.file = open(file_path, "rb")  # noqa: SIM115 - closed by the wrapper owner
                         self.content_type = content_type
 
                     async def seek(self, pos):
@@ -1472,7 +1457,7 @@ async def _delete_single_document(document: Document, db: Session, current_user:
 
 @router.delete("/all")
 async def delete_all_documents(
-    folder_id: int = None,
+    folder_id: int | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
@@ -1642,7 +1627,7 @@ async def get_document_extracted_text(
             class TempUploadFile:
                 def __init__(self, file_path):
                     self.filename = os.path.basename(file_path)
-                    self.file = open(file_path, "rb")
+                    self.file = open(file_path, "rb")  # noqa: SIM115 - closed by the wrapper owner
 
                 async def seek(self, pos):
                     self.file.seek(pos)
@@ -1677,6 +1662,6 @@ async def get_document_extracted_text(
             return {"content": content}
         except Exception as e:
             logger.error(f"Error re-extracting text: {e}")
-            raise HTTPException(status_code=500, detail=f"Error extracting text: {e!s}")
+            raise HTTPException(status_code=500, detail=f"Error extracting text: {e!s}") from e
 
     raise HTTPException(status_code=404, detail="Extracted content not found")

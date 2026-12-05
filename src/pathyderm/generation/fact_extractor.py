@@ -47,10 +47,7 @@ def _is_valid_triple(subject: str, predicate: str) -> bool:
     for pat in INVALID_SUBJECT_PATTERNS:
         if pat.match(s_clean):
             return False
-    for pat in INVALID_PREDICATE_PATTERNS:
-        if pat.match(p_clean):
-            return False
-    return True
+    return all(not pat.match(p_clean) for pat in INVALID_PREDICATE_PATTERNS)
 
 
 def _parse_triples(raw: str) -> list[tuple[str, str, str]]:

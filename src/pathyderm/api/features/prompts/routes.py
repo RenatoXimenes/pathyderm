@@ -191,7 +191,7 @@ async def delete_template(
 # --- Variables ---
 @router.get("/variables", response_model=list[PromptVariableResponse])
 async def get_variables(
-    group_id: int = None,
+    group_id: int | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
@@ -561,7 +561,7 @@ async def generate_prompt_value(
 
     except Exception as e:
         logger.error(f"Error generating prompt value: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error generating value: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error generating value: {e!s}") from e
 
 
 @router.post("/generate/stream")
@@ -995,7 +995,7 @@ async def generate_document(
         raise he
     except Exception as e:
         logger.error(f"Error generating document via API: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error generating document: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error generating document: {e!s}") from e
 
 
 @router.get("/template-variables/{template_id}", response_model=dict)
@@ -1034,7 +1034,7 @@ async def get_template_variables(
         downloader = MediaIoBaseDownload(fh, drive_req)
         done = False
         while done is False:
-            status, done = downloader.next_chunk()
+            _status, done = downloader.next_chunk()
 
         doc_text = fh.getvalue().decode("utf-8", errors="ignore")
         doc_text = re.sub(r"[\u200b\u200c\u200d\uFEFF]", "", doc_text)
@@ -1055,7 +1055,7 @@ async def get_template_variables(
         raise he
     except Exception as e:
         logger.error(f"Error reading template variables: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error reading template: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error reading template: {e!s}") from e
 
 
 @router.post("/import-variables", response_model=dict)
@@ -1106,7 +1106,7 @@ async def import_variables(
             downloader = MediaIoBaseDownload(fh, drive_req)
             done = False
             while done is False:
-                status, done = downloader.next_chunk()
+                _status, done = downloader.next_chunk()
 
             doc_text = fh.getvalue().decode("utf-8", errors="ignore")
 
@@ -1121,7 +1121,7 @@ async def import_variables(
                     raise HTTPException(
                         status_code=400,
                         detail="Could not access the document. Check that your Google Drive account is connected.",
-                    )
+                    ) from he
                 doc_text = resp.text
             else:
                 raise
@@ -1129,7 +1129,7 @@ async def import_variables(
             logger.error(f"Error accessing Drive API: {e}")
             raise HTTPException(
                 status_code=500, detail=f"Error accessing the Google document: {e!s}"
-            )
+            ) from e
 
         # Remove zero-width characters and invisible formatting that Google Docs might inject
         doc_text = re.sub(r"[\u200b\u200c\u200d\uFEFF]", "", doc_text)
@@ -1248,4 +1248,4 @@ async def import_variables(
         raise he
     except Exception as e:
         logger.error(f"Error importing variables: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error importing variables: {e!s}")
+        raise HTTPException(status_code=500, detail=f"Error importing variables: {e!s}") from e

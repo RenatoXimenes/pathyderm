@@ -62,9 +62,7 @@ def _is_structural_header(sentence: str) -> bool:
     if re.match(r"^[-*+]\s+\*\*[^*]+\*\*\s*:?\s*$", s):
         return True
     # Standalone bolded label line.
-    if re.match(r"^\*\*[^*]+\*\*\s*:?\s*$", s):
-        return True
-    return False
+    return bool(re.match(r"^\*\*[^*]+\*\*\s*:?\s*$", s))
 
 
 def _normalize_injector_doc_id(value: object) -> str:

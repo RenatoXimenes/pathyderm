@@ -137,7 +137,7 @@ async def _build_query_context(
     )
     # The Saliency filter requires a larger candidate pool to be effective.
     # If the reranker is enabled, fetch 6x candidates from the base retrievers.
-    # Override via addon_params.retrieval_multiplier — 6× is the sweet spot for
+    # Override via addon_params.retrieval_multiplier — 6x is the sweet spot for
     # mmarcho-mMiniLMv2-L12: wide recall without bursting inference latency.
     _retrieval_multiplier = (
         int((global_config or {}).get("addon_params", {}).get("retrieval_multiplier", 6))
@@ -165,7 +165,10 @@ async def _build_query_context(
                 "",
                 "",
             )
-            warnings.warn("Low Level context is None. Return empty Low entity/relationship/source")
+            warnings.warn(
+                "Low Level context is None. Return empty Low entity/relationship/source",
+                stacklevel=1,
+            )
             query_param.mode = "global"
         else:
             if not ll_kewwords:
@@ -207,7 +210,8 @@ async def _build_query_context(
                 "",
             )
             warnings.warn(
-                "High Level context is None. Return empty High entity/relationship/source"
+                "High Level context is None. Return empty High entity/relationship/source",
+                stacklevel=1,
             )
             query_param.mode = "local"
         else:
@@ -329,7 +333,7 @@ async def _build_query_context(
         main_lines = set(main_ctx.strip().split("\n"))
         safe_lines = safe_ctx.strip().split("\n")
         # Skip header row (first line) from safety-net
-        new_lines = [l for l in safe_lines[1:] if l not in main_lines]
+        new_lines = [ln for ln in safe_lines[1:] if ln not in main_lines]
         if new_lines:
             logger.info(f"Safety-net added {len(new_lines)} new graph context rows")
             return main_ctx.rstrip() + "\n" + "\n".join(new_lines)
@@ -647,7 +651,11 @@ async def _build_query_context(
                             **_rk_params,
                         )
                         if ce_scores and len(ce_scores) == len(facts):
-                            scored = sorted(zip(facts, ce_scores), key=lambda x: x[1], reverse=True)
+                            scored = sorted(
+                                zip(facts, ce_scores, strict=False),
+                                key=lambda x: x[1],
+                                reverse=True,
+                            )
                             facts = [
                                 dict(f, _ce_score=round(float(s), 3)) for f, s in scored[:_target_k]
                             ]
@@ -913,7 +921,7 @@ async def _build_query_context(
                     texts=_texts,
                     **_rk_params,
                 )
-                for c, s in zip(combined_text_units, _scores):
+                for c, s in zip(combined_text_units, _scores, strict=False):
                     c["_saliency_score"] = float(s)
             else:
                 from pathyderm.retrieval.local_reranker import get_cross_encoder

@@ -110,15 +110,13 @@ async def openai_complete_if_cache(
         p_clean = prompt.replace("\x00", "")
         messages.append({"role": "user", "content": p_clean})
 
-    try:
-        logger.info(f"DEBUG: OpenAI Request Messages:\n{json.dumps(messages, indent=2)}")
-    except Exception:
-        pass
-
     # Handle reasoning models parameters
-    if model and ("o1" in model.lower() or "o3" in model.lower() or "reason" in model.lower()):
-        if "max_tokens" in kwargs:
-            kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
+    if (
+        model
+        and ("o1" in model.lower() or "o3" in model.lower() or "reason" in model.lower())
+        and "max_tokens" in kwargs
+    ):
+        kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
 
     llmlingua_enabled = kwargs.pop("llmlingua_enabled", False)
     llmlingua_endpoint = kwargs.pop("llmlingua_endpoint", "http://100.77.58.23:8082/compress")
@@ -211,7 +209,7 @@ async def openai_complete_if_cache(
         reasoning_t = (
             getattr(completion_details, "reasoning_tokens", 0) if completion_details else 0
         )
-        asyncio.create_task(
+        asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
             log_token_usage_async(
                 model=model,
                 prompt_tokens=prompt_t,
@@ -355,9 +353,12 @@ async def openai_complete_stream(
         p_clean = prompt.replace("\x00", "")
         messages.append({"role": "user", "content": p_clean})
 
-    if model and ("o1" in model.lower() or "o3" in model.lower() or "reason" in model.lower()):
-        if "max_tokens" in kwargs:
-            kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
+    if (
+        model
+        and ("o1" in model.lower() or "o3" in model.lower() or "reason" in model.lower())
+        and "max_tokens" in kwargs
+    ):
+        kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
 
     llmlingua_enabled = kwargs.pop("llmlingua_enabled", False)
     llmlingua_endpoint = kwargs.pop("llmlingua_endpoint", "http://100.77.58.23:8082/compress")
@@ -447,7 +448,6 @@ async def openai_complete_stream(
             raise e
 
     is_reasoning = False
-    has_native_reasoning = False
     parsing_thinking_in_content = False
     content_buffer = ""
     history_buffer = ""
@@ -467,7 +467,6 @@ async def openai_complete_stream(
             content = delta.content
 
             if reasoning:
-                has_native_reasoning = True
                 if not is_reasoning:
                     yield "<think>\n"
                     is_reasoning = True
@@ -542,7 +541,7 @@ async def openai_complete_stream(
                     getattr(completion_details, "reasoning_tokens", 0) if completion_details else 0
                 )
 
-                asyncio.create_task(
+                asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
                     log_token_usage_async(
                         model=model,
                         prompt_tokens=prompt_t,
@@ -576,11 +575,11 @@ async def openai_complete_stream(
 )
 async def openai_embedding(
     texts: list[str],
-    model: str = None,
-    base_url: str = None,
-    api_key: str = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
     max_async: int = 24,
-    dimensions: int = None,
+    dimensions: int | None = None,
     **kwargs,
 ) -> np.ndarray:
     api_key_val = api_key or os.getenv("OPENAI_API_KEY")
@@ -625,7 +624,7 @@ async def openai_embedding(
                 from .audit_logger import log_token_usage_async
 
                 t_tokens = getattr(resp.usage, "total_tokens", 0)
-                asyncio.create_task(
+                asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
                     log_token_usage_async(
                         model=model,
                         prompt_tokens=t_tokens,
@@ -668,8 +667,8 @@ async def openai_embedding(
 async def openai_transcribe_audio(
     audio_file,
     model: str = "whisper-1",
-    base_url: str = None,
-    api_key: str = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
 ) -> str:
     """Wrapper to transcribe an audio file using OpenAI's Audio API."""
     api_key_val = api_key or os.getenv("OPENAI_API_KEY")

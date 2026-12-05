@@ -24,14 +24,16 @@ async def run_deterministic_deduplication(pipeline):
         if all_node_ids:
             # Fetch data in chunks to avoid overwhelming memory if graph is huge
             all_data = await pipeline.graph_storage.get_nodes(all_node_ids)
-            all_nodes = [(nid, data or {}) for nid, data in zip(all_node_ids, all_data)]
+            all_nodes = [
+                (nid, data or {}) for nid, data in zip(all_node_ids, all_data, strict=False)
+            ]
         else:
             all_nodes = []
 
     logger.info(f"Checking {len(all_nodes)} nodes for deterministic matches...")
 
     normalized_groups = defaultdict(list)
-    for nid, data in all_nodes:
+    for nid, _data in all_nodes:
         clean_id = nid.strip('"')
         norm_key = pipeline._normalize_key(clean_id)
         normalized_groups[norm_key].append((clean_id, nid))
@@ -57,7 +59,7 @@ async def run_deterministic_deduplication(pipeline):
                 if len(accent_groups) > 1:
                     valid_accent_keys = []
                     if pipeline.spell:
-                        for acc_key in accent_groups.keys():
+                        for acc_key in accent_groups:
                             if pipeline.spell.known([acc_key]):
                                 valid_accent_keys.append(acc_key)
 
@@ -126,8 +128,6 @@ async def analyze_deduplication(
 
     # --- AI/Hybrid Mode: Semantic similarity ---
 
-    t_ai_start = time.monotonic()
-
     if hasattr(pipeline.graph_storage, "_load_graph"):
         pipeline.graph_storage._load_graph()
 
@@ -137,7 +137,9 @@ async def analyze_deduplication(
         all_node_ids = await pipeline.graph_storage.nodes()
         if all_node_ids:
             all_data = await pipeline.graph_storage.get_nodes(all_node_ids)
-            all_nodes = [(nid, data or {}) for nid, data in zip(all_node_ids, all_data)]
+            all_nodes = [
+                (nid, data or {}) for nid, data in zip(all_node_ids, all_data, strict=False)
+            ]
         else:
             all_nodes = []
     logger.info(f"Found {len(all_nodes)} nodes to check.")
@@ -207,7 +209,7 @@ async def analyze_deduplication(
                 try:
                     new_embs = await pipeline.kg.embedding_func(texts)
                     upsert_data = {}
-                    for nid, emb in zip(batch, new_embs):
+                    for nid, _emb in zip(batch, new_embs, strict=False):
                         data = node_data_map.get(nid, {})
                         upsert_data[compute_mdhash_id(nid, prefix="ent-")] = {
                             "content": data.get("entity_name", nid)
@@ -260,7 +262,7 @@ async def analyze_deduplication(
             batch_queries = queries[qi : qi + QUERY_BATCH]
             results = await asyncio.gather(*[coro for _, coro in batch_queries])
 
-            for (nid, _), similar_items in zip(batch_queries, results):
+            for (nid, _), similar_items in zip(batch_queries, results, strict=False):
                 curr_id = nid.strip('"')
                 for item in similar_items:
                     cand_id = (

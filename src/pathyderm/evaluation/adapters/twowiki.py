@@ -54,7 +54,7 @@ def load_twowiki(
             context_titles, context_sentences = [], []
 
         passages: list[Passage] = []
-        for title, sents in zip(context_titles, context_sentences):
+        for title, sents in zip(context_titles, context_sentences, strict=False):
             if isinstance(sents, list):
                 passages.append(
                     Passage(
@@ -76,7 +76,7 @@ def load_twowiki(
         else:
             sp_titles, sp_sent_ids = [], []
 
-        gold_facts = list(zip(sp_titles, sp_sent_ids))
+        gold_facts = list(zip(sp_titles, sp_sent_ids, strict=False))
         gold_passage_ids = set(sp_titles)
 
         qtype = row.get("type", "")

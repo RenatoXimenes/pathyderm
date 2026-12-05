@@ -102,7 +102,7 @@ class AgentTrace(Base):
 
 
 def prune_agent_traces(
-    db, user_id: int = None, thread_uuid: str = None, keep_last_n_threads: int = 100
+    db, user_id: int | None = None, thread_uuid: str | None = None, keep_last_n_threads: int = 100
 ):
     """
     Keeps only the tracks (AgentTrace) connected to the last N (100) conversations (Threads) created by the user.
@@ -134,7 +134,7 @@ def prune_agent_traces(
         )
         recent_thread_uuids = [row[0] for row in db.execute(stmt).fetchall()]
 
-        # Remove the user’s agent traces for threads outside this recent set.
+        # Remove the user's agent traces for threads outside this recent set.
         if recent_thread_uuids:
             # We also update new traces setting user_id directly over them just in case
             db.execute(

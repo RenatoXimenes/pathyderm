@@ -72,7 +72,7 @@ async def index_fact_triples(
     meta_str = json.dumps(meta or {}, ensure_ascii=False)
 
     rows = []
-    for (s, p, o), emb in zip(triples, embeddings):
+    for (s, p, o), emb in zip(triples, embeddings, strict=False):
         emb_str = "[" + ",".join(f"{x:.6f}" for x in emb.tolist()) + "]"
         rows.append(
             {
@@ -130,7 +130,7 @@ async def search_fact_triples(
 
     model_name = getattr(embedding_func, "model_name", "") or ""
 
-    # “Layer 1: fast-path by subject_norm” –
+    # “Layer 1: fast-path by subject_norm” -
     possible_names = re.findall(r"\b[A-ZÀ-Ý][\wÀ-ÿ]{2,}\b", query)
     fast_results: list[dict] = []
 

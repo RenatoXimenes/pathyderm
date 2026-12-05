@@ -27,6 +27,7 @@ Last Audit: Red Team (MITRE ATT&CK T1059, T1105, T1499)
 """
 
 import ast
+import contextlib
 import io
 import logging
 import resource
@@ -455,7 +456,7 @@ def _validate_ast(code: str) -> None:
     try:
         tree = ast.parse(code)
     except SyntaxError as e:
-        raise SandboxSecurityError(f"Python syntax error: {e}")
+        raise SandboxSecurityError(f"Python syntax error: {e}") from e
 
     for node in ast.walk(tree):
         # Block DANGEROUS imports (safe ones were already stripped by _preprocess_code)
@@ -534,14 +535,17 @@ def _validate_ast(code: str) -> None:
         # Block f-string/format tricks that could construct dangerous strings
         if isinstance(node, ast.JoinedStr):
             for value in node.values:
-                if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                    if any(
+                if (
+                    isinstance(value, ast.Constant)
+                    and isinstance(value.value, str)
+                    and any(
                         blocked in value.value
                         for blocked in ("__import", "__class", "__global", "__builtin")
-                    ):
-                        raise SandboxSecurityError(
-                            f"🔒 BLOCKED: suspicious string detected in f-string: '{value.value[:50]}'"
-                        )
+                    )
+                ):
+                    raise SandboxSecurityError(
+                        f"🔒 BLOCKED: suspicious string detected in f-string: '{value.value[:50]}'"
+                    )
 
 
 def _build_safe_builtins() -> dict:
@@ -688,7 +692,7 @@ def _set_memory_limit():
     """Apply memory limit via resource.setrlimit (Linux only)."""
     try:
         mem_bytes = MAX_MEMORY_MB * 1024 * 1024
-        soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+        _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
         # Only tighten — never loosen existing limits
         new_limit = min(mem_bytes, hard) if hard > 0 else mem_bytes
         resource.setrlimit(resource.RLIMIT_AS, (new_limit, hard if hard > 0 else new_limit))
@@ -698,10 +702,8 @@ def _set_memory_limit():
 
 def _restore_memory_limit(old_limits):
     """Restore original memory limits."""
-    try:
+    with contextlib.suppress(ValueError, OSError):
         resource.setrlimit(resource.RLIMIT_AS, old_limits)
-    except (ValueError, OSError):
-        pass
 
 
 def execute_sandboxed(

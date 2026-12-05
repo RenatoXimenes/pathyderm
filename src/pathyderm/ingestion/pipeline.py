@@ -47,7 +47,7 @@ class PathRAGIngestionMixin:
                     "content": c.strip(),
                     **meta,
                 }
-                for c, meta in zip(string_or_strings, doc_metadata)
+                for c, meta in zip(string_or_strings, doc_metadata, strict=False)
             }
             if force:
                 _add_doc_keys = list(new_docs.keys())
@@ -166,7 +166,7 @@ class PathRAGIngestionMixin:
                 stored_raw = await self.text_chunks.get_by_ids(list(inserting_chunks.keys()))
                 stored_map = {
                     chunk_id: data
-                    for chunk_id, data in zip(inserting_chunks.keys(), stored_raw)
+                    for chunk_id, data in zip(inserting_chunks.keys(), stored_raw, strict=False)
                     if data is not None
                 }
                 extraction_chunks = {}

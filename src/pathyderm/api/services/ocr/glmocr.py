@@ -1,8 +1,10 @@
 import asyncio
 import base64
+import contextlib
 import io
 import json
 import logging
+import re
 
 import aiohttp
 from pdf2image import convert_from_path
@@ -19,8 +21,6 @@ GLM_OCR_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_PAGES)
 
 GLM_OCR_API_URL = "https://api.z.ai/api/paas/v4/layout_parsing"
 
-
-import re
 
 # LaTeX inline math patterns commonly returned by GLM-OCR
 _LATEX_SUPERSCRIPT_MAP = {
@@ -241,10 +241,8 @@ def parse_glm_ocr_response(response_data: dict) -> str:
 def _convert_layout_list(elements: list) -> str:
     """Convert a list of Z.AI layout elements to markdown."""
     # Sort by index if available
-    try:
+    with contextlib.suppress(Exception):
         elements = sorted(elements, key=lambda x: x.get("index", 0) if isinstance(x, dict) else 0)
-    except Exception:
-        pass
 
     parts = []
     for item in elements:

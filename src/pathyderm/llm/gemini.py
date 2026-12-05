@@ -113,9 +113,13 @@ def _build_code_assist_metadata(project_id: str | None, include_duet_project: bo
 def _pick_onboard_tier(allowed_tiers) -> str:
     if isinstance(allowed_tiers, list) and allowed_tiers:
         for tier in allowed_tiers:
-            if isinstance(tier, dict) and tier.get("isDefault"):
-                if isinstance(tier.get("id"), str) and tier.get("id").strip():
-                    return tier.get("id").strip()
+            if (
+                isinstance(tier, dict)
+                and tier.get("isDefault")
+                and isinstance(tier.get("id"), str)
+                and tier.get("id").strip()
+            ):
+                return tier.get("id").strip()
         first = allowed_tiers[0]
         if isinstance(first, dict) and isinstance(first.get("id"), str) and first.get("id").strip():
             return first.get("id").strip()
@@ -331,7 +335,7 @@ async def _log_usage(
         return
     from .audit_logger import log_token_usage_async
 
-    asyncio.create_task(
+    asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
         log_token_usage_async(
             model=model,
             prompt_tokens=prompt_t,
@@ -605,7 +609,7 @@ async def gemini_complete_stream(
 async def gemini_embedding(
     texts: list[str],
     model: str = "models/embedding-001",
-    api_key: str = None,
+    api_key: str | None = None,
     **kwargs,
 ) -> np.ndarray:
     if api_key and api_key.startswith("oauth:"):
@@ -636,7 +640,7 @@ async def gemini_embedding(
 
     from .audit_logger import log_token_usage_async
 
-    asyncio.create_task(
+    asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
         log_token_usage_async(
             model=model,
             prompt_tokens=tokens_estimate,

@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 def _csv_string_to_rows(csv_string: str) -> list[list[str]]:
     output = io.StringIO(csv_string)
     reader = csv.reader(output)
-    return [row for row in reader]
+    return list(reader)
 
 
 def xml_to_json(xml_file):

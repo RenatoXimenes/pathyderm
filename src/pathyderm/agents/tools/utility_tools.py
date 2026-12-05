@@ -161,16 +161,18 @@ async def _tool_web_fetch(kwargs: dict) -> str:
             "Accept": "text/html,application/xhtml+xml",
         }
 
-        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
-            async with session.get(url) as response:
-                if response.status != 200:
-                    return f"[Error] HTTP {response.status} when accessing {url}"
+        async with (
+            aiohttp.ClientSession(timeout=timeout, headers=headers) as session,
+            session.get(url) as response,
+        ):
+            if response.status != 200:
+                return f"[Error] HTTP {response.status} when accessing {url}"
 
-                content_type = response.headers.get("Content-Type", "")
-                if "text/html" not in content_type and "application/xhtml" not in content_type:
-                    return f"[Error] Unsupported content type: {content_type}"
+            content_type = response.headers.get("Content-Type", "")
+            if "text/html" not in content_type and "application/xhtml" not in content_type:
+                return f"[Error] Unsupported content type: {content_type}"
 
-                html = await response.text(errors="replace")
+            html = await response.text(errors="replace")
 
         # Convert HTML → Markdown
         converter = html2text.HTML2Text()
@@ -300,7 +302,10 @@ async def _tool_intuition_exploration(kwargs, global_config) -> str:
             model=distill_model,
             messages=[
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": f"Topic or question of the current investigation: {topic}"},
+                {
+                    "role": "user",
+                    "content": f"Topic or question of the current investigation: {topic}",
+                },
             ],
             temperature=0.8,
             max_tokens=600,

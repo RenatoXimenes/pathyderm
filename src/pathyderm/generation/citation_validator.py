@@ -27,7 +27,10 @@ logger = logging.getLogger("PathRAG_Agent")
 # ── Regex Patterns ──────────────────────────────────────────────────────
 # IDDOC_CITATION_REGEX and IDDOC_FULL_TAG_REGEX were centered in citations/matching.py
 # (shared with scoring and rebind helpers). Re-export below.
-from pathyderm.generation.citations.matching import IDDOC_CITATION_REGEX, IDDOC_FULL_TAG_REGEX
+from pathyderm.generation.citations.matching import (  # noqa: E402 - sectioned re-exports
+    IDDOC_CITATION_REGEX,
+    IDDOC_FULL_TAG_REGEX,
+)
 
 # Legacy inline formats: [1], [2], (1), Source 1, etc.
 LEGACY_INLINE_REGEX = re.compile(
@@ -138,12 +141,12 @@ def _unwrap_backticked_citations(text: str) -> str:
 
 
 # [Slice 28] matching/scoring Helpers extracted for citations/matching.py
-from pathyderm.generation.citations.matching import (
+from pathyderm.generation.citations.matching import (  # noqa: E402 - sectioned re-exports
     _find_best_line_span_for_claim as _find_best_line_span_for_claim_raw,
 )
 
 # [Slice 29] Source helpers extracted for citations/sources.py
-from pathyderm.generation.citations.sources import (
+from pathyderm.generation.citations.sources import (  # noqa: E402 - sectioned re-exports
     _get_source_text,
     _safe_citation_id,
 )
@@ -158,7 +161,7 @@ def _find_best_line_span_for_claim(
 
 # [Slice 30] _semantic_rebind_citations extracted for citations/rebind.py
 # [Slice 31] Enrichment + coverage + abstention extracted for citations/enrichment.py
-from pathyderm.generation.citations.enrichment import (
+from pathyderm.generation.citations.enrichment import (  # noqa: E402 - sectioned re-exports
     _build_valid_id_set,  # canonical version (substitui a local removida)
     _collapse_redundant_adjacent_citations,
     _enrich_with_page,
@@ -166,7 +169,9 @@ from pathyderm.generation.citations.enrichment import (
     apply_abstention,
     compute_coverage_metrics,
 )
-from pathyderm.generation.citations.rebind import _semantic_rebind_citations
+from pathyderm.generation.citations.rebind import (  # noqa: E402 - sectioned re-exports
+    _semantic_rebind_citations,
+)
 
 # Alias for new code
 strip_invalid_citations = apply_abstention

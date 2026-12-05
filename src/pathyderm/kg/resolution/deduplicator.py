@@ -95,10 +95,7 @@ def is_acronym_match(node_a: str, node_b: str) -> bool:
 
     long_acro = generate_acronym(long_node).lower()
 
-    if long_acro and long_acro == short_norm:
-        return True
-
-    return False
+    return bool(long_acro and long_acro == short_norm)
 
 
 def compute_jaccard_similarity(node_a: str, node_b: str) -> float:
@@ -120,7 +117,7 @@ async def llm_judge(
 ) -> bool:
     """Rule 4: Semantic Validator using LLM (The Judge)."""
     prompt = f"""You are an Entity Resolution engine for a Knowledge Graph.
-Are the following two entities exactly the same real-world organization, concept, or entity? 
+Are the following two entities exactly the same real-world organization, concept, or entity?
 Respond ONLY with "YES" or "NO".
 
 Entity A: {node_a}
@@ -134,9 +131,7 @@ Are they the same?
     try:
         response = await llm_func(prompt)
         text = response.strip().upper()
-        if "YES" in text or "SIM" in text:
-            return True
-        return False
+        return bool("YES" in text or "SIM" in text)
     except Exception:
         # Fallback to safe
         return False

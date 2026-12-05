@@ -123,9 +123,9 @@ def _dedupe_same_line_citations(text: str) -> str:
             )
             if not key[0]:
                 return tag
-            if key in seen:
+            if key in seen:  # noqa: B023 - closure is consumed within this iteration
                 return ""
-            seen.add(key)
+            seen.add(key)  # noqa: B023 - closure is consumed within this iteration
             return tag
 
         new_line = IDDOC_FULL_TAG_REGEX.sub(_dedupe, line)

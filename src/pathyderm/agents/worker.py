@@ -18,7 +18,7 @@ async def run_worker_agent(
     prefetch_doc_ids: list | None = None,
     recursion_depth: int = 1,
     # --- Injected ---
-    global_config: dict = None,
+    global_config: dict | None = None,
     memory=None,
     rag_instance=None,
     namespace: str = "",
@@ -524,9 +524,7 @@ async def run_worker_agent(
                 f"{len(_recovered_parts)} blocks of tool results ({len(w_res_summary)} chars total)"
             )
         else:
-            agent_logger.warning(
-                "[Worker Recovery] No useful content found in the worker messages"
-            )
+            agent_logger.warning("[Worker Recovery] No useful content found in the worker messages")
 
     agent_logger.info(
         f"[⏱ Worker TOTAL] {time.time() - _worker_t0:.2f}s, "

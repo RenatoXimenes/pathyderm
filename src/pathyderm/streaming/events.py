@@ -179,7 +179,7 @@ class RawEvent:
     payload: dict[str, Any]
 
 
-PipelineEvent = Union[
+PipelineEvent = Union[  # noqa: UP007 - runtime typing.Union alias
     Started,
     Status,
     Thinking,

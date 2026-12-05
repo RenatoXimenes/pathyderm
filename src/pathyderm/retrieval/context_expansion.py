@@ -138,7 +138,7 @@ async def expand_top_chunks_with_neighbors(
 
     expanded = list(chunks)
     added = 0
-    for cid, data in zip(expansion_ids, fetched):
+    for cid, data in zip(expansion_ids, fetched, strict=False):
         if not data:
             continue
         if not isinstance(data, dict):

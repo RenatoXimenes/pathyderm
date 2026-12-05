@@ -117,7 +117,7 @@ class APISettings(BaseModel):
     # Test LLM Model (Teacher)
     test_llm_model: str | None = None
 
-    # Agent Domain Guidance — domain instructions injected into the agent’s system prompt
+    # Agent Domain Guidance — domain instructions injected into the agent's system prompt
     # Use it to teach the agent how to distinguish concepts that look the same but are different in their domain.
     # Organizational example: "RESPONSIBLE . . LOCAL OF EXECUTION. They are distinct entities."
     # Medical example: "DIAGNOSTIC (disease)
@@ -274,9 +274,6 @@ class APITestResponse(BaseModel):
     success: bool
     message: str
     details: str | None = None
-
-
-from pydantic import BaseModel
 
 
 class SystemPromptUpdate(BaseModel):

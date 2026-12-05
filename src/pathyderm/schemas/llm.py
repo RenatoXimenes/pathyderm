@@ -24,7 +24,7 @@ from enum import Enum
 from typing import Literal
 
 
-class MessageRole(str, Enum):
+class MessageRole(str, Enum):  # noqa: UP042 - str(Enum) formatting differs from StrEnum
     SYSTEM = "system"
     USER = "user"
     ASSISTANT = "assistant"

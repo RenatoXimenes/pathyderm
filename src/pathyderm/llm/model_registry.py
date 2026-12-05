@@ -1,3 +1,7 @@
+import json
+import os
+from typing import ClassVar
+
 from pydantic import BaseModel
 
 
@@ -20,10 +24,6 @@ class ProviderInfo(BaseModel):
     description: str | None = None
     models: list[ModelInfo]
     default_model: str
-
-
-import json
-import os
 
 
 def _load_dynamic_models(provider_id: str, default_fallback: list[ModelInfo]) -> list[ModelInfo]:
@@ -63,9 +63,9 @@ class ModelRegistry:
     """
 
     # instruct_type values from OpenRouter that indicate native reasoning
-    NATIVE_INSTRUCT_TYPES = {"deepseek-r1", "qwq"}
+    NATIVE_INSTRUCT_TYPES: ClassVar[set[str]] = {"deepseek-r1", "qwq"}
 
-    PROVIDERS: dict[str, ProviderInfo] = {
+    PROVIDERS: ClassVar[dict[str, ProviderInfo]] = {
         "openai": ProviderInfo(
             id="openai",
             name="OpenAI",
@@ -640,7 +640,7 @@ class ModelRegistry:
         ),
     }
 
-    EMBEDDING_PROVIDERS: dict[str, ProviderInfo] = {
+    EMBEDDING_PROVIDERS: ClassVar[dict[str, ProviderInfo]] = {
         "openai": ProviderInfo(
             id="openai",
             name="OpenAI",
@@ -682,7 +682,7 @@ class ModelRegistry:
         ),
     }
 
-    STT_PROVIDERS: dict[str, ProviderInfo] = {
+    STT_PROVIDERS: ClassVar[dict[str, ProviderInfo]] = {
         "openai": ProviderInfo(
             id="openai",
             name="OpenAI",
@@ -708,8 +708,8 @@ class ModelRegistry:
         cls,
         model_id: str,
         provider: str = "",
-        supported_parameters: list = None,
-        instruct_type: str = None,
+        supported_parameters: list | None = None,
+        instruct_type: str | None = None,
     ) -> str:
         """Classify a model's reasoning type.
 

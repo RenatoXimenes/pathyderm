@@ -408,9 +408,7 @@ async def vcd_query_stream(
         "phase1",
         "⏳ Decomposing the question into verifiable claims...",
         "in_progress",
-        items=[
-            "Analyzing which claims need to be proven, refuted or treated as absent"
-        ],
+        items=["Analyzing which claims need to be proven, refuted or treated as absent"],
     )
 
     phase1_start = time.time()
@@ -459,7 +457,7 @@ async def vcd_query_stream(
         "phase1",
         "⏳ Decomposing the question into verifiable claims...",
         "completed",
-        items=[f"{len(claims)} claim(s) identified in {phase1_time}s"] + claim_items,
+        items=[f"{len(claims)} claim(s) identified in {phase1_time}s", *claim_items],
         metadata={"duration_s": phase1_time, "claim_count": len(claims)},
     )
 
@@ -501,7 +499,7 @@ async def vcd_query_stream(
     from pathyderm.retrieval.context_builder import _build_query_context
 
     try:
-        context, context_data_raw, _ = await _build_query_context(
+        _context, context_data_raw, _ = await _build_query_context(
             ["", ""],
             knowledge_graph_inst,
             entities_vdb,
@@ -587,17 +585,15 @@ async def vcd_query_stream(
             f"⚠️ Insufficient: {status_counts['insufficient']} | "
             f"❌ Contradicted: {status_counts['contradicted']}",
             f"{len(all_context_data)} total evidence items retrieved",
-        ]
-        + verification_items
-        + worker_summary,
+            *verification_items,
+            *worker_summary,
+        ],
         metadata={
             "duration_s": fanout_time,
             "status_counts": status_counts,
             "worker_timings": worker_timings,
         },
     )
-
-    repair_time = 0.0  # Repair is now embedded in each worker
 
     # ═══════════════════════════════════════════════════════════════════
     # PHASE 5: Proof-Gated Generation (Constrained Rendering)

@@ -47,22 +47,22 @@ from pathyderm.llm.openrouter import (
 )
 
 __all__ = [
+    # DeepSeek
+    "deepseek_complete",
+    "deepseek_complete_stream",
     # Dispatcher
     "dispatch",
     "dispatch_stream",
-    # OpenAI
-    "openai_complete",
-    "openai_complete_if_cache",
-    "openai_complete_stream",
-    "openai_embedding",
     # Gemini
     "gemini_complete",
     "gemini_complete_if_cache",
     "gemini_complete_stream",
     "gemini_embedding",
-    # DeepSeek
-    "deepseek_complete",
-    "deepseek_complete_stream",
+    # OpenAI
+    "openai_complete",
+    "openai_complete_if_cache",
+    "openai_complete_stream",
+    "openai_embedding",
     # OpenRouter
     "openrouter_complete",
     "openrouter_complete_if_cache",

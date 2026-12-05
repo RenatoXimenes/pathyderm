@@ -69,7 +69,7 @@ def extract_auto_facts_from_tool_results(
     if not q_words:
         return 0
 
-    existing_facts = set(f[:60] for f in memory.scratchpad.get("discovered_facts", []))
+    existing_facts = {f[:60] for f in memory.scratchpad.get("discovered_facts", [])}
     new_facts: list[str] = []
 
     for tr in tool_results_list:

@@ -149,9 +149,7 @@ def _is_noise_entity_name(entity_name: str, entity_type: str | None = None) -> b
     if BANK_ACCOUNT_RE.match(entity_name):
         return True
     # Generic financial labels
-    if GENERIC_FINANCIAL_RE.match(entity_name):
-        return True
-    return False
+    return bool(GENERIC_FINANCIAL_RE.match(entity_name))
 
 
 def _normalize_entity_name(entity_name: str) -> str:

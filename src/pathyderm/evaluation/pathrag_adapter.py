@@ -450,11 +450,11 @@ async def evaluate_pathrag_pipeline(
 
     # 3. Select passages by reranker score
     if scores and len(scores) == len(sample.passages):
-        score_map = {p.id: s for p, s in zip(sample.passages, scores)}
+        score_map = {p.id: s for p, s in zip(sample.passages, scores, strict=False)}
 
         # Rank by score descending
         ranked = sorted(
-            zip(sample.passages, scores),
+            zip(sample.passages, scores, strict=False),
             key=lambda x: x[1],
             reverse=True,
         )
@@ -488,7 +488,9 @@ async def evaluate_pathrag_pipeline(
             {
                 "module": "qwen_reranker",
                 "latency_ms": rerank_ms,
-                "scores": {p.id: round(s, 4) for p, s in zip(sample.passages, scores)},
+                "scores": {
+                    p.id: round(s, 4) for p, s in zip(sample.passages, scores, strict=False)
+                },
                 "selected_by_score": list(selected_ids),
                 "num_selected": len(selected_ids),
                 "gap_threshold": gap_threshold,

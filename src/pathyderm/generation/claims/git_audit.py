@@ -89,10 +89,10 @@ async def _run_git(
     )
     try:
         stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except TimeoutError:
+    except TimeoutError as exc:
         proc.kill()
         await proc.communicate()
-        raise GitAuditError(f"git command timed out: git {' '.join(args)}")
+        raise GitAuditError(f"git command timed out: git {' '.join(args)}") from exc
 
     out = stdout.decode("utf-8", errors="replace").strip()
     err = stderr.decode("utf-8", errors="replace").strip()

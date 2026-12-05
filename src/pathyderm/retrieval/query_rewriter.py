@@ -52,9 +52,7 @@ def _needs_rewriting(query: str, history_messages: list[dict]) -> bool:
     stripped = query.strip()
     if len(stripped.split()) <= 5:
         return True
-    if _AMBIGUOUS_PATTERNS.search(stripped):
-        return True
-    return False
+    return bool(_AMBIGUOUS_PATTERNS.search(stripped))
 
 
 def _build_history_context(history_messages: list[dict], max_turns: int = 6) -> str:
@@ -195,9 +193,7 @@ def _needs_decomposing(query: str) -> bool:
         return False
     if _COMPLEX_QUERY_PATTERNS.search(stripped):
         return True
-    if " e " in stripped.lower() and word_count > 5:
-        return True
-    return False
+    return bool(" e " in stripped.lower() and word_count > 5)
 
 
 def _parse_decomposed(raw: str) -> list[str]:

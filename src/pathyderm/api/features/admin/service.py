@@ -220,9 +220,7 @@ def _load_beir_dataset(dataset_dir: Path, split: str):
 def _filter_eval_scope(corpus, queries, qrels, max_corpus=None, max_queries=None):
     corpus_ids = sorted(corpus.keys())
     if max_corpus is not None:
-        rel_doc_ids = sorted(
-            {did for rels in qrels.values() for did in rels.keys() if did in corpus}
-        )
+        rel_doc_ids = sorted({did for rels in qrels.values() for did in rels if did in corpus})
         selected = []
         seen = set()
         for did in rel_doc_ids:
@@ -269,8 +267,8 @@ def _estimate_tokens_heuristic(corpus: dict, queries: dict):
         corpus_chars += len((title + "\n\n" + text).strip())
 
     query_chars = sum(len(queries[qid] or "") for qid in sorted(queries.keys()))
-    corpus_tokens = int(round(corpus_chars / 4.0))
-    query_tokens = int(round(query_chars / 4.0))
+    corpus_tokens = round(corpus_chars / 4.0)
+    query_tokens = round(query_chars / 4.0)
     return corpus_tokens, query_tokens
 
 
@@ -286,12 +284,12 @@ async def execute_benchmark_script(
     api_key: str,
     default_base_url: str,
     reset_namespace: bool = True,
-    max_corpus: int = None,
-    max_queries: int = None,
-    embedding_model: str = None,
-    extraction_model: str = None,
-    openai_base_url: str = None,
-    baseline_report_name: str = None,
+    max_corpus: int | None = None,
+    max_queries: int | None = None,
+    embedding_model: str | None = None,
+    extraction_model: str | None = None,
+    openai_base_url: str | None = None,
+    baseline_report_name: str | None = None,
 ):
     if not EVAL_SCRIPT.exists():
         raise HTTPException(status_code=404, detail=f"Eval script not found: {EVAL_SCRIPT}")

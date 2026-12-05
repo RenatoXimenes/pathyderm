@@ -10,6 +10,7 @@ Async in-memory queue so as not to tie call latency to the DB.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Iterable
 
@@ -60,10 +61,8 @@ async def stop_audit_worker() -> None:
     queue = _ensure_queue()
     await queue.join()  # drain pending items
     _WORKER_TASK.cancel()
-    try:
+    with contextlib.suppress(asyncio.CancelledError):
         await _WORKER_TASK
-    except asyncio.CancelledError:
-        pass
     _WORKER_TASK = None
     logger.info("LLM audit worker stopped")
 

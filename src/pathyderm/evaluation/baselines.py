@@ -2,12 +2,12 @@
 Published baseline scores from SOTA papers for side-by-side comparison.
 
 Sources:
-  - PRISM (arXiv:2510.14278, Tables 1–4)
+  - PRISM (arXiv:2510.14278, Tables 1-4)
   - IRCoT (Trivedi et al., 2023)
   - DSP (Khattab et al., 2022)
   - SetR-CoT (Lee et al., 2025)
 
-All values are percentages (0–100). None = not reported in paper.
+All values are percentages (0-100). None = not reported in paper.
 """
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+import contextlib
 import re
 
 from pathyderm.generation.citations.citation_logging import (
@@ -100,25 +101,24 @@ def _is_garbage_text(text: str) -> bool:
 
     # Heuristic: if the clean text ends explicitly stating that it will search/check something
     # (common when the LLM forgets the tool call and writes intention as plain text)
-    if re.search(
-        r"(?:vou verificar|vou realizar|vou buscar|preciso confirmar|procurar por|aguardo o retorno|farei uma busca)\b[^.!?]*$",
-        clean_text,
-        re.IGNORECASE,
-    ):
-        return True
-
-    return False
+    return bool(
+        re.search(
+            r"(?:vou verificar|vou realizar|vou buscar|preciso confirmar|procurar por|aguardo o retorno|farei uma busca)\b[^.!?]*$",
+            clean_text,
+            re.IGNORECASE,
+        )
+    )
 
 
 # Patterns that mark the beginning of the "real answer" within mixed text
 # (reasoning + response). Strip captures everything from the marker.
 _ANSWER_SECTION_MARKERS = re.compile(
     r"(?:^|\n)\s*(?:"
-    r"\*{0,2}Resposta\s+Final\s*[:：]\*{0,2}"
-    r"|\*{0,2}Resposta\s*[:：]\*{0,2}"
-    r"|\*{0,2}CONCLUSÃO\s*[:：]\*{0,2}"
-    r"|\*{0,2}RESULTADO\s*[:：]\*{0,2}"
-    r"|\*{0,2}RESUMO\s+FINAL\s*[:：]\*{0,2}"
+    r"\*{0,2}Resposta\s+Final\s*[:：]\*{0,2}"  # noqa: RUF001 - matches fullwidth colon in LLM output
+    r"|\*{0,2}Resposta\s*[:：]\*{0,2}"  # noqa: RUF001 - matches fullwidth colon in LLM output
+    r"|\*{0,2}CONCLUSÃO\s*[:：]\*{0,2}"  # noqa: RUF001 - matches fullwidth colon in LLM output
+    r"|\*{0,2}RESULTADO\s*[:：]\*{0,2}"  # noqa: RUF001 - matches fullwidth colon in LLM output
+    r"|\*{0,2}RESUMO\s+FINAL\s*[:：]\*{0,2}"  # noqa: RUF001 - matches fullwidth colon in LLM output
     r")\s*\n",
     re.IGNORECASE | re.MULTILINE,
 )
@@ -536,10 +536,8 @@ def _extract_answer_from_leaked_text(raw_text: str) -> dict | None:
             citations = []
             cit_m = re.search(r"citations\s*=\s*(\[.*?\])", remainder, re.DOTALL)
             if cit_m:
-                try:
+                with contextlib.suppress(Exception):
                     citations = _json.loads(cit_m.group(1))
-                except Exception:
-                    pass
 
             return {
                 "answer": answer_val,
@@ -552,7 +550,6 @@ def _extract_answer_from_leaked_text(raw_text: str) -> dict | None:
     m6 = re.search(r"```(?:json)?\s*\[\s*\{", raw_text, re.DOTALL)
     if m6:
         # Extract the JSON array from the code block
-        block_start = m6.start()
         block_end = raw_text.find("```", m6.end())
         if block_end == -1:
             block_end = len(raw_text)
@@ -576,15 +573,16 @@ def _extract_answer_from_leaked_text(raw_text: str) -> dict | None:
 
     # Pattern 7: Conversational Leak (Long text containing RAG citations)
     # Small models often spit out the response in run text instead of using tool syntax.
-    if re.search(r"\[E\d+(?:\|[^\]]+)?\]", raw_text) and not re.search(
-        r"<think>|\[think\]", raw_text, re.IGNORECASE
+    if (
+        re.search(r"\[E\d+(?:\|[^\]]+)?\]", raw_text)
+        and not re.search(r"<think>|\[think\]", raw_text, re.IGNORECASE)
+        and len(raw_text.strip()) > 15
     ):
-        if len(raw_text.strip()) > 15:
-            return {
-                "answer": raw_text.strip(),
-                "citations": [],
-                "confidence": 0.8,
-            }
+        return {
+            "answer": raw_text.strip(),
+            "citations": [],
+            "confidence": 0.8,
+        }
 
     return None
 
@@ -644,7 +642,8 @@ def _protect_tool_invariants(messages: list[dict], max_chars: int = 90000) -> li
                 "role": "user",
                 "content": "[SYSTEM NOTICE: Previous interactions omitted due to memory limit. Your discovered facts are preserved in the system prompt Scratchpad above. Continue your investigation from here.]",
             },
-        ] + messages[start_index:]
+            *messages[start_index:],
+        ]
 
     return messages
 

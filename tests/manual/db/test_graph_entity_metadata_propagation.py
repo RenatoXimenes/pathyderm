@@ -66,7 +66,7 @@ async def test_metadata_propagation():
     if call_args:
         data = call_args[0][0]
         # Check first entity
-        key = list(data.keys())[0]
+        key = next(iter(data.keys()))
         val = data[key]
         print(f"Entity Data: {val}")
 
@@ -87,7 +87,7 @@ async def test_metadata_propagation():
     if call_args:
         data = call_args[0][0]
         # Check first rel
-        key = list(data.keys())[0]
+        key = next(iter(data.keys()))
         val = data[key]
         print(f"Relationship Data: {val}")
 

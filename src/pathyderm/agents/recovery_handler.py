@@ -290,6 +290,8 @@ async def execute_recovery_sequence(
                 agent_logger.error(f"RAG fallback failed: {e}")
 
     if not final_answer:
-        final_answer = "Could not generate an answer. Try rephrasing the question or disabling agent mode."
+        final_answer = (
+            "Could not generate an answer. Try rephrasing the question or disabling agent mode."
+        )
 
     return final_answer, final_citations, final_confidence

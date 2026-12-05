@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from typing import Any
 
 
@@ -111,7 +112,9 @@ class ConfigResolver:
             elif self.provider == "custom":
                 self.api_key_val = kw_keys.get("custom")
 
-    def build_completion_args(self, mdl: str, overrides: dict = None, role: str = "main") -> dict:
+    def build_completion_args(
+        self, mdl: str, overrides: dict | None = None, role: str = "main"
+    ) -> dict:
         from pathyderm.llm.model_registry import ModelRegistry
 
         args = dict(self.safe_kwargs)
@@ -134,26 +137,26 @@ class ConfigResolver:
             args.pop("temperature", None)
             args.pop("top_p", None)
 
-        if reasoning_type == "hybrid" and (
-            "openrouter" in self.provider or "deepinfra" in self.provider
+        if (
+            reasoning_type == "hybrid"
+            and ("openrouter" in self.provider or "deepinfra" in self.provider)
+            and _role_reasoning
         ):
-            if _role_reasoning:
-                existing_extra = args.pop("extra_body", {}) or {}
-                existing_extra["reasoning"] = {"enabled": True, "effort": "medium"}
-                if role == "main":
-                    existing_extra["include_reasoning"] = self.show_reasoning_main
-                else:
-                    existing_extra["include_reasoning"] = False
-                args["extra_body"] = existing_extra
+            existing_extra = args.pop("extra_body", {}) or {}
+            existing_extra["reasoning"] = {"enabled": True, "effort": "medium"}
+            if role == "main":
+                existing_extra["include_reasoning"] = self.show_reasoning_main
+            else:
+                existing_extra["include_reasoning"] = False
+            args["extra_body"] = existing_extra
 
         args["model"] = mdl
 
-        if "openrouter" in self.provider or "openrouter" in mdl:
-            if "extra_headers" not in args:
-                args["extra_headers"] = {
-                    "HTTP-Referer": "https://pathrag.ai",
-                    "X-Title": "PathRAG",
-                }
+        if ("openrouter" in self.provider or "openrouter" in mdl) and "extra_headers" not in args:
+            args["extra_headers"] = {
+                "HTTP-Referer": "https://pathrag.ai",
+                "X-Title": "PathRAG",
+            }
 
         if (
             self.provider == "custom"
@@ -293,8 +296,8 @@ class ConfigResolver:
         self,
         prompt_text: str,
         system_prompt: str = "",
-        _prof_start: callable = None,
-        _prof_end: callable = None,
+        _prof_start: Callable | None = None,
+        _prof_end: Callable | None = None,
     ):
         fast_client, fast_model = self.resolve_worker_config("distill")
         temp_msg = [

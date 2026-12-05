@@ -5,6 +5,7 @@ from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from pathyderm.api.auth.jwt_handler import get_current_active_user
@@ -37,7 +38,7 @@ def get_google_credentials(settings: UserSettings):
             raise HTTPException(
                 status_code=401,
                 detail=f"Google session expired. Please log in again. ({e!s})",
-            )
+            ) from e
 
     return creds
 
@@ -81,7 +82,7 @@ async def list_drive_files(
         return {"files": items}
 
     except HttpError as error:
-        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}")
+        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}") from error
 
 
 @router.post("/import")
@@ -103,8 +104,8 @@ async def import_drive_files(
     if folder_id is not None:
         try:
             validated_folder_id = int(folder_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid folder_id")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid folder_id") from exc
 
         folder = (
             db.query(Folder)
@@ -195,7 +196,7 @@ async def import_drive_files(
                     page_map,
                     extraction_method,
                     api_image_count,
-                    cached_image_count,
+                    _cached_image_count,
                     page_count_extracted,
                 ) = await extract_text_from_file(temp_file)
 
@@ -271,7 +272,7 @@ async def import_drive_files(
         return {"imported": imported, "errors": errors}
 
     except HttpError as error:
-        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}")
+        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}") from error
 
 
 @router.get("/folders")
@@ -309,10 +310,7 @@ async def list_drive_folders(
         return {"folders": folders}
 
     except HttpError as error:
-        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}")
-
-
-from pydantic import BaseModel
+        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}") from error
 
 
 class CreateFolderRequest(BaseModel):
@@ -355,4 +353,4 @@ async def create_drive_folder(
         return {"folder": folder}
 
     except HttpError as error:
-        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}")
+        raise HTTPException(status_code=400, detail=f"Google Drive API error: {error}") from error

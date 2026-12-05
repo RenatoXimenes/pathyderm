@@ -1,3 +1,5 @@
+import re
+
 from pathyderm.lib.prompts import PROMPTS
 from pathyderm.lib.utils import logger
 
@@ -21,7 +23,7 @@ PROMPTS[
 I will provide a list of entity pairs (Candidate A vs Candidate B) with their extracted descriptions.
 Your task is to determine if they refer to the EXACT SAME real-world entity and should be merged.
 
-CRITICAL WARNING: The descriptions were extracted by an AI and may contain errors, hallucinations, or accidentally describe a completely different entity. 
+CRITICAL WARNING: The descriptions were extracted by an AI and may contain errors, hallucinations, or accidentally describe a completely different entity.
 For example, if Entity A's name is a Person, but its description describes a Company (Entity B), DO NOT MERGE THEM. The name of the entity is the primary source of truth.
 
 Criteria for "YES":
@@ -46,8 +48,6 @@ Output Format:
 ["id_pair_1", "id_pair_3"] (Only return IDs of matches)
 """
 
-import re
-
 
 # Normalization Helpers
 def normalize_date(text: str) -> str | None:
@@ -67,14 +67,13 @@ def normalize_cpf(text: str) -> str | None:
     # Match CPF pattern: 3 digits, dot?, 3 digits, dot?, 3 digits, dash?, 2 digits
     # Strict check: must look like a CPF structure
     clean = re.sub(r"[^\d]", "", text)
-    if len(clean) == 11:
-        # Check if original text had CPF formatting chars or was just digits
-        # If it's just a number 12345678901, it might be a CPF.
-        # But to be safe, we only normalize if it matches the pattern loosely or is explicitly identified?
-        # User said: "cpf must be exact, only the point can change"
-        # So 000.000.000-00 == 00000000000 (tax-ID style identifiers)
-        if re.search(r"\d{3}[\.]?\d{3}[\.]?\d{3}[-]?\d{2}", text):
-            return clean
+    # Check if original text had CPF formatting chars or was just digits
+    # If it's just a number 12345678901, it might be a CPF.
+    # But to be safe, we only normalize if it matches the pattern loosely or is explicitly identified?
+    # User said: "cpf must be exact, only the point can change"
+    # So 000.000.000-00 == 00000000000 (tax-ID style identifiers)
+    if len(clean) == 11 and re.search(r"\d{3}[\.]?\d{3}[\.]?\d{3}[-]?\d{2}", text):
+        return clean
     return None
 
 
@@ -146,7 +145,7 @@ def get_normalized_key(text: str) -> str:
     # Strip acronyms after explicit separators BEFORE we lose the separator context:
     # "LONG ENTITY NAME - ABC" → "LONG ENTITY NAME"
     # "LONG ENTITY NAME / ABC" → "LONG ENTITY NAME"
-    # Only matches when there's a clear separator (-, –, —, /) followed by a short all-caps word.
+    # Only matches when there's a clear separator (-, -, —, /) followed by a short all-caps word.
     text = re.sub(r"\s*[\-\u2013\u2014/]\s*[A-Z]{2,10}\s*$", "", text)
 
     # Strip parenthetical acronyms: "LONG ENTITY NAME (ABC)" → "LONG ENTITY NAME"

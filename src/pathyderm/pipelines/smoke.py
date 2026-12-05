@@ -17,7 +17,7 @@ Events issued (always in the same order):
 3. Status(retrieval_info={mode: "smoke"})
 4. Retrieved(source_items=[{...synthetic...}])
 5. Thinking(step={...status: done})
-6. TokenDelta × N (configurable via request.overrides["smoke_tokens"])
+6. TokenDelta x N (configurable via request.overrides["smoke_tokens"])
 7. CitationValidated(valid_count=1, invalid_count=0)
 8. Final(answer=...)
 

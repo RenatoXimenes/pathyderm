@@ -14,7 +14,10 @@ from pathyderm.db.orm import Folder, Thread, TokenLog, UserSettings, get_db
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/audit", tags=["Audit"])
-from pathyderm.llm.model_pricing import BASE_PRICING, get_model_cost_rates
+from pathyderm.llm.model_pricing import (  # noqa: E402 - kept in original load order
+    BASE_PRICING,
+    get_model_cost_rates,
+)
 
 
 class PricingUpdate(BaseModel):
@@ -262,4 +265,4 @@ def delete_audit_logs(req: DeleteLogsRequest, db: Session = Depends(get_db)):
     except Exception as e:
         db.rollback()
         logger.error(f"Failed to delete logs: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e

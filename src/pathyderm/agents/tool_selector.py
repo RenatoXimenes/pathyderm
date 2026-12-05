@@ -74,9 +74,12 @@ def select_tools_and_choice(
 
     active_tools = [t for t in base_tools if t["function"]["name"] != "read_chunk_detail"]
 
-    if web_fetch_schema is not None and "web_fetch" not in disabled:
-        if not any(t["function"]["name"] == "web_fetch" for t in active_tools):
-            active_tools.append(web_fetch_schema)
+    if (
+        web_fetch_schema is not None
+        and "web_fetch" not in disabled
+        and not any(t["function"]["name"] == "web_fetch" for t in active_tools)
+    ):
+        active_tools.append(web_fetch_schema)
 
     tool_choice = "auto"
     has_used_tools = memory.scratchpad.get("_has_used_tools", False)

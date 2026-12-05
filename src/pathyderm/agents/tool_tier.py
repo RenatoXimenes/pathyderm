@@ -34,6 +34,7 @@ call). Downgrade FULL→STANDARD maintained via the server's `est_params_b`
 probe (single source of truth).
 """
 
+import contextlib
 import logging
 
 agent_logger = logging.getLogger("PathRAG_Agent")
@@ -204,8 +205,6 @@ def clamp_tool_args_top_k(t_args: dict, retrieval_top_k: int) -> dict:
     which hallucinates top_k=50 ignoring schema description.
     """
     if t_args.get("top_k"):
-        try:
+        with contextlib.suppress(ValueError, TypeError):
             t_args["top_k"] = min(int(t_args["top_k"]), retrieval_top_k)
-        except (ValueError, TypeError):
-            pass
     return t_args

@@ -37,7 +37,7 @@ async def _get_chunk_data(
 
     # Filter out None results and combine with vector search metadata
     final_results = []
-    for r, data in zip(results, chunk_datas):
+    for r, data in zip(results, chunk_datas, strict=False):
         if data:
             # Combine vector result fields with KV storage content
             combined = {**r, **data}

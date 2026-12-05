@@ -75,7 +75,7 @@ def fuzzy_contains(haystack: str, needle: str, threshold: float = 0.9) -> bool:
     n_grams = _ngram_set(n_norm, 3)
     if not n_grams:
         return False
-    # Find the best window: slide over h_norm with size 1.2× n_norm
+    # Find the best window: slide over h_norm with size 1.2x n_norm
     win_size = int(len(n_norm) * 1.2)
     if win_size > len(h_norm):
         h_grams = _ngram_set(h_norm, 3)

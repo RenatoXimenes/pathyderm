@@ -250,11 +250,11 @@ class LocalCrossEncoderReranker:
 
         probs = [sigmoid(s) for s in (scores if isinstance(scores, list) else [scores])]
 
-        for item, prob in zip(valid_items, probs):
+        for item, prob in zip(valid_items, probs, strict=False):
             item[score_key] = float(prob)
 
         if valid_items:
-            top_item = max(zip(valid_items, probs), key=lambda x: x[1])
+            top_item = max(zip(valid_items, probs, strict=False), key=lambda x: x[1])
             agent_logger.debug(
                 f"[CrossEncoder:{self.model_name}] Re-ranked {len(valid_items)} items. "
                 f"Best score: {top_item[1]:.4f} "

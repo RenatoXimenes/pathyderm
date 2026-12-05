@@ -78,7 +78,7 @@ class TestLargeDocAndNul(unittest.TestCase):
             asyncio.run(storage.upsert(data))
 
             # Verify execute was called
-            args, kwargs = mock_session.execute.call_args
+            args, _kwargs = mock_session.execute.call_args
             params = args[1]
 
             print(f"Params sent to DB: {params}")

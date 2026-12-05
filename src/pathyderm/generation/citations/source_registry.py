@@ -164,14 +164,18 @@ class SourceRegistry:
         def _is_same_evidence(existing: SourceRecord) -> bool:
             if chunk_id and existing.chunk_id and chunk_id == existing.chunk_id:
                 return True
-            if full_doc_id and existing.full_doc_id and full_doc_id == existing.full_doc_id:
-                if (
+            if (
+                full_doc_id
+                and existing.full_doc_id
+                and full_doc_id == existing.full_doc_id
+                and (
                     not chunk_id
                     and not existing.chunk_id
                     and page is None
                     and existing.page is None
-                ):
-                    return True
+                )
+            ):
+                return True
             if (
                 full_doc_id
                 and existing.full_doc_id
@@ -187,14 +191,12 @@ class SourceRegistry:
                 end_line,
             ):
                 return True
-            if (
+            return bool(
                 existing.page is None
                 and page is None
                 and existing.start_line is None
                 and start_line is None
-            ):
-                return True
-            return False
+            )
 
         # Dedup against a compatible record for the same document_id.
         candidate_eids = self._doc_records_index.get(doc_id_clean, [])

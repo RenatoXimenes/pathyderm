@@ -66,7 +66,7 @@ class SessionPersistence:
                 if existing:
                     conn.execute(
                         text("""
-                            UPDATE agent_sessions 
+                            UPDATE agent_sessions
                             SET scratchpad = CAST(:scratchpad AS jsonb),
                                 discovered_facts = CAST(:facts AS jsonb),
                                 valid_document_ids = CAST(:ids AS jsonb),
@@ -85,10 +85,10 @@ class SessionPersistence:
                 else:
                     conn.execute(
                         text("""
-                            INSERT INTO agent_sessions 
-                                (thread_uuid, namespace, query_original, scratchpad, 
+                            INSERT INTO agent_sessions
+                                (thread_uuid, namespace, query_original, scratchpad,
                                  discovered_facts, valid_document_ids, iteration_count)
-                            VALUES (:tid, :ns, :query, CAST(:scratchpad AS jsonb), 
+                            VALUES (:tid, :ns, :query, CAST(:scratchpad AS jsonb),
                                     CAST(:facts AS jsonb), CAST(:ids AS jsonb), :iter)
                         """),
                         {
@@ -128,13 +128,13 @@ class SessionPersistence:
                     text("""
                         SELECT scratchpad, discovered_facts, valid_document_ids,
                                iteration_count, query_original, namespace
-                        FROM agent_sessions 
-                        WHERE thread_uuid = :tid 
-                          AND (status = 'active' 
+                        FROM agent_sessions
+                        WHERE thread_uuid = :tid
+                          AND (status = 'active'
                                OR (status = 'completed' AND updated_at > NOW() - INTERVAL '2 hours'))
-                        ORDER BY 
+                        ORDER BY
                             CASE WHEN status = 'active' THEN 0 ELSE 1 END,
-                            updated_at DESC 
+                            updated_at DESC
                         LIMIT 1
                     """),
                     {"tid": thread_uuid},
@@ -167,7 +167,7 @@ class SessionPersistence:
             with self._engine.connect() as conn:
                 conn.execute(
                     text("""
-                        UPDATE agent_sessions 
+                        UPDATE agent_sessions
                         SET status = 'completed', updated_at = NOW()
                         WHERE thread_uuid = :tid AND status = 'active'
                     """),
@@ -186,7 +186,7 @@ class SessionPersistence:
             with self._engine.connect() as conn:
                 conn.execute(
                     text("""
-                        UPDATE agent_sessions 
+                        UPDATE agent_sessions
                         SET status = 'abandoned', updated_at = NOW()
                         WHERE thread_uuid = :tid AND status = 'active'
                     """),
@@ -267,9 +267,9 @@ class SessionPersistence:
                 # Checks if memory exists for this namespace
                 existing = conn.execute(
                     text("""
-                        SELECT id, facts, valid_ids 
-                        FROM agent_namespace_memory 
-                        WHERE namespace = :ns 
+                        SELECT id, facts, valid_ids
+                        FROM agent_namespace_memory
+                        WHERE namespace = :ns
                         LIMIT 1
                     """),
                     {"ns": namespace},
@@ -301,7 +301,7 @@ class SessionPersistence:
 
                     conn.execute(
                         text("""
-                            UPDATE agent_namespace_memory 
+                            UPDATE agent_namespace_memory
                             SET facts = CAST(:facts AS jsonb),
                                 valid_ids = CAST(:ids AS jsonb),
                                 updated_at = NOW()
@@ -317,7 +317,7 @@ class SessionPersistence:
                     clean_facts = _dedup_facts_semantic(
                         [f for f in discovered_facts if isinstance(f, str) and f.strip()]
                     )[-20:]
-                    clean_ids = sorted(set(_normalize_ref_id(v) for v in valid_document_ids))
+                    clean_ids = sorted({_normalize_ref_id(v) for v in valid_document_ids})
                     conn.execute(
                         text("""
                             INSERT INTO agent_namespace_memory (namespace, facts, valid_ids)

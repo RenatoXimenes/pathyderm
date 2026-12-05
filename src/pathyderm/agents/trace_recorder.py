@@ -1,5 +1,5 @@
 """
-[Post-Slice 35] Agent Trace Recorder – restores lost persistence in refactoring.
+[Post-Slice 35] Agent Trace Recorder - restores lost persistence in refactoring.
 
 Context: the legacy (legacy_v1/query/agent_engine.py:7265-7447) used a wrapper
 `agent_query_stream` that intercepted each NDJSON chunk, enriched with timing
@@ -294,7 +294,7 @@ async def record_agent_trace(
             llm_call_count,
             total_duration_ms,
         )
-        persisted_trace = [summary_entry] + execution_trace
+        persisted_trace = [summary_entry, *execution_trace]
         threading.Thread(
             target=_save_trace_to_db,
             args=(

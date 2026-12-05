@@ -51,7 +51,7 @@ async def run_demo():
     [Page 1]
     CLÁUSULA PRIMEIRA - DO OBJETO
     1.1. O presente contrato tem como objeto a prestação de serviços em ambiente frio.
-    
+
     [Page 2]
     CLÁUSULA SEGUNDA - DA INSALUBRIDADE
     2.1. Será pago adicional de insalubridade conforme NR-15.

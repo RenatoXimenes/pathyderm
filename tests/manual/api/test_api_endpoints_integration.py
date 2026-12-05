@@ -70,7 +70,7 @@ def get_first_user_credentials():
         if not result:
             return None
 
-        uid, access, refresh = result
+        _uid, access, refresh = result
         from dotenv import load_dotenv
 
         load_dotenv(".env")

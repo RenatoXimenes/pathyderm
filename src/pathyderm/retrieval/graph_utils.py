@@ -1,5 +1,6 @@
 # Adapted from BUPT-GAMMA/PathRAG (MIT License).
 # See THIRD_PARTY_NOTICES.md for the upstream copyright and permission notice.
+import itertools
 from collections import defaultdict
 
 
@@ -84,7 +85,7 @@ def find_paths_and_edges_with_stats(
             _pruned_cache[current] = neighbors[:max_neighbors]
             return _pruned_cache[current]
 
-        scored = sorted(zip(neighbors, scores), key=lambda x: x[1], reverse=True)
+        scored = sorted(zip(neighbors, scores, strict=False), key=lambda x: x[1], reverse=True)
         pruned = [n for n, _ in scored[:max_neighbors]]
         _pruned_cache[current] = pruned
         return pruned
@@ -97,7 +98,7 @@ def find_paths_and_edges_with_stats(
         if current == target:
             _total_paths[0] += 1
             result[(path[0], target)]["paths"].append(list(path))
-            for u, v in zip(path[:-1], path[1:]):
+            for u, v in itertools.pairwise(path):
                 result[(path[0], target)]["edges"].add(tuple(sorted((u, v))))
             if depth == 1:
                 path_stats["1-hop"] += 1
@@ -113,7 +114,7 @@ def find_paths_and_edges_with_stats(
             if _total_paths[0] >= max_paths:
                 return
             if neighbor not in path:
-                dfs(neighbor, target, path + [neighbor], depth + 1)
+                dfs(neighbor, target, [*path, neighbor], depth + 1)
 
     for node1 in target_nodes:
         if _total_paths[0] >= max_paths:
@@ -210,6 +211,6 @@ def bfs_weighted_paths(G, paths, source, target, threshold, alpha):
             path_weight += edge_weights.get(edge, 0)
         path_weights.append(path_weight / (len(p) - 1))
 
-    combined = [(p, w) for p, w in zip(paths, path_weights)]
+    combined = [(p, w) for p, w in zip(paths, path_weights, strict=False)]
 
     return combined

@@ -85,25 +85,19 @@ def check_citation_present(text: str, expected_doc_id: str) -> bool:
 def check_citation_has_page(text: str, doc_id: str) -> bool:
     """Check if the doc_id quote has a page."""
     citations = extract_citations_from_text(text)
-    for c in citations:
-        if c["doc_id"] == doc_id and c["page"]:
-            return True
-    return False
+    return any(c["doc_id"] == doc_id and c["page"] for c in citations)
 
 
 def check_citation_has_lines(text: str, doc_id: str) -> bool:
     """Check if the quote for doc_id has lines."""
     citations = extract_citations_from_text(text)
-    for c in citations:
-        if c["doc_id"] == doc_id and c["lines"]:
-            return True
-    return False
+    return any(c["doc_id"] == doc_id and c["lines"] for c in citations)
 
 
 async def run_citefix_pipeline(answer: str, sources: list[dict]) -> tuple[str, list, dict]:
     """
     Run the actual CiteFix pipeline with the provided sources.
-    Retorna (fixed_answer, corrections, metrics).
+    Returns (fixed_answer, corrections, metrics).
     """
     try:
         from pathyderm.generation.citation_validator import (
@@ -119,9 +113,9 @@ async def run_citefix_pipeline(answer: str, sources: list[dict]) -> tuple[str, l
         )
         return fixed_answer, corrections, metrics
     except ImportError as e:
-        raise RuntimeError(f"Não foi possível importar CiteFix: {e}")
+        raise RuntimeError(f"Could not import CiteFix: {e}") from e
     except Exception as e:
-        raise RuntimeError(f"Erro ao executar CiteFix: {e}")
+        raise RuntimeError(f"Error running CiteFix: {e}") from e
 
 
 async def run_single_case(case: dict) -> CaseResult:
@@ -143,7 +137,7 @@ async def run_single_case(case: dict) -> CaseResult:
         )
         result.final_answer = fixed_answer
 
-        # “Layer 1: Extraction of quotes “‘”—“—“—”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—““—“—“—“—“—“““—“—“—“—“—“—“—“—“—“““—“—“—“—“—“—“““““—“—“—““—“—“—““—““—“—“—“—“—“—“—“—““—“—“—“—“—“—“—“—“ —““—“—“—“ —“—“—“—“—“ —“ —“—“—“—“ —“ — ”—“ — ” —“ — ” — ” — ” — “ — “ —“
+        # --- Layer 1: Extraction of quotes ---
         t0 = time.time()
         citations = extract_citations_from_text(fixed_answer)
         layer1 = LayerResult(
@@ -155,7 +149,7 @@ async def run_single_case(case: dict) -> CaseResult:
         )
         result.layer_results.append(layer1)
 
-        # “Layer 2: Validation of expected quotes “‘” – “ – – – – – – – – – – – – – – – – – – –
+        # --- Layer 2: Validation of expected quotes ---
         t0 = time.time()
         expected = case["expected_citations"]
         found = 0

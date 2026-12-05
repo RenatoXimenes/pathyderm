@@ -95,7 +95,7 @@ def get_google_client_config():
 
 
 @router.get("/login")
-async def google_login(request: Request, link_token: str = None):
+async def google_login(request: Request, link_token: str | None = None):
     """
     Initiates the Google OAuth2 login flow.
     """
@@ -104,7 +104,7 @@ async def google_login(request: Request, link_token: str = None):
 
     flow = Flow.from_client_config(client_config, scopes=SCOPES, redirect_uri=redirect_uri)
 
-    authorization_url, state = flow.authorization_url(
+    authorization_url, _state = flow.authorization_url(
         access_type="offline", include_granted_scopes="true", prompt="consent"
     )
 
@@ -121,7 +121,10 @@ async def google_login(request: Request, link_token: str = None):
 
 @router.get("/callback")
 async def google_callback(
-    request: Request, state: str = None, code: str = None, db: Session = Depends(get_db)
+    request: Request,
+    state: str | None = None,
+    code: str | None = None,
+    db: Session = Depends(get_db),
 ):
     if not code:
         raise HTTPException(status_code=400, detail="Authorization code missing")
@@ -181,7 +184,9 @@ async def google_callback(
                     "or the server clock differs from Google's by more than five minutes."
                 )
         logger.error(f"[GoogleOAuth] Token exchange failed: {err_str}.{hint}")
-        raise HTTPException(status_code=400, detail=f"Failed to fetch token: {err_str}.{hint}")
+        raise HTTPException(
+            status_code=400, detail=f"Failed to fetch token: {err_str}.{hint}"
+        ) from e
 
     credentials = flow.credentials
 
@@ -214,7 +219,7 @@ async def google_callback(
             username = payload.get("sub")
             if username:
                 link_user = db.query(User).filter(User.username == username).first()
-        except:
+        except Exception:
             pass
 
     if link_user:

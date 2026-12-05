@@ -155,13 +155,12 @@ class BenchmarkRunner:
         for condition in conditions:
             logger.info(f"Running condition: {condition}")
             condition_results: list[SampleResult] = []
-            done_count = 0
 
             async def _eval_one(sample: BenchmarkSample) -> SampleResult:
                 async with sem:
                     return await evaluate_sample(
                         sample,
-                        condition,
+                        condition,  # noqa: B023 - closure is consumed within this iteration
                         self.llm_func,
                         self.llm_kwargs,
                         pipeline_config=self.pipeline_config,
@@ -170,10 +169,9 @@ class BenchmarkRunner:
 
             tasks = [asyncio.create_task(_eval_one(s)) for s in samples]
 
-            for fut in asyncio.as_completed(tasks):
+            for done_count, fut in enumerate(asyncio.as_completed(tasks), start=1):
                 result = await fut
                 condition_results.append(result)
-                done_count += 1
 
                 if progress_callback:
                     await progress_callback(done_count, len(samples), result.sample_id, condition)

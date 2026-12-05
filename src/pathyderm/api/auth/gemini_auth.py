@@ -155,7 +155,7 @@ async def start_callback_server(state: str, timeout: int = 120):
 
 
 @router.get("/login")
-async def gemini_login(request: Request, link_token: str = None):
+async def gemini_login(request: Request, link_token: str | None = None):
     """
     Initiates the Gemini CLI OAuth2 login flow using a local port 8085 listener.
     """
@@ -188,7 +188,7 @@ async def gemini_login(request: Request, link_token: str = None):
             db.close()
     except Exception as e:
         logger.error(f"JWT decode error: {e}")
-        raise HTTPException(status_code=401, detail="Not authenticated (invalid token)")
+        raise HTTPException(status_code=401, detail="Not authenticated (invalid token)") from e
     verifier, challenge = generate_pkce()
     state = base64.urlsafe_b64encode(os.urandom(16)).rstrip(b"=").decode("utf-8")
 
@@ -208,7 +208,7 @@ async def gemini_login(request: Request, link_token: str = None):
 
     # Start the callback listener directly within the login request in the background
     # Wait, if we do it here, we block the redirect! We must do it as an async task
-    asyncio.create_task(run_auth_flow(user_id, state, verifier))
+    asyncio.create_task(run_auth_flow(user_id, state, verifier))  # noqa: RUF006 - fire-and-forget background task
 
     return RedirectResponse(auth_url)
 

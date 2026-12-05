@@ -420,7 +420,7 @@ def _to_gemini_tools(tools: Any) -> list[dict] | None:
     for item in tools:
         if not isinstance(item, dict):
             continue
-        func = item.get("function") if item.get("type") == "function" else item.get("function")
+        func = item.get("function")
         if not isinstance(func, dict):
             continue
         name = func.get("name")
@@ -660,10 +660,13 @@ class GeminiOAuthAgentClient:
 
                 current_tier = load_payload.get("currentTier")
                 current_tier_id = current_tier.get("id") if isinstance(current_tier, dict) else None
-                if isinstance(current_tier_id, str) and current_tier_id.strip():
-                    if configured_project:
-                        self._project_id = configured_project
-                        return self._project_id
+                if (
+                    isinstance(current_tier_id, str)
+                    and current_tier_id.strip()
+                    and configured_project
+                ):
+                    self._project_id = configured_project
+                    return self._project_id
 
                 tier_id = _pick_onboard_tier(load_payload.get("allowedTiers"))
                 if tier_id != GEMINI_CODE_ASSIST_FREE_TIER and not configured_project:

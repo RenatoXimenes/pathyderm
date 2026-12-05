@@ -9,7 +9,6 @@ def normalize_and_map(text: str):
     index_map = []
     text = text.lower()
 
-    in_marker = False
     in_whitespace = False
     i = 0
     while i < len(text):

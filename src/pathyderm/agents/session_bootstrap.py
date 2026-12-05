@@ -185,9 +185,7 @@ async def bootstrap_agent_session(
                 f"{len(_clean_facts)} facts, {len(_clean_ids)} references"
             )
     except Exception as _sp_err:
-        agent_logger.debug(
-            f"[SessionPersistence] Could not load previous session: {_sp_err}"
-        )
+        agent_logger.debug(f"[SessionPersistence] Could not load previous session: {_sp_err}")
 
     # --- AUTO-MEMORY ---
     if (
@@ -484,9 +482,7 @@ async def bootstrap_agent_session(
         for signal in signals:
             if signal in q_lower:
                 return True
-        if q_lower.count("?") >= 2:
-            return True
-        return False
+        return q_lower.count("?") >= 2
 
     if _detect_complex_query(query):
         _execution_plan = [

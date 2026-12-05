@@ -145,7 +145,7 @@ async def run_submit_pipeline(
         inline_doc_ids=extract_inline_citation_tokens(final_answer),
     )
 
-    expanded_citations, violations = validate_citations(
+    _expanded_citations, violations = validate_citations(
         final_answer,
         valid_ids,
         messages,

@@ -28,7 +28,9 @@ async def test_global_reasoning():
         embedding_func=openai_embedding,
     )
 
-    query = "What is the relationship between Jane Example and Acme Health Institute in the documents?"
+    query = (
+        "What is the relationship between Jane Example and Acme Health Institute in the documents?"
+    )
     print(f"Query: {query}")
     print("-" * 40)
 

@@ -133,7 +133,9 @@ class PostgresKVStorage(BaseKVStorage):
 
         return await run_in_executor(_sync_get_by_id)
 
-    async def get_by_ids(self, ids: list[str], fields: list[str] = None) -> list[dict | None]:
+    async def get_by_ids(
+        self, ids: list[str], fields: list[str] | None = None
+    ) -> list[dict | None]:
         if not ids:
             return []
 
@@ -183,12 +185,12 @@ class PostgresKVStorage(BaseKVStorage):
 
     async def filter_keys(self, data: list[str]) -> set[str]:
         all_keys = await self.all_keys()
-        return set([k for k in data if k not in all_keys])
+        return {k for k in data if k not in all_keys}
 
     async def upsert(self, data: dict[str, Any]):
         def _sync_upsert():
             with self.Session() as session:
-                for i, (key, value) in enumerate(data.items()):
+                for _i, (key, value) in enumerate(data.items()):
                     doc_content = value.get("content", "")
                     if "\x00" in doc_content:
                         logger.warning(f"Found NUL char in content for doc {key}, sanitizing...")

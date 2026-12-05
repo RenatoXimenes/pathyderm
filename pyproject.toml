@@ -157,7 +157,16 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["B011"]  # assert False ok in tests
+# Manual scripts tweak sys.path / call load_dotenv() before importing the
+# package, and some bundle several standalone scripts in one file.
+"tests/manual/**" = ["B011", "E402"]
+# Fixture is deliberately garbled (mojibake) Unicode text.
+"tests/manual/engine/test_mojibake_encoding_detection.py" = ["B011", "E402", "RUF001"]
 "db/alembic/**" = ["E402", "F401"]
+# App entrypoint validates env vars and configures logging before importing
+# routers; the batch script must call load_dotenv() before importing config.
+"src/pathyderm/main.py" = ["E402"]
+"src/pathyderm/scripts/batch_dedup_job.py" = ["E402"]
 
 [tool.ruff.format]
 quote-style = "double"

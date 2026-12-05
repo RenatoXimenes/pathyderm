@@ -13,6 +13,8 @@ Philosophy: describe the problem, suggest action, without technical jargon.
 
 from __future__ import annotations
 
+import contextlib
+
 
 def classify_error_message(exc: Exception) -> str:
     """Return a user-facing explanation of a provider error."""
@@ -22,10 +24,8 @@ def classify_error_message(exc: Exception) -> str:
     # tenacity.RetryError — unwrap to classify the internal exception
     if err_type == "RetryError":
         last_exc = None
-        try:
+        with contextlib.suppress(Exception):
             last_exc = exc.last_attempt.exception()  # type: ignore[attr-defined]
-        except Exception:
-            pass
         if last_exc is not None:
             inner_msg = classify_error_message(last_exc)
             return f"{inner_msg} (the request failed after several attempts)"
@@ -35,7 +35,7 @@ def classify_error_message(exc: Exception) -> str:
         if "model busy" in err_str:
             return (
                 'The model provider is temporarily overloaded ("Model busy"). '
-                "Wait 30–60 seconds and try again."
+                "Wait 30–60 seconds and try again."  # noqa: RUF001 - typographic dash in user-facing text
             )
         if "quota" in err_str or "insufficient" in err_str or "billing" in err_str:
             return (

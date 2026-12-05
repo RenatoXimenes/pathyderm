@@ -11,6 +11,7 @@ Builds the final `real_context` payload from:
 Includes DB fallback lookup for missing citations.
 """
 
+import contextlib
 import json
 import logging
 import re
@@ -163,14 +164,14 @@ def _db_fallback_lookup(doc_id_ref: str, source_name: str | None) -> tuple | Non
             # The parent doc has id='doc-XXXX' with start_line=NULL and 44K+ chars.
             # Chunks have id='doc-XXXX::pN::cM' with start_line set.
             stmt = text("""
-                SELECT content, meta 
-                FROM rag_documents 
-                WHERE (id::text = :did) 
+                SELECT content, meta
+                FROM rag_documents
+                WHERE (id::text = :did)
                    OR (id::text = :bare_did)
-                   OR (parent_doc_id = :did_int AND :did_int IS NOT NULL) 
+                   OR (parent_doc_id = :did_int AND :did_int IS NOT NULL)
                    OR (meta->>'document_id' = :did)
                    OR (meta->>'full_doc_id' = :did)
-                ORDER BY 
+                ORDER BY
                     CASE WHEN meta->>'start_line' IS NOT NULL THEN 0 ELSE 1 END,
                     id
                 LIMIT 1
@@ -181,8 +182,8 @@ def _db_fallback_lookup(doc_id_ref: str, source_name: str | None) -> tuple | Non
 
             if not res:
                 stmt_fbox = text("""
-                    SELECT content, meta 
-                    FROM rag_documents 
+                    SELECT content, meta
+                    FROM rag_documents
                     WHERE (id::text = :blind_id)
                        OR (parent_doc_id = :blind_int AND :blind_int IS NOT NULL)
                     LIMIT 1
@@ -193,16 +194,14 @@ def _db_fallback_lookup(doc_id_ref: str, source_name: str | None) -> tuple | Non
 
             if not res:
                 stmt_graph = text("""
-                    SELECT COALESCE(data->>'description', data->>'content', 'Graph Topic') as content, 
+                    SELECT COALESCE(data->>'description', data->>'content', 'Graph Topic') as content,
                            '{}'::jsonb as meta
                     FROM graph_nodes
                     WHERE node_id = :blind_id
                     LIMIT 1
                 """)
-                try:
+                with contextlib.suppress(Exception):
                     res = conn.execute(stmt_graph, {"blind_id": safe_did}).fetchone()
-                except Exception:
-                    pass
 
             if res:
                 content_val = res[0]

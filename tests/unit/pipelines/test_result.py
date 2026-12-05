@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import AsyncIterator
 
 import pytest
@@ -222,5 +223,5 @@ async def test_collect_pipeline_result_immutability():
     result = await collect_pipeline_result(
         p, PipelineRequest(query="x"), PipelineConfig(), PipelineContext(trace_id="t")
     )
-    with pytest.raises(Exception):  # FrozenInstanceError ou similar
+    with pytest.raises(dataclasses.FrozenInstanceError):
         result.answer = "mutated"  # type: ignore[misc]

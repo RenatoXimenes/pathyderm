@@ -109,7 +109,7 @@ def _recursive_split(
     max_token_size: int,
     overlap_token_size: int,
     tiktoken_model: str,
-    separators: list[str] = None,
+    separators: list[str] | None = None,
 ) -> list[str]:
     """
     Recursively split text by hierarchical separators until each piece
@@ -289,7 +289,7 @@ def chunking_by_token_size(
     max_token_size=1024,
     min_token_size=100,
     tiktoken_model="gpt-4o",
-    page_map: list[tuple[int, int, int]] = None,
+    page_map: list[tuple[int, int, int]] | None = None,
 ):
     """
     Hybrid Markdown + Recursive Character chunking.
@@ -498,9 +498,8 @@ def chunking_by_token_size(
         content_no_marker = re.sub(r"<!-- Page \d+ -->", "", content_stripped).strip()
         if len(content_no_marker) < 200:
             is_structural = True
-        if i == 0 or i == len(results) - 1:
-            if len(content_no_marker) < 400:
-                is_structural = True
+        if (i == 0 or i == len(results) - 1) and len(content_no_marker) < 400:
+            is_structural = True
         if chunk.get("section_path", "") and len(content_no_marker) < 100:
             is_structural = True
         chunk["is_structural"] = is_structural

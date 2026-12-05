@@ -24,6 +24,7 @@ Example:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 
 from pathyderm.streaming.events import (
@@ -93,10 +94,8 @@ class TimeoutMiddleware:
                 )
         finally:
             timeout_task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError, BaseException):
                 await timeout_task
-            except (asyncio.CancelledError, BaseException):
-                pass
 
 
 class MetricsMiddleware:

@@ -21,6 +21,7 @@ Inspired by Qwen-Agent ParallelDocQA / GenKeyword.
 """
 
 import asyncio
+import contextlib
 import re
 import unicodedata
 from typing import Any
@@ -128,7 +129,7 @@ async def qwen_rerank(
             if isinstance(results, list):
                 out = [0.0] * len(documents)
                 sequential_scores: list[float] = []
-                for i, item in enumerate(results):
+                for _i, item in enumerate(results):
                     if not isinstance(item, dict):
                         continue
                     score = item.get("relevance_score", item.get("score"))
@@ -268,10 +269,7 @@ def _is_corrupted(ans: str) -> bool:
             if ans.count(sub) >= 3:
                 return True
     words = ans.split()
-    for i in range(len(words) - 4):
-        if words[i] == words[i + 2] == words[i + 4]:
-            return True
-    return False
+    return any(words[i] == words[i + 2] == words[i + 4] for i in range(len(words) - 4))
 
 
 def _bad_signal(ans: str) -> bool:
@@ -317,9 +315,7 @@ def _is_meta_echo(answer: str, question: str) -> bool:
         return True
     novel = a_content - q_content
     novelty = len(novel) / max(1, len(a_content))
-    if novelty < 0.30 and len(answer) < 250 and not _IDENT_RX.search(answer):
-        return True
-    return False
+    return bool(novelty < 0.3 and len(answer) < 250 and not _IDENT_RX.search(answer))
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -1107,9 +1103,7 @@ def _looks_truncated(text: str, sources: list[str] | None = None) -> bool:
     # Case 1: ends without a terminator → clear truncation
     if not cleaned.endswith((".", "!", "?", '"', "'", ")", "]", "…")):
         tail = cleaned[-80:]
-        if re.search(r"\b\w{2,}$", tail) and not re.search(r"[.!?:;][\"')\]]?\s*$", tail):
-            return True
-        return False
+        return bool(re.search(r"\b\w{2,}$", tail) and not re.search(r"[.!?:;][\"')\]]?\s*$", tail))
 
     # Case 2: ends with a terminator. If no sources were provided, we trust
     # the terminator (no language heuristic).
@@ -1137,12 +1131,9 @@ def _looks_truncated(text: str, sources: list[str] | None = None) -> bool:
 
     # It does not show up as a complete token but does as a prefix
     # → strong truncation signal (answer cut in the middle of the source token).
-    if re.search(rf"\b{re.escape(word_lower)}[^\W_]", blob_lower, re.UNICODE):
-        return True
-
-    # It does not even appear as a prefix: it may be invented or foreign.
-    # Conservative: we do not mark it as truncation here (left to the grounding guard).
-    return False
+    # If it does not even appear as a prefix, it may be invented or foreign.
+    # Conservative: we do not mark it as truncation then (left to the grounding guard).
+    return bool(re.search(rf"\b{re.escape(word_lower)}[^\W_]", blob_lower, re.UNICODE))
 
 
 async def _local_chat(
@@ -1494,10 +1485,7 @@ def _grounded_in_sources(answer: str, sources: list[str]) -> bool:
         return s.lower().replace(" ", "").replace("$", "")
 
     src_norm = _norm(src_blob)
-    for n in nums:
-        if _norm(n) not in src_norm:
-            return False
-    return True
+    return all(_norm(n) in src_norm for n in nums)
 
 
 async def _per_chunk_extract(
@@ -1674,7 +1662,9 @@ def _make_micro(chunks: list[dict], win: int = 400, step: int = 300) -> list[dic
 
 
 def _rank_by(items: list, scores: list[float]) -> list:
-    return [it for it, _ in sorted(zip(items, scores), key=lambda x: x[1], reverse=True)]
+    return [
+        it for it, _ in sorted(zip(items, scores, strict=False), key=lambda x: x[1], reverse=True)
+    ]
 
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -1750,9 +1740,7 @@ def _is_substantive(text: str, min_words: int = 8, max_upper_ratio: float = 0.5)
     if letters == 0:
         return False
     upper = sum(1 for c in text if c.isupper())
-    if upper / letters > max_upper_ratio:
-        return False
-    return True
+    return not upper / letters > max_upper_ratio
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -1837,10 +1825,8 @@ async def focused_qa_generate(
     # Phase 1 of the modular plane: trace per step (best-effort)
     def _trace(module: str, **fields):
         if trace_collector is not None:
-            try:
+            with contextlib.suppress(Exception):
                 trace_collector.append({"module": module, **fields})
-            except Exception:
-                pass
 
     import time as _trace_time
 
@@ -2143,8 +2129,8 @@ async def focused_qa_generate(
     # Iter EE: DYNAMIC top_k by char budget (user insight).
     # Deterministic analysis: 54% of Chunks are <500 chars (sentence-level)
     # and 5% are >3000 chars. Top_n fixed wastes context when chunks are
-    # small (5×200=1000 chars = 0.8% of 4B ctx 32k) and overloads when
-    # large (5×3500=17500 chars = focus loss). Chars budget adapts:
+    # small (5x200=1000 chars = 0.8% of 4B ctx 32k) and overloads when
+    # large (5x3500=17500 chars = focus loss). Chars budget adapts:
     # more small chunks OR less large chunks until reaching char_budget.
     CHAR_BUDGET = char_budget
     MIN_CHUNKS = max(3, top_n_chunks - 2)  # minimum security (3-3)
@@ -2215,10 +2201,10 @@ async def focused_qa_generate(
     except Exception as _pf_err:
         _trace("proposition_focus", error=str(_pf_err)[:120])
 
-    # “Sub-span rerank intra-chunk” –
+    # “Sub-span rerank intra-chunk” -
     # Apply sub-span to the top-3 large chunks (>800 chars). Split with fallback
     # generic cascade:
-    # points → numbered → marketers (•/-/–) → paragraphs → sentences blocks.
+    # points → numbered → marketers (•/-/-) → paragraphs → sentences blocks.
     def _split_subspans(text: str) -> tuple[list[str], str]:
         """Try multiple split strategies. Returns (spans, strategy_name)."""
         # 1) (a)/(b)/(c)
@@ -2233,9 +2219,9 @@ async def focused_qa_generate(
             spans = [p.strip() for p in parts if len(p.strip()) >= 50]
             if len(spans) >= 3:
                 return spans, "numbered"
-        # 3) Bullet markers • / - / – / ●
-        if re.search(r"(?:^|\n)\s*[•●\-–]\s+", text):
-            parts = re.split(r"(?=(?:^|\n)\s*[•●\-–]\s+)", text)
+        # 3) Bullet markers: bullet, hyphen, en dash, black circle
+        if re.search(r"(?:^|\n)\s*[•●\-–]\s+", text):  # noqa: RUF001 - en dash is matched on purpose
+            parts = re.split(r"(?=(?:^|\n)\s*[•●\-–]\s+)", text)  # noqa: RUF001 - en dash is matched on purpose
             spans = [p.strip() for p in parts if len(p.strip()) >= 50]
             if len(spans) >= 3:
                 return spans, "bullets"
@@ -2282,7 +2268,7 @@ async def focused_qa_generate(
         # Sub-span DISABLED: maintained unstable behavior in tests and
         # can lower decisive content when split chooses wrong points.
         # Sustained code by flag.
-        if False and api_reranker_enabled and top_chunks:
+        if False and api_reranker_enabled and top_chunks:  # noqa: SIM223 - intentionally disabled
             for slot_idx in range(min(1, len(top_chunks))):
                 cur_chunk = top_chunks[slot_idx]
                 cur_text = cur_chunk.get("content") or ""
@@ -2332,7 +2318,6 @@ async def focused_qa_generate(
     # Iter J: KG already contains edges with descriptions type "Fixed Fees
     # in R$ 1.000." These are self-contained atomic facts, ideal for
     # 0.8B model (just copy, without hallucinating). Adds to extractive context.
-    pathrag_relations_block = ""
     if pathrag_context_str:
         try:
             import csv as _csv
@@ -2374,7 +2359,7 @@ async def focused_qa_generate(
                         facts.append(fact)
             top_facts = facts[:15]
             if top_facts:
-                pathrag_relations_block = "\n".join(top_facts)
+                "\n".join(top_facts)
                 _trace(
                     "pathrag_relations_extracted",
                     n_relations=len(top_facts),
@@ -2383,7 +2368,7 @@ async def focused_qa_generate(
         except Exception as _re_err:
             _trace("pathrag_relations_extracted", error=str(_re_err)[:120])
 
-    # – Phase 2: Extractive (yes/no, standard) –
+    # - Phase 2: Extractive (yes/no, standard) -
     # Iter R (decomposition) regressed (-7pp): splitting the query into sub-queries
     # produced conflicting answers / a confusing format for the judge to evaluate.
     _t_gen = _trace_time.time()
@@ -2489,7 +2474,7 @@ async def focused_qa_generate(
             answer = ""
 
     # Refined Iter V: 2-step abstain-verifier with grounding-check
-    # Run V analysis: verifier fired 20×, recovered 11×, but only 4 were OK
+    # Run V analysis: verifier fired 20x, recovered 11x, but only 4 were OK
     # (7 hallucinations). Add check: only accept recovery if
     # EVIDENCE cited exists literally in the source chunks.
     if answer and not is_yesno and _is_abstain_response(answer):
@@ -2663,7 +2648,7 @@ async def focused_qa_generate(
                     return r
         return answer if answer else "Não encontrado nos documentos."
 
-    # “Phase 5: hybrid judge — heuristic + conditional reranker” –
+    # “Phase 5: hybrid judge — heuristic + conditional reranker” -
     if len(cands) == 1:
         return cands[0]
 

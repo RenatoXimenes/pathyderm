@@ -22,23 +22,23 @@ from pathyderm.schemas.llm import (
 from pathyderm.schemas.retrieval import RetrievalResult, RetrievalSource
 
 __all__ = [
-    # chunk
-    "RawChunk",
-    "IndexedChunk",
-    "RetrievedChunk",
     # citation
     "Citation",
-    "SourceSpan",
     # generation
     "GeneratedAnswer",
+    "IndexedChunk",
+    "LLMAuditEvent",
     # llm
     "LLMRequest",
     "LLMResponse",
-    "LLMAuditEvent",
     "LLMStatus",
     "Message",
     "MessageRole",
+    # chunk
+    "RawChunk",
     # retrieval
     "RetrievalResult",
     "RetrievalSource",
+    "RetrievedChunk",
+    "SourceSpan",
 ]

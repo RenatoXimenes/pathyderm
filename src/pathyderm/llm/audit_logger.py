@@ -12,9 +12,9 @@ async def log_token_usage_async(
     completion_tokens: int,
     reasoning_tokens: int,
     total_tokens: int,
-    folder_id: int = None,
-    thread_uuid: str = None,
-    user_id: int = None,
+    folder_id: int | None = None,
+    thread_uuid: str | None = None,
+    user_id: int | None = None,
 ):
     """
     Log execution tokens to database and automatically calculates USD price based on user_settings

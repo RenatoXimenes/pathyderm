@@ -260,10 +260,8 @@ async def get_api_settings(
                 # Handle string items (legacy mixed in JSON)
                 if isinstance(item, str):
                     et_name = item
-                    et_desc = None
                 else:
                     et_name = item.get("name", "")
-                    et_desc = item.get("description")
 
                 et_lower = et_name.strip().lower()
 
@@ -719,7 +717,7 @@ async def test_api_connection(
                 )
 
             try:
-                result = await openai_complete_if_cache(
+                await openai_complete_if_cache(
                     model=model or test_data.model or "gpt-4o-mini",
                     prompt="Hello",
                     api_key=api_key,
@@ -762,7 +760,7 @@ async def test_api_connection(
                 )
 
             try:
-                result = await openai_complete_if_cache(
+                await openai_complete_if_cache(
                     model=model or "deepseek-chat",
                     prompt="Hello",
                     api_key=api_key,
@@ -807,7 +805,7 @@ async def test_api_connection(
             try:
                 from pathyderm.llm import gemini_complete_if_cache
 
-                result = await gemini_complete_if_cache(
+                await gemini_complete_if_cache(
                     model=model or "gemini-pro",
                     prompt="Hello",
                     api_key=api_key,
@@ -835,7 +833,7 @@ async def test_api_connection(
                 )
 
             try:
-                result = await openrouter_complete_if_cache(
+                await openrouter_complete_if_cache(
                     model=model or "openai/gpt-3.5-turbo",
                     prompt="Hello",
                     api_key=api_key,
@@ -930,7 +928,7 @@ async def test_api_connection(
                         details=f"Successfully reached {rerank_url} with model {target_model}",
                     )
 
-                result = await openai_complete_if_cache(
+                await openai_complete_if_cache(
                     model=target_model,
                     prompt="Hello",
                     api_key=api_key,
@@ -961,7 +959,7 @@ async def test_api_connection(
 
             try:
                 # MiMo uses OpenAI compatible API with specific base URL
-                result = await openai_complete_if_cache(
+                await openai_complete_if_cache(
                     model=model or test_data.mimo_model or "mimo-v2-flash",
                     prompt="Hello",
                     api_key=api_key,
@@ -993,7 +991,7 @@ async def test_api_connection(
 
             try:
                 # DeepInfra uses OpenAI compatible API with specific base URL
-                result = await openai_complete_if_cache(
+                await openai_complete_if_cache(
                     model=model or "meta-llama/Meta-Llama-3-8B-Instruct",
                     prompt="Hello",
                     api_key=api_key,
@@ -1056,7 +1054,7 @@ async def test_api_connection(
 
             try:
                 # Uses OpenAI compatible API with specific base URL
-                result = await openai_complete_if_cache(
+                await openai_complete_if_cache(
                     model=model or default_models.get(provider, "gpt-3.5-turbo"),
                     prompt="Hello",
                     api_key=api_key,
@@ -1135,7 +1133,7 @@ async def test_api_connection(
             try:
                 from pathyderm.llm import anthropic_complete_if_cache
 
-                result = await anthropic_complete_if_cache(
+                await anthropic_complete_if_cache(
                     model=model or "claude-3-haiku-20240307",
                     prompt="Hello",
                     api_key=api_key,
@@ -1222,16 +1220,18 @@ async def get_openrouter_models(current_user: User = Depends(get_current_active_
 
     try:
         timeout = aiohttp.ClientTimeout(total=15)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get("https://openrouter.ai/api/v1/models") as response:
-                if response.status == 200:
-                    data = await response.json()
-                    return {"success": True, "models": data.get("data", [])}
-                else:
-                    return {
-                        "success": False,
-                        "message": f"Failed to fetch models: {response.status}",
-                    }
+        async with (
+            aiohttp.ClientSession(timeout=timeout) as session,
+            session.get("https://openrouter.ai/api/v1/models") as response,
+        ):
+            if response.status == 200:
+                data = await response.json()
+                return {"success": True, "models": data.get("data", [])}
+            else:
+                return {
+                    "success": False,
+                    "message": f"Failed to fetch models: {response.status}",
+                }
     except TimeoutError:
         return {
             "success": False,
@@ -1307,8 +1307,8 @@ async def save_custom_models(
 @router.get("/settings/api/models")
 async def get_models(
     provider: str,
-    api_key: str = None,
-    base_url: str = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
     model_type: str = "chat",  # "chat" or "embedding"
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
@@ -1402,8 +1402,6 @@ async def get_models(
             # The model object has .name (e.g. "models/gemini-1.5-flash") and .supported_actions
             # supported_actions might include "generateContent"
             models = []
-
-            target_method = "embedContent" if model_type == "embedding" else "generateContent"
 
             for m in m_pager:
                 # Check for support
@@ -1563,12 +1561,14 @@ async def get_models(
                 _base = base_url.rstrip("/")
                 if _base.endswith("/v1"):
                     _base = _base[:-3]
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(f"{_base}/api/tags") as response:
-                        if response.status == 200:
-                            data = await response.json()
-                            models = [m["name"] for m in data.get("models", [])]
-                            models.sort()
+                async with (
+                    aiohttp.ClientSession() as session,
+                    session.get(f"{_base}/api/tags") as response,
+                ):
+                    if response.status == 200:
+                        data = await response.json()
+                        models = [m["name"] for m in data.get("models", [])]
+                        models.sort()
 
         elif provider == "azure":
             if base_url:
@@ -1735,39 +1735,38 @@ async def get_available_providers(
                     existing_keys.add(model_key)
 
     # Filter by allowed_models
-    if not include_all and model_type == "chat":
-        if settings and settings.allowed_models:
-            try:
-                allowed_models_list = json.loads(settings.allowed_models)
+    if not include_all and model_type == "chat" and settings and settings.allowed_models:
+        try:
+            allowed_models_list = json.loads(settings.allowed_models)
 
-                # Always include custom OpenRouter models in the allowed set
-                # so they are never filtered out after being added by the user
-                if settings.custom_openrouter_models:
-                    try:
-                        custom_models = json.loads(settings.custom_openrouter_models)
-                        custom_ids = {cm.get("id") for cm in custom_models if cm.get("id")}
-                        allowed_models_list = list(set(allowed_models_list) | custom_ids)
-                    except json.JSONDecodeError:
-                        pass
+            # Always include custom OpenRouter models in the allowed set
+            # so they are never filtered out after being added by the user
+            if settings.custom_openrouter_models:
+                try:
+                    custom_models = json.loads(settings.custom_openrouter_models)
+                    custom_ids = {cm.get("id") for cm in custom_models if cm.get("id")}
+                    allowed_models_list = list(set(allowed_models_list) | custom_ids)
+                except json.JSONDecodeError:
+                    pass
 
-                if isinstance(settings.advanced_config, dict):
-                    custom_profile_ids = {
-                        profile.get("model")
-                        for profile in settings.advanced_config.get("custom_model_profiles", [])
-                        if isinstance(profile, dict) and profile.get("model")
-                    }
-                    allowed_models_list = list(set(allowed_models_list) | custom_profile_ids)
+            if isinstance(settings.advanced_config, dict):
+                custom_profile_ids = {
+                    profile.get("model")
+                    for profile in settings.advanced_config.get("custom_model_profiles", [])
+                    if isinstance(profile, dict) and profile.get("model")
+                }
+                allowed_models_list = list(set(allowed_models_list) | custom_profile_ids)
 
-                allowed_models_lower = {str(x).lower() for x in allowed_models_list}
-                allowed_models_lower.add("custom-model")
-                for provider in providers_data:
-                    provider["models"] = [
-                        m
-                        for m in provider.get("models", [])
-                        if str(m.get("id", "")).lower() in allowed_models_lower
-                    ]
-            except json.JSONDecodeError:
-                pass
+            allowed_models_lower = {str(x).lower() for x in allowed_models_list}
+            allowed_models_lower.add("custom-model")
+            for provider in providers_data:
+                provider["models"] = [
+                    m
+                    for m in provider.get("models", [])
+                    if str(m.get("id", "")).lower() in allowed_models_lower
+                ]
+        except json.JSONDecodeError:
+            pass
 
     return {"providers": providers_data}
 
@@ -1824,9 +1823,11 @@ async def list_reranker_models_endpoint(
     return {"models": models}
 
 
-from pathyderm.lib.prompts import SYSTEM_PROMPTS_REGISTRY
+from pathyderm.lib.prompts import (  # noqa: E402 - kept in original load order
+    SYSTEM_PROMPTS_REGISTRY,
+)
 
-from .schemas import SystemPromptUpdate
+from .schemas import SystemPromptUpdate  # noqa: E402 - kept in original load order
 
 
 @router.get("/settings/prompts")

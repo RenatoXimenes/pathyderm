@@ -35,7 +35,7 @@ if not agent_logger.handlers:
     fh.setFormatter(formatter)
     agent_logger.addHandler(fh)
 
-from .agent_tools import AGENT_TOOLS_SCHEMA
+from .agent_tools import AGENT_TOOLS_SCHEMA  # noqa: E402 - after agent log handler setup
 
 _INVERSE_TOOL_MAP.update(
     {

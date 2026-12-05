@@ -69,9 +69,12 @@ async def openrouter_complete_if_cache(
         p_clean = prompt.replace("\x00", "")
         messages.append({"role": "user", "content": p_clean})
 
-    if model and ("o1" in model.lower() or "o3" in model.lower() or "reason" in model.lower()):
-        if "max_tokens" in kwargs:
-            kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
+    if (
+        model
+        and ("o1" in model.lower() or "o3" in model.lower() or "reason" in model.lower())
+        and "max_tokens" in kwargs
+    ):
+        kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
 
     extra_headers = {
         "HTTP-Referer": "https://pathrag.ai",
@@ -112,7 +115,7 @@ async def openrouter_complete_if_cache(
             getattr(completion_details, "reasoning_tokens", 0) if completion_details else 0
         )
 
-        asyncio.create_task(
+        asyncio.create_task(  # noqa: RUF006 - fire-and-forget background task
             log_token_usage_async(
                 model=model,
                 prompt_tokens=prompt_t,

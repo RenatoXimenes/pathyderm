@@ -5,7 +5,7 @@ Each document is small (1-2 pages), with clear factual content
 (data, names, numbers) so that the expected citations are unambiguous.
 """
 
-# “Document 1: Financial Report “—”—“—”—“—“—”—“—“—”—“—“—”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“— ”—“—“— ”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—““—“—“—““—“—““—“—“—“—“—“—“—“—“—“—““—“—“—“—“—“—“—“—“—“—““—“—“““—““—“““—“—“—“““““““““—““—“““““—“—“—“““““““—“—“—“—“—“—“—“—“ — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — ” — — ” — ” — ” — ” — ” —
+# --- Document 1: Financial Report ---
 DOC_FINANCEIRO = {
     "id": "doc_fin_001",
     "filename": "relatorio_financeiro_2025.pdf",
@@ -42,7 +42,7 @@ Os investimentos em CAPEX totalizaram R$ 4.200.000,00, destinados principalmente
 """.strip(),
 }
 
-# “Document 2: Minutes of Meeting “—”—“—”—“—”—“—“—”—“—”—“—“—“—”—“—“—”—“—“—“—“—“—”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—”—“—”—“—“—“—”—“—“—”—“—“—”—“—“—“—”—“ ”—“ ”—“ ”—“ ”—“—“ ”— ”—“ ”—“ ”—“ ”—“ ”—“ ”—“—“ ”—“ ”—“ ”—“ ”—“ ”—“ ”—“ ” ”—“ ”—“ ”—“ ”—“ ” ” ”—“ ” ” ” ” ”—“ ”—“ ”—“ ”—“ ”“ ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” — ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” “ ” ” ” ” ” ” ” ” “ ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” ” “ ” ” ” “ ” ” “ ” ” ” ” “ ” “ ” ” “ ” “ ” “ ” “ ” “
+# --- Document 2: Minutes of Meeting ---
 DOC_ATA_REUNIAO = {
     "id": "doc_ata_002",
     "filename": "ata_reuniao_diretoria_2025_03.pdf",
@@ -83,7 +83,7 @@ O Diretor Comercial solicitou a contratação de 15 novos vendedores para a regi
 """.strip(),
 }
 
-# “Document 3: Technical Manual “—”—“—”—“—“—“—”—“—“—“—”—“—”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“— ”—“—“—“—“—“—“— ”—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—““—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—“—““—“—“—“—“—“—“—“ —“—“—“ —“—“ —“—“—“ —“ —“ — ” — ” — ” — ” — ” — ” — ” — ” — ” —“
+# --- Document 3: Technical Manual ---
 DOC_MANUAL_TECNICO = {
     "id": "doc_manual_003",
     "filename": "manual_instalacao_sistema_v3.pdf",
@@ -150,7 +150,7 @@ A resposta esperada é: `{"status": "ok", "version": "3.2.0"}`
 """.strip(),
 }
 
-# “Document 4: Contract “—”———————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+# --- Document 4: Contract ---
 DOC_CONTRATO = {
     "id": "doc_contrato_004",
     "filename": "contrato_prestacao_servicos_001.pdf",
@@ -188,7 +188,7 @@ O contrato poderá ser rescindido por qualquer das partes mediante notificação
 """.strip(),
 }
 
-# “Document 5: Academic Article “...” – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
+# --- Document 5: Academic Article ---
 DOC_ARTIGO = {
     "id": "doc_artigo_005",
     "filename": "artigo_rag_survey_2025.pdf",
@@ -249,7 +249,7 @@ A critical challenge in RAG systems is citation quality. Studies show that:
 """.strip(),
 }
 
-# “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents – “A list of all documents” – “A list” – “A list of all documents – “A list of all documents – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents” – “A list of all documents – – “A list of all documents – “A list of all documents – “A list of all documents – “A list of all documents – “ – “A list of all documents – – – – – – “A list of all documents – “A list of all documents – – – – – – – “A list of all documents – – – – – – – – – “ – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
+# --- A list of all documents ---
 ALL_DOCS = [
     DOC_FINANCEIRO,
     DOC_ATA_REUNIAO,

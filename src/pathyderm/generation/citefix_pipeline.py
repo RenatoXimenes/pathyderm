@@ -87,7 +87,7 @@ async def run_citefix_pipeline(
         final_answer = _expand_final_citations(final_answer)
 
         # Bare table ID → [id_doc:X]
-        _known_ids = set(str(v) for v in memory.scratchpad.get("valid_document_ids", []))
+        _known_ids = {str(v) for v in memory.scratchpad.get("valid_document_ids", [])}
         if _known_ids and "|" in final_answer:
 
             def _inject_table_citations(m):
@@ -449,7 +449,7 @@ RULES:
                             (
                                 fixed_answer2,
                                 corrections2,
-                                metrics2,
+                                _metrics2,
                             ) = await validate_and_fix_citations(final_answer, real_context)
                             final_answer = fixed_answer2
                             if corrections2:

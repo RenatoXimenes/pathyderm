@@ -104,8 +104,8 @@ def extract_with_pymupdf(file_path: str) -> tuple[str, int]:
 async def extract_text_from_file(
     file: UploadFile,
     extraction_engine: str = "docling",
-    deepinfra_api_key: str = None,
-    zai_api_key: str = None,
+    deepinfra_api_key: str | None = None,
+    zai_api_key: str | None = None,
     olmocr_safety_enabled: bool = True,
     olmocr_max_pages: int = 10,
     exclude_headers_footers: bool = False,

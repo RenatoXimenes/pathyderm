@@ -101,13 +101,12 @@ async def process_visual_regions(
     visual_items = []
     pages_needed = set()
 
-    for item, level in doc.iterate_items():
-        if isinstance(item, (PictureItem, TableItem)):
-            # Check if it has provenance (bbox)
-            if item.prov and len(item.prov) > 0:
-                prov = item.prov[0]
-                pages_needed.add(prov.page_no)
-                visual_items.append(item)
+    for item, _level in doc.iterate_items():
+        # Check if it has provenance (bbox)
+        if isinstance(item, (PictureItem, TableItem)) and item.prov and len(item.prov) > 0:
+            prov = item.prov[0]
+            pages_needed.add(prov.page_no)
+            visual_items.append(item)
 
     if not visual_items:
         logger.info("No visual regions found to process with OlmOCR.")
@@ -120,7 +119,7 @@ async def process_visual_regions(
 
     # Load page images
     page_images = {}
-    sorted_pages = sorted(list(pages_needed))
+    sorted_pages = sorted(pages_needed)
 
     for page_no in sorted_pages:
         try:
@@ -156,14 +155,14 @@ async def process_visual_regions(
 
         # BBox: [l, b, r, t] (bottom-left origin)
         bbox = prov.bbox
-        l, b, r, t = bbox.l, bbox.b, bbox.r, bbox.t
+        left, b, r, t = bbox.l, bbox.b, bbox.r, bbox.t
 
         # Scale to image dimensions (300 DPI vs 72 DPI)
         scale_x = pil_image.width / pdf_width
         scale_y = pil_image.height / pdf_height
 
         # Left is same
-        crop_left = l * scale_x
+        crop_left = left * scale_x
         # Right is same
         crop_right = r * scale_x
         # Top in PIL is (height - Top in PDF)

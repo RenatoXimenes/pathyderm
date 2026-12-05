@@ -92,7 +92,6 @@ async def kg_query(
         return get_prompt("fail_response", global_config), None, None
 
     # --- Query Rewriting: resolve ambiguous references using conversation history ---
-    effective_query = query
     if query_param.history_messages:
         try:
             from .query_rewriter import rewrite_query_for_retrieval
@@ -104,7 +103,6 @@ async def kg_query(
                 global_config=global_config,
             )
             if rewritten and rewritten != query:
-                effective_query = rewritten
                 logger.info(f"Pipeline query rewritten: '{query}' → '{rewritten}'")
         except Exception as e:
             logger.warning(f"Query rewriting failed (non-fatal): {e}")

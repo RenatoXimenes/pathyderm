@@ -67,14 +67,14 @@ async def _get_edge_data(
         *[knowledge_graph_inst.get_edge(r["src_id"], r["tgt_id"]) for r in results]
     )
 
-    if not all([n is not None for n in edge_datas]):
+    if not all(n is not None for n in edge_datas):
         logger.warning("Some edges are missing, maybe the storage is damaged")
     edge_degree = await asyncio.gather(
         *[knowledge_graph_inst.edge_degree(r["src_id"], r["tgt_id"]) for r in results]
     )
     edge_datas = [
         {"src_id": k["src_id"], "tgt_id": k["tgt_id"], "rank": d, **v}
-        for k, v, d in zip(results, edge_datas, edge_degree)
+        for k, v, d in zip(results, edge_datas, edge_degree, strict=False)
         if v is not None
     ]
     edge_datas = sorted(edge_datas, key=lambda x: (x["rank"], x["weight"]), reverse=True)
@@ -139,7 +139,7 @@ async def _get_edge_data(
 
         # Get page number from metadata
         page_numbers = t.get("page_number") or [1]
-        page_str = str(page_numbers) if isinstance(page_numbers, list) else str(page_numbers)
+        page_str = str(page_numbers)
 
         # Ensure filename is baked into the text unit item for the API to pick up
         if filename:
@@ -187,7 +187,7 @@ async def _find_most_related_entities_from_relationships(
     )
     node_datas = [
         {**n, "entity_name": k, "rank": d}
-        for k, n, d in zip(entity_names, node_datas, node_degrees)
+        for k, n, d in zip(entity_names, node_datas, node_degrees, strict=False)
         if n is not None
     ]
 
@@ -225,7 +225,7 @@ async def _find_related_text_unit_from_relationships(
                 all_chunk_ids_set.add(c_id)
 
     all_chunks_data = await text_chunks_db.get_by_ids(all_chunk_ids_ordered)
-    prefetched = dict(zip(all_chunk_ids_ordered, all_chunks_data))
+    prefetched = dict(zip(all_chunk_ids_ordered, all_chunks_data, strict=False))
 
     for index, unit_list in enumerate(text_units):
         for c_id in unit_list:

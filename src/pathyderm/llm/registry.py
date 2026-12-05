@@ -3,7 +3,7 @@ LLM Registry — (provider, model, client) resolution by setting key.
 
 Reads from:
 1. `LLMRequest.model_override` (if present, wins everything) — always audited
-2. user_settings.{role}_model (database) — the user’s preference
+2. user_settings.{role}_model (database) — the user's preference
 3. advanced_config.{role}_model (DB) — override admin
 4. defaults configured (explicitly YAML/ENV reads; NEVER hardcoded)
 

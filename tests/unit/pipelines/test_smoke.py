@@ -33,7 +33,7 @@ async def test_smoke_pipeline_emits_full_event_sequence():
     result = await collect_pipeline_result(pipeline, request, config, context)
 
     # Expected (minimum) sequence: Started + Thinking + Status + Retrieved
-    # + Thinking + TokenDelta×N + CitationValidated + Final
+    # + Thinking + TokenDeltaxN + CitationValidated + Final
     assert isinstance(result.events[0], Started)
     assert result.events[0].pipeline_name == "smoke"
     assert result.events[0].trace_id == "t-smoke"
@@ -114,7 +114,7 @@ async def test_smoke_pipeline_respects_cancel_token():
     pipeline = SmokePipeline()
     request = PipelineRequest(
         query="x",
-        overrides={"smoke_token_delay_s": 0.05},  # 5×0.05s entre tokens
+        overrides={"smoke_token_delay_s": 0.05},  # 5x0.05s entre tokens
     )
     context = PipelineContext(trace_id="t")
 
@@ -122,7 +122,7 @@ async def test_smoke_pipeline_respects_cancel_token():
         await asyncio.sleep(0.02)
         context.cancel_token.set()
 
-    asyncio.create_task(cancel_after_short_delay())
+    cancel_task = asyncio.create_task(cancel_after_short_delay())
 
     result = await collect_pipeline_result(
         pipeline,
@@ -130,6 +130,7 @@ async def test_smoke_pipeline_respects_cancel_token():
         PipelineConfig(),
         context,
     )
+    await cancel_task
     # Cancelation interrupted before Final
     assert result.completed is False
     assert result.error is not None
@@ -153,7 +154,7 @@ async def test_smoke_pipeline_token_delay_works():
         PipelineContext(trace_id="t"),
     )
     elapsed = asyncio.get_event_loop().time() - start
-    # 3 tokens × 0.05s ≥ 0.15s
+    # 3 tokens x 0.05s ≥ 0.15s
     assert elapsed >= 0.10
     assert result.completed
 

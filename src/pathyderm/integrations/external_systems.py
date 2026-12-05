@@ -153,7 +153,7 @@ class PathRAGOriginAdapter(BaseRAGSystem):
             return f"Error running PathRAG Origin: {e}", [], {}
 
 
-def get_rag_system(system_id: str, config: dict[str, Any] = None) -> BaseRAGSystem:
+def get_rag_system(system_id: str, config: dict[str, Any] | None = None) -> BaseRAGSystem:
     if system_id == "graph_r1":
         return GraphRAGR1Adapter()
     elif system_id == "global_rag":

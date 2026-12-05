@@ -65,8 +65,8 @@ async def extract_entities(
     global_config: dict,
     text_chunks_storage: BaseKVStorage = None,
     chunks_vdb: BaseVectorStorage = None,
-    progress_callback: Callable[[int, int], None] = None,
-    check_cancel: Callable[[], bool] = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+    check_cancel: Callable[[], bool] | None = None,
 ) -> BaseGraphStorage | None:
     use_llm_func: callable = global_config["llm_model_func"]
     entity_extract_max_gleaning = global_config["entity_extract_max_gleaning"]
@@ -108,13 +108,13 @@ async def extract_entities(
     else:
         examples = "\n".join(PROMPTS["entity_extraction_examples"])
 
-    example_context_base = dict(
-        tuple_delimiter=PROMPTS["DEFAULT_TUPLE_DELIMITER"],
-        record_delimiter=PROMPTS["DEFAULT_RECORD_DELIMITER"],
-        completion_delimiter=PROMPTS["DEFAULT_COMPLETION_DELIMITER"],
-        entity_types=",".join(entity_types_names),
-        language=language,
-    )
+    example_context_base = {
+        "tuple_delimiter": PROMPTS["DEFAULT_TUPLE_DELIMITER"],
+        "record_delimiter": PROMPTS["DEFAULT_RECORD_DELIMITER"],
+        "completion_delimiter": PROMPTS["DEFAULT_COMPLETION_DELIMITER"],
+        "entity_types": ",".join(entity_types_names),
+        "language": language,
+    }
 
     examples = examples.format(**example_context_base)
 
@@ -123,19 +123,18 @@ async def extract_entities(
     )
 
     entity_extract_prompt = get_prompt("entity_extraction", global_config)
-    context_base = dict(
-        tuple_delimiter=PROMPTS["DEFAULT_TUPLE_DELIMITER"],
-        record_delimiter=PROMPTS["DEFAULT_RECORD_DELIMITER"],
-        completion_delimiter=PROMPTS["DEFAULT_COMPLETION_DELIMITER"],
-        entity_types=",".join(entity_types_names),
-        entity_definitions=entity_definitions_str,
-        examples=examples,
-        language=language,
-        extraction_instructions=extraction_instructions,
-    )
+    context_base = {
+        "tuple_delimiter": PROMPTS["DEFAULT_TUPLE_DELIMITER"],
+        "record_delimiter": PROMPTS["DEFAULT_RECORD_DELIMITER"],
+        "completion_delimiter": PROMPTS["DEFAULT_COMPLETION_DELIMITER"],
+        "entity_types": ",".join(entity_types_names),
+        "entity_definitions": entity_definitions_str,
+        "examples": examples,
+        "language": language,
+        "extraction_instructions": extraction_instructions,
+    }
 
     continue_prompt = get_prompt("entiti_continue_extraction", global_config)
-    if_loop_prompt = get_prompt("entiti_if_loop_extraction", global_config)
 
     # --- Context Window Cross-Chunk ---
     # Pre-compute previous chunk tails so each chunk can resolve coreferences
@@ -152,7 +151,7 @@ async def extract_entities(
             doc_id = chunk_dp.get("full_doc_id") or chunk_dp.get("doc_id") or "__unknown__"
             doc_groups[doc_id].append((chunk_key, chunk_dp))
 
-        for doc_id, doc_chunks in doc_groups.items():
+        for doc_chunks in doc_groups.values():
             # Sort by chunk_order_index within each document
             doc_chunks.sort(key=lambda x: int(x[1].get("chunk_order_index") or 0))
             for i in range(1, len(doc_chunks)):
@@ -365,7 +364,7 @@ async def extract_entities(
 
     # --- Topological Filter: Remove isolated nodes ---
     connected_node_names = set()
-    for edge_key, edges_data in maybe_edges.items():
+    for edge_key, _edges_data in maybe_edges.items():
         src_id, tgt_id, edge_type = edge_key
         connected_node_names.add(src_id)
         connected_node_names.add(tgt_id)
@@ -402,9 +401,9 @@ async def extract_entities(
     # Detects patterns like "LONG ENTITY NAME - ABC", "LONG ENTITY NAME (ABC)"
     # and creates deterministic mappings so standalone acronyms resolve.
     acronym_pattern = re.compile(
-        r"^(.{15,})\s*[\-–—]\s*([A-Z]{2,10})\s*$"  # "LONG NAME - ACRONYM"
+        r"^(.{15,})\s*[\-–—]\s*([A-Z]{2,10})\s*$"  # noqa: RUF001 - en dash is matched on purpose
         r"|^(.{15,})\s*\(([A-Z]{2,10})\)\s*$"  # "LONG NAME (ACRONYM)"
-        r"|^([A-Z]{2,10})\s*[\-–—]\s*(.{15,})$"  # "ACRONYM - LONG NAME"
+        r"|^([A-Z]{2,10})\s*[\-–—]\s*(.{15,})$"  # noqa: RUF001 - en dash is matched on purpose
     )
     for entity_name in list(maybe_nodes.keys()):
         m = acronym_pattern.match(entity_name.strip('"'))
@@ -412,11 +411,11 @@ async def extract_entities(
             groups = m.groups()
             # Find which pair matched
             if groups[0] and groups[1]:
-                long_name, acronym = groups[0].strip(), groups[1].strip()
+                _long_name, acronym = groups[0].strip(), groups[1].strip()
             elif groups[2] and groups[3]:
-                long_name, acronym = groups[2].strip(), groups[3].strip()
+                _long_name, acronym = groups[2].strip(), groups[3].strip()
             elif groups[4] and groups[5]:
-                acronym, long_name = groups[4].strip(), groups[5].strip()
+                acronym, _long_name = groups[4].strip(), groups[5].strip()
             else:
                 continue
 
@@ -430,12 +429,12 @@ async def extract_entities(
 
     # PHASE 2: Embedding similarity for unresolved entities
     # Uses name-only embeddings (no description) to avoid asymmetry with stored VDB vectors.
-    # Two sub-phases: intra-batch N×N comparison + VDB lookup against existing graph.
+    # Two sub-phases: intra-batch NxN comparison + VDB lookup against existing graph.
     vdb_reconciliation_threshold = global_config.get("vdb_reconciliation_threshold", 0.90)
     if entity_vdb is not None:
         unresolved_names = []
         unresolved_types = []
-        for entity_name in maybe_nodes.keys():
+        for entity_name in maybe_nodes:
             norm_key = get_normalized_key(entity_name.strip('"'))
             canonical = canonical_map.get(norm_key)
             # Only check entities that resolved to themselves (no existing match)
@@ -517,7 +516,7 @@ async def extract_entities(
 
                 # Sub-phase 2b: VDB lookup against existing graph entities
                 vdb_match_count = 0
-                for i, (name, emb) in enumerate(zip(unresolved_names, embeddings)):
+                for i, (name, emb) in enumerate(zip(unresolved_names, embeddings, strict=False)):
                     if i in intra_batch_map:
                         continue  # Already merged intra-batch
 

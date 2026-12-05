@@ -151,8 +151,8 @@ def stats(
         "total_output_tokens": int(total_output_tokens),
         "latency_ms_p50": p50,
         "latency_ms_p95": p95,
-        "by_status": {s: c for s, c in by_status},
-        "by_provider": {p: c for p, c in by_provider},
+        "by_status": dict(by_status),
+        "by_provider": dict(by_provider),
         "by_role": [
             {"role": r, "count": c, "cost_usd": float(cost or 0)} for r, c, cost in by_role
         ],
@@ -165,7 +165,7 @@ def get_event(event_id: str, session: Session = Depends(_session_dep)) -> dict[s
     try:
         uid = uuid.UUID(event_id)
     except ValueError as exc:
-        raise HTTPException(400, f"Invalid event_id: {exc}")
+        raise HTTPException(400, f"Invalid event_id: {exc}") from exc
 
     row = session.get(LLMAuditEventModel, uid)
     if not row:
@@ -179,7 +179,7 @@ def get_tree(event_id: str, session: Session = Depends(_session_dep)) -> dict[st
     try:
         uid = uuid.UUID(event_id)
     except ValueError as exc:
-        raise HTTPException(400, f"Invalid event_id: {exc}")
+        raise HTTPException(400, f"Invalid event_id: {exc}") from exc
 
     root = session.get(LLMAuditEventModel, uid)
     if not root:

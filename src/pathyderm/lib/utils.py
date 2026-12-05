@@ -12,16 +12,16 @@ from functools import wraps
 from hashlib import md5, sha256
 from typing import Any
 
+import numpy as np
+import tiktoken
+
 
 def remove_accents(input_str: str) -> str:
     nfkd_form = unicodedata.normalize("NFKD", input_str)
     return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
 
 
-import numpy as np
-import tiktoken
-
-from .prompts import get_prompt
+from .prompts import get_prompt  # noqa: E402 - kept in original load order
 
 
 class UnlimitedSemaphore:
@@ -204,7 +204,9 @@ class DynamicGlobalLimiter:
 _global_limiters = {}
 
 
-def limit_async_func_call(max_size: int, waitting_time: float = 0.0001, limiter_name: str = None):
+def limit_async_func_call(
+    max_size: int, waitting_time: float = 0.0001, limiter_name: str | None = None
+):
     """
     Decorator to limit the number of concurrent executions of an async function.
     If limiter_name is provided, it uses a global dynamic limiter shared across all instances
@@ -322,7 +324,7 @@ def list_of_list_to_csv(data: list[list[str]]) -> str:
 def csv_string_to_list(csv_string: str) -> list[list[str]]:
     output = io.StringIO(csv_string)
     reader = csv.reader(output)
-    return [row for row in reader]
+    return list(reader)
 
 
 def save_data_to_file(data, file_name):
@@ -605,7 +607,6 @@ def inject_line_numbers(content: str, start_line: int, filename: str = "Unknown"
 
         # First pass: count non-empty lines in leading overlap to offset backward
         pre_ctx_lines_count = 0
-        hit_main = False
         for line in content_lines:
             if _re.search(r"<!-- Context from Page \d+ -->", line):
                 in_context_block = True
@@ -614,7 +615,6 @@ def inject_line_numbers(content: str, start_line: int, filename: str = "Unknown"
                 in_context_block = False
                 continue
             if not in_context_block:
-                hit_main = True
                 break
             if in_context_block and line.strip():
                 pre_ctx_lines_count += 1

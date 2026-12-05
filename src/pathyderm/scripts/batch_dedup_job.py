@@ -66,8 +66,8 @@ async def run_batch_dedup(
     t0 = time.time()
 
     candidates_query = """
-        SELECT 
-            n1.node_id AS id1, 
+        SELECT
+            n1.node_id AS id1,
             n2.node_id AS id2,
             n1.data->>'description' as desc1,
             n2.data->>'description' as desc2,
@@ -76,7 +76,7 @@ async def run_batch_dedup(
         JOIN node_embeddings e2 ON e1.namespace = e2.namespace AND e1.node_id > e2.node_id
         JOIN graph_nodes n1 ON n1.namespace = e1.namespace AND n1.node_id = e1.node_id
         JOIN graph_nodes n2 ON n2.namespace = e2.namespace AND n2.node_id = e2.node_id
-        WHERE e1.namespace = :ns 
+        WHERE e1.namespace = :ns
         AND 1 - (e1.embedding <=> e2.embedding) > :thresh
     """
 

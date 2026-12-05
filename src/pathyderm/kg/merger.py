@@ -3,6 +3,22 @@ import weakref
 from collections import Counter
 from datetime import datetime
 
+from pathyderm.ingestion.parsing import _infer_entity_type, _normalize_keywords, _sanitize_llm_text
+from pathyderm.lib.base import BaseGraphStorage
+from pathyderm.lib.prompts import GRAPH_FIELD_SEP, PROMPTS, get_prompt
+from pathyderm.lib.utils import (
+    decode_tokens_by_tiktoken,
+    encode_string_by_tiktoken,
+    logger,
+    split_string_by_multi_markers,
+)
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    from backports.zoneinfo import ZoneInfo
+
+
 # WeakValueDictionary: locks are collected by the GC as soon as no coroutine
 # keeps them alive (via `async with` or waiting in __aenter__)
 # previous dict, which grew indefinitely as new entities appeared.
@@ -15,22 +31,6 @@ def get_lock(key: str) -> asyncio.Lock:
         lock = asyncio.Lock()
         _locks[key] = lock
     return lock
-
-
-try:
-    from zoneinfo import ZoneInfo
-except ImportError:
-    from backports.zoneinfo import ZoneInfo
-
-from pathyderm.ingestion.parsing import _infer_entity_type, _normalize_keywords, _sanitize_llm_text
-from pathyderm.lib.base import BaseGraphStorage
-from pathyderm.lib.prompts import GRAPH_FIELD_SEP, PROMPTS, get_prompt
-from pathyderm.lib.utils import (
-    decode_tokens_by_tiktoken,
-    encode_string_by_tiktoken,
-    logger,
-    split_string_by_multi_markers,
-)
 
 
 async def _handle_entity_relation_summary(
@@ -51,11 +51,11 @@ async def _handle_entity_relation_summary(
     use_description = decode_tokens_by_tiktoken(
         tokens[:llm_max_tokens], model_name=tiktoken_model_name
     )
-    context_base = dict(
-        entity_name=entity_or_relation_name,
-        description_list=use_description.split(GRAPH_FIELD_SEP),
-        language=language,
-    )
+    context_base = {
+        "entity_name": entity_or_relation_name,
+        "description_list": use_description.split(GRAPH_FIELD_SEP),
+        "language": language,
+    }
     use_prompt = prompt_template.format(**context_base)
     logger.debug(f"Trigger summary: {entity_or_relation_name}")
     summary = await use_llm_func(use_prompt, max_tokens=summary_max_tokens)
@@ -98,13 +98,13 @@ async def _merge_nodes_then_upsert(
         if not description:
             description = entity_name
         source_ids = set([dp["source_id"] for dp in nodes_data] + already_source_ids)
-        node_data = dict(
-            entity_type=entity_type,
-            type=entity_type,
-            description=description,
-            source_id=GRAPH_FIELD_SEP.join(source_ids),
-            chunk_ids=sorted(list(source_ids)),
-        )
+        node_data = {
+            "entity_type": entity_type,
+            "type": entity_type,
+            "description": description,
+            "source_id": GRAPH_FIELD_SEP.join(source_ids),
+            "chunk_ids": sorted(source_ids),
+        }
         for field in [
             "language",
             "document_type",
@@ -122,7 +122,7 @@ async def _merge_nodes_then_upsert(
                     if "page_number" in dp and isinstance(dp["page_number"], list):
                         all_pages.update(dp["page_number"])
                 if all_pages:
-                    node_data["page_number"] = sorted(list(all_pages))
+                    node_data["page_number"] = sorted(all_pages)
                 continue
 
             if field in node_data:
@@ -158,7 +158,6 @@ async def _merge_edges_then_upsert(
     already_keywords = []
     already_weight = 0.0
     already_source_ids = []
-    already_type = "RELATED"  # Default: initialize before the conditional block
 
     edge_type = edges_data[0].get("type", "RELATED").upper()
 
@@ -173,7 +172,6 @@ async def _merge_edges_then_upsert(
             already_source_ids.extend(
                 split_string_by_multi_markers(already_edge.get("source_id", ""), [GRAPH_FIELD_SEP])
             )
-            already_type = already_edge.get("type", "RELATED")
 
         weight = sum([dp["weight"] for dp in edges_data]) + already_weight
         description_candidates = [
@@ -217,16 +215,16 @@ async def _merge_edges_then_upsert(
                 )
                 pending_auto_stubs.append((need_insert_id, resolved_type, auto_desc))
 
-        edge_data = dict(
-            src_id=src_id,
-            tgt_id=tgt_id,
-            description=description,
-            keywords=keywords,
-            weight=weight,
-            source_id=source_id,
-            type=edge_type,
-            chunk_ids=sorted(list(source_ids)),
-        )
+        edge_data = {
+            "src_id": src_id,
+            "tgt_id": tgt_id,
+            "description": description,
+            "keywords": keywords,
+            "weight": weight,
+            "source_id": source_id,
+            "type": edge_type,
+            "chunk_ids": sorted(source_ids),
+        }
 
         topics = set()
         entities = set()
@@ -255,17 +253,17 @@ async def _merge_edges_then_upsert(
         }
 
         edge_data.update(
-            dict(
-                topics=list(topics),
-                entities=list(entities),
-                page_number=sorted(list(all_pages)) if all_pages else [],
-                language=language,
-                document_type=document_type,
-                chunk_type="relationship",
-                evidence_type="inferred",
-                confidence=confidence,
-                ingestion=ingestion_meta,
-            )
+            {
+                "topics": list(topics),
+                "entities": list(entities),
+                "page_number": sorted(all_pages) if all_pages else [],
+                "language": language,
+                "document_type": document_type,
+                "chunk_type": "relationship",
+                "evidence_type": "inferred",
+                "confidence": confidence,
+                "ingestion": ingestion_meta,
+            }
         )
 
         await knowledge_graph_inst.upsert_edge(src_id, tgt_id, edge_data)
@@ -289,32 +287,32 @@ async def _merge_edges_then_upsert(
     # include them in the entity embedding pass. Same shape as
     # _merge_nodes_then_upsert returns.
     auto_created_nodes: list[dict] = []
-    sorted_chunk_ids = sorted(list(source_ids))
-    sorted_pages = sorted(list(all_pages)) if all_pages else []
+    sorted_chunk_ids = sorted(source_ids)
+    sorted_pages = sorted(all_pages) if all_pages else []
     topics_list = list(topics)
     entities_list = list(entities)
     full_doc_id = edges_data[0].get("full_doc_id")
     doc_id_for_stub = edges_data[0].get("doc_id") or full_doc_id
     for stub_name, stub_type, stub_desc in pending_auto_stubs:
         auto_created_nodes.append(
-            dict(
-                entity_name=stub_name,
-                entity_type=stub_type,
-                description=stub_desc,
-                chunk_ids=sorted_chunk_ids,
-                source_id=source_id,
-                full_doc_id=full_doc_id,
-                doc_id=doc_id_for_stub,
-                page_number=sorted_pages,
-                language=language,
-                document_type=document_type,
-                chunk_type="entity",
-                evidence_type="inferred",
-                confidence=confidence,
-                ingestion=ingestion_meta,
-                topics=topics_list,
-                entities=entities_list,
-            )
+            {
+                "entity_name": stub_name,
+                "entity_type": stub_type,
+                "description": stub_desc,
+                "chunk_ids": sorted_chunk_ids,
+                "source_id": source_id,
+                "full_doc_id": full_doc_id,
+                "doc_id": doc_id_for_stub,
+                "page_number": sorted_pages,
+                "language": language,
+                "document_type": document_type,
+                "chunk_type": "entity",
+                "evidence_type": "inferred",
+                "confidence": confidence,
+                "ingestion": ingestion_meta,
+                "topics": topics_list,
+                "entities": entities_list,
+            }
         )
 
     return edge_return, auto_created_nodes

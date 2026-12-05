@@ -1,6 +1,7 @@
 # Adapted from BUPT-GAMMA/PathRAG (MIT License).
 # See THIRD_PARTY_NOTICES.md for the upstream copyright and permission notice.
 import asyncio
+import itertools
 
 from pathyderm.lib.base import (
     BaseGraphStorage,
@@ -65,7 +66,7 @@ async def _get_node_data(
         return "", "", "", []
 
     node_datas = await knowledge_graph_inst.get_nodes([r["entity_name"] for r in results])
-    if not all([n is not None for n in node_datas]):
+    if not all(n is not None for n in node_datas):
         logger.warning("Some nodes are missing, maybe the storage is damaged")
 
     node_degrees = await asyncio.gather(
@@ -73,7 +74,7 @@ async def _get_node_data(
     )
     node_datas = [
         {**n, "entity_name": k["entity_name"], "rank": d}
-        for k, n, d in zip(results, node_datas, node_degrees)
+        for k, n, d in zip(results, node_datas, node_degrees, strict=False)
         if n is not None
     ]
 
@@ -116,7 +117,9 @@ async def _get_node_data(
                 **_rk_params,
             )
             if scores and len(scores) == len(node_datas):
-                scored = sorted(zip(node_datas, scores), key=lambda x: x[1], reverse=True)
+                scored = sorted(
+                    zip(node_datas, scores, strict=False), key=lambda x: x[1], reverse=True
+                )
                 _cap = max(1, query_param.top_k)
                 reranked = [n for n, _ in scored[:_cap]]
                 _top_log = ", ".join(f"{n['entity_name'][:20]}={s:.3f}" for n, s in scored[:3])
@@ -251,7 +254,7 @@ async def _find_most_related_text_unit_from_entities(
     all_one_hop_nodes_data = await knowledge_graph_inst.get_nodes(all_one_hop_nodes)
 
     all_one_hop_text_units_lookup = {}
-    for k, v in zip(all_one_hop_nodes, all_one_hop_nodes_data):
+    for k, v in zip(all_one_hop_nodes, all_one_hop_nodes_data, strict=False):
         if v is not None:
             if "chunk_ids" in v and isinstance(v["chunk_ids"], list):
                 all_one_hop_text_units_lookup[k] = set(v["chunk_ids"])
@@ -271,10 +274,10 @@ async def _find_most_related_text_unit_from_entities(
 
     # 1 SQL: SELECT ... WHERE id IN (:ids) — instead of 60+ individual queries
     all_chunks_data = await text_chunks_db.get_by_ids(all_chunk_ids_ordered)
-    prefetched = dict(zip(all_chunk_ids_ordered, all_chunks_data))
+    prefetched = dict(zip(all_chunk_ids_ordered, all_chunks_data, strict=False))
 
     all_text_units_lookup = {}
-    for index, (this_text_units, this_edges) in enumerate(zip(text_units, edges)):
+    for index, (this_text_units, this_edges) in enumerate(zip(text_units, edges, strict=False)):
         # Identifies the source entity of this batch (for MMR entity-only and hub penalty)
         this_entity_name = node_datas[index]["entity_name"] if index < len(node_datas) else None
         this_entity_chunk_count = len(this_text_units)
@@ -465,7 +468,7 @@ async def _find_most_related_edges_from_entities3(
     _max_neighbors = int(
         (global_config or {}).get("addon_params", {}).get("path_max_neighbors", 30)
     )
-    result, path_stats, one_hop_paths, two_hop_paths, three_hop_paths = await asyncio.to_thread(
+    result, _path_stats, one_hop_paths, two_hop_paths, three_hop_paths = await asyncio.to_thread(
         find_paths_and_edges_with_stats,
         G,
         source_nodes,
@@ -480,13 +483,12 @@ async def _find_most_related_edges_from_entities3(
     # Phase 2: BFS flow-based pruning — use paths SPECIFIC to each (node1, node2) pair
     for node1 in source_nodes:
         for node2 in source_nodes:
-            if node1 != node2:
-                if (node1, node2) in result:
-                    paths = result[(node1, node2)]["paths"]
-                    extracted_paths = await asyncio.to_thread(
-                        bfs_weighted_paths, G, paths, node1, node2, threshold, alpha
-                    )
-                    all_results += extracted_paths
+            if node1 != node2 and (node1, node2) in result:
+                paths = result[(node1, node2)]["paths"]
+                extracted_paths = await asyncio.to_thread(
+                    bfs_weighted_paths, G, paths, node1, node2, threshold, alpha
+                )
+                all_results += extracted_paths
 
     # Phase 3: Rank by reliability and deduplicate
     all_results = sorted(all_results, key=lambda x: x[1], reverse=True)
@@ -504,8 +506,8 @@ async def _find_most_related_edges_from_entities3(
     # blind to query semantics — paths via hubs with high flow can be
     # irrelevant. This is where we score each path by the
     # text-relation `(query, "u (kw) v: desc | v (kw) w: desc | ...")` and
-    # combine it with normalized flow: hybrid = α·flow + (1-α)·ce_score.
-    # α=0.4 → CE dominant (precision), flow as structural tiebreaker.
+    # combine it with normalized flow: hybrid = alpha·flow + (1-alpha)·ce_score.
+    # alpha=0.4 → CE dominant (precision), flow as structural tiebreaker.
     if reranker is not None and query_text and len(result_edge) > 1:
         _path_alpha = float(
             (global_config or {}).get("addon_params", {}).get("path_rerank_alpha", 0.4)
@@ -518,7 +520,7 @@ async def _find_most_related_edges_from_entities3(
 
         def _path_text(path: list[str]) -> str:
             parts: list[str] = []
-            for u, v in zip(path[:-1], path[1:]):
+            for u, v in itertools.pairwise(path):
                 if G.has_edge(u, v):
                     edata = G.edges[u, v]
                 elif G.has_edge(v, u):
@@ -539,7 +541,7 @@ async def _find_most_related_edges_from_entities3(
             flow_max = max((w for _, w in candidates), default=1.0) or 1.0
             rescored = [
                 (p, _path_alpha * (w / flow_max) + (1.0 - _path_alpha) * float(s))
-                for (p, w), s in zip(candidates, ce_scores)
+                for (p, w), s in zip(candidates, ce_scores, strict=False)
             ]
             rescored.sort(key=lambda x: x[1], reverse=True)
             result_edge = rescored + rest
@@ -547,7 +549,7 @@ async def _find_most_related_edges_from_entities3(
                 _top3 = ", ".join(f"hops={len(p) - 1} score={s:.3f}" for p, s in rescored[:3])
                 logger.info(
                     f"[PathRerank] CE-reranked {len(candidates)} paths "
-                    f"(α_flow={_path_alpha}). Top-3: {_top3}"
+                    f"(α_flow={_path_alpha}). Top-3: {_top3}"  # noqa: RUF001 - log label
                 )
             except Exception:
                 pass

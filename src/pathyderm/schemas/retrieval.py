@@ -8,7 +8,7 @@ from enum import Enum
 from pathyderm.schemas.chunk import RetrievedChunk
 
 
-class RetrievalSource(str, Enum):
+class RetrievalSource(str, Enum):  # noqa: UP042 - str(Enum) formatting differs from StrEnum
     VECTOR = "vector"
     GRAPH_LOCAL = "graph_local"
     GRAPH_GLOBAL = "graph_global"

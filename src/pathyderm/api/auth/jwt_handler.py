@@ -13,12 +13,13 @@ from pathyderm.db.orm import User, get_db
 SECRET_KEY = os.getenv(
     "SECRET_KEY", "dev-only-insecure-change-me"
 )  # In production, use a secure key and store in environment variables
-if os.getenv("PATHYDERM_ENV", "dev") == "prod" or os.getenv("APP_ENV") == "production":
-    if SECRET_KEY == "dev-only-insecure-change-me":
-        raise RuntimeError(
-            "SECRET_KEY must be set to a strong random value in production "
-            "(PATHYDERM_ENV=prod); refusing to start with the dev placeholder."
-        )
+if (
+    os.getenv("PATHYDERM_ENV", "dev") == "prod" or os.getenv("APP_ENV") == "production"
+) and SECRET_KEY == "dev-only-insecure-change-me":
+    raise RuntimeError(
+        "SECRET_KEY must be set to a strong random value in production "
+        "(PATHYDERM_ENV=prod); refusing to start with the dev placeholder."
+    )
 ALGORITHM = "HS256"
 # Set expiration to 14 days by default, or use environment variable
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 60 * 24 * 14))
@@ -113,7 +114,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
             raise credentials_exception
     except jwt.PyJWTError as e:
         logger.warning(f"JWT validation failed: {e!s}")
-        raise credentials_exception
+        raise credentials_exception from e
 
     user = get_user(db, username=username)
     if user is None:

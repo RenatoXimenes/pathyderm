@@ -102,16 +102,16 @@ class NetworkXStorage(BaseGraphStorage):
         return self._graph.degree(src_id) + self._graph.degree(tgt_id)
 
     async def get_edge(
-        self, source_node_id: str, target_node_id: str, edge_type: str = None
+        self, source_node_id: str, target_node_id: str, edge_type: str | None = None
     ) -> dict | None:
         edges = self._graph.get_edge_data(source_node_id, target_node_id)
         if edges:
             if edge_type:
-                for key, data in edges.items():
+                for _key, data in edges.items():
                     if data.get("type", "RELATED").upper() == edge_type.upper():
                         return data
                 return None
-            return list(edges.values())[0]
+            return next(iter(edges.values()))
         return None
 
     async def get_node_edges(self, source_node_id: str):

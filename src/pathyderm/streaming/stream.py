@@ -95,7 +95,7 @@ async def _compress_preserving_line_markers(
     )
 
     next_lines = list(lines)
-    for idx, (compressed, _data) in zip(candidate_indexes, compressed_results):
+    for idx, (compressed, _data) in zip(candidate_indexes, compressed_results, strict=False):
         next_lines[idx] = f"{prefixes[idx]}{str(compressed).strip()}{suffixes[idx]}"
 
     compressed_text = "".join(next_lines)
@@ -1137,7 +1137,9 @@ async def kg_query_stream(
                                 dict(item) if isinstance(item, dict) else item
                                 for item in context_data
                             ]
-                            for pos, compressed in zip(content_indices, compressed_contents):
+                            for pos, compressed in zip(
+                                content_indices, compressed_contents, strict=False
+                            ):
                                 if isinstance(next_context_data[pos], dict):
                                     next_context_data[pos]["content"] = compressed
                             context_data = next_context_data
@@ -1207,7 +1209,7 @@ async def kg_query_stream(
         and not query_param.system_prompt
         and not _focused_qa_bypass_for_prompt
     ):
-        # Minimalist extractive prompt: 4× more accurate than the "stricter auditor"
+        # Minimalist extractive prompt: 4x more accurate than the "stricter auditor"
         # with Qwen 0.8B. Small models do not follow complex rules — the
         # simpler the prompt, the more precise.
         prompt_context = _extract_xml_documents_block(context) or context
@@ -1525,7 +1527,7 @@ async def kg_query_stream(
         # Synthesis v2: buffer tokens for post-stream resolution.
         # Only activates if the `use_synthesis_v2` flag is True; otherwise normal
         # token-by-token streaming, unchanged.
-        _content_buffer: list[str] = [] if _apply_citation_resolver else []
+        _content_buffer: list[str] = []
         _buffer_for_resolver = _apply_citation_resolver
 
         async for token in stream_func(

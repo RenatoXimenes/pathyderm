@@ -122,7 +122,7 @@ def apply_recovery_nudge(
     # Do not prescribe "Change tool" in a specific language.
     pruned_now: list[str] = []
 
-    for tc, fn, out in gathered:
+    for _tc, fn, out in gathered:
         if fn == "submit_worker":
             continue
         out_str = str(out).lower()

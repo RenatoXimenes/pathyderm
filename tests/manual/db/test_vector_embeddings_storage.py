@@ -13,11 +13,11 @@ async def main():
     )
 
     print("Testing 1 item...")
-    res = await client.embeddings.create(input=["test"], model="text-embedding-3-small")
+    await client.embeddings.create(input=["test"], model="text-embedding-3-small")
     print("1 item worked!")
 
     print("Testing 150 items...")
-    res = await client.embeddings.create(input=["test"] * 150, model="text-embedding-3-small")
+    await client.embeddings.create(input=["test"] * 150, model="text-embedding-3-small")
     print("150 items worked!")
 
 

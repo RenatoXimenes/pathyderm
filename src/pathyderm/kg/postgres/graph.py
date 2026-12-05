@@ -142,7 +142,7 @@ class PostgresGraphStorage(BaseGraphStorage):
             return [lookup.get(nid) for nid in node_ids]
 
     async def get_edge(
-        self, source_node_id: str, target_node_id: str, edge_type: str = None
+        self, source_node_id: str, target_node_id: str, edge_type: str | None = None
     ) -> dict | None:
         with self.Session() as session:
             if self.namespace.endswith("_*"):
@@ -345,8 +345,8 @@ class PostgresGraphStorage(BaseGraphStorage):
     async def node_degree(self, node_id: str) -> int:
         with self.Session() as session:
             stmt = text("""
-                SELECT count(*) FROM graph_edges 
-                WHERE namespace = :namespace 
+                SELECT count(*) FROM graph_edges
+                WHERE namespace = :namespace
                 AND (source_id = :node_id OR target_id = :node_id)
             """)
             result = session.execute(

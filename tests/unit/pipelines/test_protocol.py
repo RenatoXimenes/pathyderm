@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
@@ -57,7 +56,6 @@ async def test_collect_pipeline_returns_all_events():
 @pytest.mark.asyncio
 async def test_pipeline_respects_cancel_token():
     """Pipeline MUST check context.cancelled() at long points."""
-    cancelled_event = asyncio.Event()
 
     class _CancellablePipeline:
         name = "cancellable"
