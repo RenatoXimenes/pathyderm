@@ -590,15 +590,15 @@ explicitly, citing each link:
 
   Question: "Do X and Y work at the same organization?"
   Correct answer:
-    "Doc 1 [1:"X is an Engineer at IGES"] indicates X's link to IGES.
-     Doc 2 [2:"Y is a Manager at IGES"] indicates Y's link to IGES.
-     Conclusion: both are linked to the same organization (IGES)."
+    "Doc 1 [1:"X is an Engineer at ACME"] indicates X's link to ACME.
+     Doc 2 [2:"Y is a Manager at ACME"] indicates Y's link to ACME.
+     Conclusion: both are linked to the same organization (ACME)."
 
 Transitive inference is allowed when all links are present
 in the documents. Each link gets its own separate citation.
 
 If any link is not in the documents, state exactly which link is missing:
-"The documents confirm that X is an Engineer at IGES, but there is no excerpt
+"The documents confirm that X is an Engineer at ACME, but there is no excerpt
 about Y's link to any organization."
 
 ---Strict Citation Format---
@@ -621,13 +621,13 @@ numbers, dates, names, identifiers that appear in the <content>.
 The excerpt must support the statement immediately preceding it.
 
 Example of correct formatting — suppose <documents> contains:
-  <document id="2649"> ... <content>hired on 11/09/2018</content> </document>
-  <document id="2619"> ... <content>EDZEL MESTRINHO XIMENES</content> </document>
+  <document id="2649"> ... <content>hired on 03/03/2021</content> </document>
+  <document id="2619"> ... <content>JANE EXAMPLE</content> </document>
 
 Correct citations (referring to these 2 docs):
-  ✅ "The applicant was hired on 11/09/2018 [1:"hired on 11/09/2018"]."
+  ✅ "The applicant was hired on 03/03/2021 [1:"hired on 03/03/2021"]."
      (N=1 because it is the FIRST document in the list, even with id="2649")
-  ✅ "The act was signed by [2:"EDZEL MESTRINHO XIMENES"]."
+  ✅ "The act was signed by [2:"JANE EXAMPLE"]."
      (N=2 because it is the SECOND document, even with id="2619")
 
 FORBIDDEN citations:

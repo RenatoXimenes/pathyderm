@@ -41,10 +41,10 @@ def test_entity_extractor_captures_proper_noun_phrases():
 def test_entity_extractor_preserves_existing_extracts():
     """Dates, currency and emails must still be extracted (no regression)."""
     ents = _extract_exact_entities(
-        "Em 11/09/2018 recebeu R$ 2.818,34 — contato: testuser@example.com"
+        "Em 03/03/2021 recebeu R$ 1.000,00 — contato: testuser@example.com"
     )
-    assert "11/09/2018" in ents
-    assert any("2.818,34" in e for e in ents)
+    assert "03/03/2021" in ents
+    assert any("1.000,00" in e for e in ents)
     assert "testuser@example.com" in ents
 
 
