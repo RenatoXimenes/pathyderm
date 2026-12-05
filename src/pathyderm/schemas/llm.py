@@ -5,8 +5,8 @@ Every LLM call in Pathyderm goes through `pathrag.llm.dispatcher.dispatch()`,
 which receives `LLMRequest` and returns `LLMResponse`. Each call emits one
 `LLMAuditEvent` (recorded in `llm_audit_events` via Alembic).
 
-Regras absolutas:
-- `Decimal` for `cost_usd` (NUNCA float).
+Absolute rules:
+- `Decimal` for `cost_usd` (NEVER float).
 - Streaming audited on `finally` (cover partial falls → status="partial").
 - Audit sink fail DO NOT drop LLM call.
 - Raw Prompt NEVER recorded by default (only `prompt_hash`).
@@ -97,9 +97,9 @@ class LLMAuditEvent:
     """Audit event persisted in the `llm_audit_events` table.
 
     Status:
-        - "ok":         call completou com finish_reason=stop|length
-        - "Partial": streaming delivered content but connection crashed
-        - "error":      erro na call (provider HTTP error, JSON parse, etc.)
+        - "ok":         call completed with finish_reason=stop|length
+        - "partial": streaming delivered content but connection crashed
+        - "error":      error in the call (provider HTTP error, JSON parse, etc.)
         - "cancelled": request cancelled by client (HTTP disconnect, ctrl-C)
     """
 
@@ -109,7 +109,7 @@ class LLMAuditEvent:
     model: str
     prompt_hash: str
     input_tokens: int | None
-    output_tokens: int | None  # parcial se status == "partial"
+    output_tokens: int | None  # partial if status == "partial"
     latency_ms: int
     cost_usd: Decimal | None
     trace_id: str

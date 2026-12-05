@@ -16,7 +16,7 @@ class SourceSpan:
     chunk_id: str
     document_id: str
     start: int  # initial offset in chunk text
-    end: int  # offset final (exclusivo)
+    end: int  # end offset (exclusive)
     text: str  # copy of the snippet (cache to UI)
     page_number: int | None = None
 

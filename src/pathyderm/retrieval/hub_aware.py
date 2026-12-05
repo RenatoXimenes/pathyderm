@@ -1,25 +1,25 @@
 """
-Hub-aware Graph Retrieval (Semana 3, fix P3).
+Hub-aware Graph Retrieval (Week 3, fix P3).
 
-Principle: Hub entities (with many linked Chunks) tend to dominate
-the expansion by entity in the PathRAG, generating contexts diluted by
+Principle: hub entities (with many linked chunks) tend to dominate
+entity-based expansion in PathRAG, producing contexts diluted by
 generic chunks. SOTA 2026 solution:
 
-1. Penalty saturated by number of parent_docs in which the entity appears
+1. Penalty saturated by the number of parent_docs in which the entity appears
    (does not grow without limit — `1/√(1+N)` instead of pure multiplicative IDF).
 
-2. APPLIED CONDITIONLY: Only when entity similarity wants is
-   low. When the Query explicitly mentions the hub (e.g., "what the
-   Acme debt?"), the hub is the answer — not punishing.
+2. APPLIED CONDITIONALLY: only when entity↔query similarity is
+   low. When the query explicitly mentions the hub (e.g. "what is
+   Acme's debt?"), the hub is the answer — do not penalize it.
 
 3. Dynamic chunk cap per source entity: limits how much each
    entity may contribute to the final pool.
 
-4. MMR ENTITY-ONTY (not parent_doc): multi-hop intra-doc needs to
-   SAMEMO parent chunks (case Edzel: doc-2629 c0+c2)
-   duplicate entity DOES NOT affect this; penalize parent_doc kills bridge.
+4. MMR ENTITY-ONLY (not parent_doc): intra-doc multi-hop needs chunks
+   from the SAME parent (Edzel case: doc-2629 c0+c2). Penalizing
+   duplicate entities does NOT affect this; penalizing parent_doc kills the bridge.
 
-Inspirado em CatRAG (arXiv:2602.01965, Fev/2026):
+Inspired by CatRAG (arXiv:2602.01965, Feb/2026):
 - Symbolic Anchoring + Query-Aware Dynamic Edge Weighting
 - Reduces superhub mass from 47.7% to 42.5% without losing recall
 
@@ -50,8 +50,8 @@ def saturated_hub_penalty(parent_doc_count: int, alpha: float = 1.0) -> float:
 
 def entity_query_similarity(entity_name: str, entity_description: str, query: str) -> float:
     """
-    Heuristic cheap similarity entity↔query based on token overlap.
-    Do not call LLM/embedding (we already have this upstream via entities_vdb).
+    Cheap heuristic entity↔query similarity based on token overlap.
+    Does not call LLM/embedding (we already have that upstream via entities_vdb).
     This is fallback when we don't have a retrieval score.
     """
     if not query or not entity_name:
@@ -77,10 +77,10 @@ def adaptive_entity_score(
     explicit_query_similarity: float | None = None,
 ) -> float:
     """
-    End of entity score:
-    - If query similarity ≥ threshold → maintains base_score (entity is
+    Final entity score:
+    - If query similarity ≥ threshold → keeps base_score (entity is
       explicitly relevant to the query, possibly the answer).
-    - Se < threshold → aplica penalty saturada por hubness.
+    - If < threshold → applies a saturating hubness penalty.
     """
     qs = (
         explicit_query_similarity
@@ -99,7 +99,7 @@ def cap_chunks_per_entity(
 ) -> list[list[str]]:
     """
     Limits how many chunks each source entity can contribute.
-    Keep original order (comes from the graph top-K).
+    Keeps the original order (comes from the graph top-K).
 
     Useful when hub-entity has 97 chunks linked.
     """
@@ -120,10 +120,10 @@ def mmr_entity_only(
     k: int | None = None,
 ) -> list[dict]:
     """
-    MMR (Maximal Margin Relevance) penalizing redundancy of
-    source entity, NO of parent_doc.
+    MMR (Maximal Marginal Relevance) penalizing redundancy of
+    source entity, NOT of parent_doc.
 
-    Multi-hop intra-doc needs Chunks from the same parent_doc.
+    Intra-doc multi-hop needs chunks from the same parent_doc.
     Penalizing parent_doc destroys bridge evidence.
     Penalizing entity-source only reduces over-representation of hubs.
 
@@ -154,7 +154,7 @@ def mmr_entity_only(
             if not selected:
                 final = relevance
             else:
-                # Penalty proportional to the number selected with the same entity
+                # Penalty proportional to the number already selected with the same entity
                 src = c.get(entity_source_key)
                 same_entity_count = sum(
                     1

@@ -1,25 +1,25 @@
 """
-Citation Span Matching (Semana 1, fix P6).
+Citation Span Matching (Week 1, fix P6).
 
 Principle:
-- The LLM quotes statements with [N:"exactly copied thread"]
-- O post-processor:
-  1. Check that the excerpt is present in chunks[N-1] (90% fuzzy match).
-  2. Extracts protruding textual identifiers from quoted span
-     (rare alphanumeric terms from the corpus).
-  3. Rewrite [N:"span"] as [id_doc:XXX | ID:textual_se_houver].
-  4. Brand as SUSPECIOUS if span does not marry (does not invent)
+- The LLM cites statements with [N:"exactly copied excerpt"]
+- The post-processor:
+  1. Checks that the excerpt is present in chunks[N-1] (90% fuzzy match).
+  2. Extracts salient textual identifiers from the quoted span
+     (alphanumeric terms that are rare in the corpus).
+  3. Rewrites [N:"span"] as [id_doc:XXX | ID:textual_if_any].
+  4. Flags as SUSPICIOUS if the span does not match (does not invent)
 
-Solves P6 without domain regex (e.g. PJe IDs as "f8fcb49"):
-- If the quoted chunk contains the ID, it appears in the span quoted by LLM
-- Extractor grabs rare span tokens; PJe IDs are rare by construction
+Solves P6 without domain regex (e.g. PJe IDs like "f8fcb49"):
+- If the cited chunk contains the ID, it appears in the span quoted by the LLM
+- The extractor grabs rare span tokens; PJe IDs are rare by construction
 
-Inspirado em:
+Inspired by:
 - CiteFix (arXiv:2504.15629): post-processing citation correction
 - VeriCite (arXiv:2510.11394): citation verification
 
 DO NOT depend on legal regex. Only uses corpus-local statistics
-(document frequency) to decide protrusion.
+(document frequency) to decide salience.
 """
 
 from __future__ import annotations
@@ -33,12 +33,12 @@ from pathyderm.lib.utils import logger
 _ALPHANUMERIC_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{3,}")
 
 # Standard for citations: [N:"span"] or [N:'span']
-# N is index 1-based; span is text in quotation marks duplas/simples
+# N is a 1-based index; span is text in double/single quotes
 _CITATION_RE = re.compile(r"\[(\d+)(?::([\"'])([^\"']{1,800}?)\2)?\]")
 
 
 def _normalize_for_match(text: str) -> str:
-    """Normaliza texto para fuzzy matching: lowercase, whitespace collapse."""
+    """Normalize text for fuzzy matching: lowercase, whitespace collapse."""
     text = text.lower()
     text = re.sub(r"\s+", " ", text)
     text = text.strip()
@@ -55,13 +55,13 @@ def _ngram_set(text: str, n: int = 3) -> set[str]:
 
 def fuzzy_contains(haystack: str, needle: str, threshold: float = 0.9) -> bool:
     """
-    Returns True if Needle is in haystack with (fuzzy) tolerance.
-    It uses Jaccard char trigrams. Threshold 0.9 = almost exact.
+    Returns True if needle is in haystack with (fuzzy) tolerance.
+    Uses Jaccard over char trigrams. Threshold 0.9 = almost exact.
 
-    Robusto a:
+    Robust to:
     - Extra spaces
     - Capitalisation
-    - Small OCR articles (1-2 chars exchanged in long word)
+    - Small OCR artifacts (1-2 chars swapped in a long word)
     """
     if not needle or not haystack:
         return False
@@ -69,13 +69,13 @@ def fuzzy_contains(haystack: str, needle: str, threshold: float = 0.9) -> bool:
     n_norm = _normalize_for_match(needle)
     if n_norm in h_norm:
         return True
-    # For long spans, trigram jaccard like fallback
+    # For long spans, trigram Jaccard as fallback
     if len(n_norm) < 10:
         return False
     n_grams = _ngram_set(n_norm, 3)
     if not n_grams:
         return False
-    # Find the best window: Slide by h_norm with size 1.2× n_norm
+    # Find the best window: slide over h_norm with size 1.2× n_norm
     win_size = int(len(n_norm) * 1.2)
     if win_size > len(h_norm):
         h_grams = _ngram_set(h_norm, 3)
@@ -104,7 +104,7 @@ def fuzzy_contains(haystack: str, needle: str, threshold: float = 0.9) -> bool:
 def compute_corpus_token_df(chunks: list[dict]) -> dict[str, int]:
     """
     Document frequency (chunk-level) of alphanumeric tokens rare in the corpus.
-    How many different chunks does Token show up on?
+    How many different chunks does the token show up in?
     """
     df: Counter[str] = Counter()
     for c in chunks:
@@ -124,11 +124,11 @@ def extract_salient_identifiers_from_span(
     df_threshold_ratio: float = 0.1,
 ) -> list[str]:
     """
-    Extracts outstanding identifiers from the SPAN cited (not from the query or the
+    Extracts salient identifiers from the cited SPAN (not from the query or the
     whole chunk). Criteria:
       - Alphanumeric ≥4 chars
-      - Document frequency (df / total_chunks) < threshold (raro no corpus)
-      - It has ≥1 digit OR >=6 chars (generic heuristic for IDs)
+      - Document frequency (df / total_chunks) < threshold (rare in the corpus)
+      - Has ≥1 digit OR >=6 chars (generic heuristic for IDs)
 
     No domain regex — only corpus-local statistics.
     """
@@ -149,7 +149,7 @@ def extract_salient_identifiers_from_span(
         seen.add(token)
         if len(token) < 4:
             continue
-        # Skip tokens muito comuns
+        # Skip very common tokens
         df_count = corpus_df.get(token, 0)
         if df_count > threshold_count:
             continue
@@ -161,7 +161,7 @@ def extract_salient_identifiers_from_span(
             continue
         salient.append((token, df_count))
 
-    # Sort by ascending df (most rare first)
+    # Sort by ascending df (rarest first)
     salient.sort(key=lambda x: x[1])
     return [t for t, _ in salient[:max_results]]
 
@@ -172,14 +172,14 @@ def _format_citation(
     n: int | None = None,
 ) -> str:
     """
-    Canon format of the project: [id_doc:X
+    Canonical project format: [id_doc:X|pag:Y|ln:Z]
 
     IMPORTANT: DO NOT use spaces around `|` — the frontend parser
-    (sidebar of clickable quotes) waits for the compact format without
-    spaces, equal to that generated by the old `citation_rules` prompt.
+    (sidebar of clickable citations) expects the compact format without
+    spaces, identical to what the old `citation_rules` prompt generated.
 
-    Prominent textual IDs come in a particular segment between parentheses
-    After the tag, not to break the main parser.
+    Salient textual IDs go in a separate segment in parentheses
+    after the tag, so as not to break the main parser.
     """
     doc_id = (
         chunk.get("document_id")
@@ -197,8 +197,8 @@ def _format_citation(
     if line:
         parts.append(f"ln:{line}")
     base = f"[{'|'.join(parts)}]"
-    # Prominent textual identifiers stay after the tag, off the hooks,
-    # so as not to disturb the parser of clicable quotes of the frontend.
+    # Salient textual identifiers stay after the tag, outside the brackets,
+    # so as not to disturb the frontend's clickable-citation parser.
     if textual_ids:
         return f"{base} (ref: {', '.join(textual_ids)})"
     return base
@@ -206,14 +206,14 @@ def _format_citation(
 
 def _format_unverified_citation(chunk: dict, n: int) -> str:
     """
-    Quote you didn't pass the span match.
+    Citation that did not pass the span match.
 
-    IMPORTANT: issues valid quotation in canonical format (equal to baseline)
-    instead of "[NON-SECURIED CITATION]."
-    - Small variations of espaço/acento/pontuação in LLM are common
-    - Mark as invalid in visible output confuses judge and user
-    - The issue is registered in `report['issues']` for internal audit
-    - id_doc + line is correct information regardless of whether span has married
+    IMPORTANT: emits a valid citation in canonical format (same as baseline)
+    instead of "[UNVERIFIED CITATION]".
+    - Small variations in spacing/accents/punctuation from the LLM are common
+    - Marking as invalid in visible output confuses the judge and the user
+    - The issue is recorded in `report['issues']` for internal audit
+    - id_doc + line is correct information regardless of whether the span matched
 
     Use the `[id_doc:X|pag:Y|ln:Z]` format expected by the frontend parser.
     """
@@ -227,16 +227,16 @@ def resolve_citations(
     max_textual_ids_per_citation: int = 3,
 ) -> tuple[str, dict]:
     """
-    Replace [N:"span"] in response with [id_doc:XXX
+    Replace [N:"span"] in the response with [id_doc:XXX|...].
 
-    chunks: Ordered list of chunks as shown to LLM (1-based index).
+    chunks: Ordered list of chunks as shown to the LLM (1-based index).
 
-    Retorna:
-      - response_resolved: string with solved citations
+    Returns:
+      - response_resolved: string with resolved citations
       - report: dict with statistics and issues:
-          - n_citations: total of [N:...] found
-          - n_resolved: passaram no span match
-          - n_unverified: span not married
+          - n_citations: total [N:...] found
+          - n_resolved: passed the span match
+          - n_unverified: span did not match
           - n_invalid_index: N out of range
           - issues: list of details
     """
@@ -261,9 +261,9 @@ def resolve_citations(
         "n_invalid_index": 0,
     }
 
-    # “Resilient lookup: accepts N as index 1-based OR as id_doc” –
-    # LLMs trained with ancient prompts tend to put id_doc in place of
-    # Index (e.g. [2649:"span"] instead of [1:"span"])
+    # Resilient lookup: accepts N as a 1-based index OR as an id_doc.
+    # LLMs used to older prompts tend to put the id_doc in place of the
+    # index (e.g. [2649:"span"] instead of [1:"span"]). When the index is
     # invalid, we try to map by the id_doc of the chunk.
     doc_id_to_idx: dict[str, int] = {}
     for i, c in enumerate(chunks):
@@ -283,14 +283,14 @@ def resolve_citations(
         except ValueError:
             counts["n_invalid_index"] += 1
             issues.append({"type": "invalid_index", "n_raw": n_str})
-            return "[CITAÇÃO INVÁLIDA: índice não numérico]"
+            return "[INVALID CITATION: non-numeric index]"
 
-        # Resilience: if N is out of range but marries id_doc of a chunk,
-        # map for this index (LLM used id_doc instead of 1-based index).
+        # Resilience: if N is out of range but matches a chunk's id_doc,
+        # map to that index (LLM used id_doc instead of a 1-based index).
         if n < 1 or n > total_chunks:
             mapped_idx = doc_id_to_idx.get(n_str)
             if mapped_idx is None and n >= 1000:
-                # Try in different ways
+                # Try alternative forms
                 mapped_idx = doc_id_to_idx.get(str(n))
             if mapped_idx is not None:
                 chunk = chunks[mapped_idx]
@@ -308,8 +308,8 @@ def resolve_citations(
                     )
                     counts["n_resolved"] += 1
                     return _format_citation(chunk, textual_ids=textual_ids, n=mapped_idx + 1)
-                # span not home, but at least the id_doc crashed — issue quote
-                # valid with internal warning (does not block response)
+                # span did not match, but at least the id_doc did — emit a valid
+                # citation with an internal warning (does not block the response)
                 counts["n_resolved"] += 1
                 issues.append(
                     {
@@ -322,14 +322,14 @@ def resolve_citations(
                 return _format_citation(chunk, textual_ids=None, n=mapped_idx + 1)
             counts["n_invalid_index"] += 1
             issues.append({"type": "invalid_index", "n": n, "max": total_chunks})
-            return f"[CITAÇÃO INVÁLIDA: índice {n} fora do range 1..{total_chunks}]"
+            return f"[INVALID CITATION: index {n} out of range 1..{total_chunks}]"
 
         chunk = chunks[n - 1]
         if span is None or len(span.strip()) < 5:
-            # Quotation without span — pass with id_doc, without extra validation
+            # Citation without span — pass with id_doc, without extra validation
             return _format_citation(chunk, textual_ids=None, n=n)
 
-        # Validar span ⊂ chunk
+        # Validate span ⊂ chunk
         chunk_content = chunk.get("content", "") or ""
         if not fuzzy_contains(chunk_content, span, threshold=fuzzy_threshold):
             counts["n_unverified"] += 1
@@ -343,7 +343,7 @@ def resolve_citations(
             )
             return _format_unverified_citation(chunk, n)
 
-        # Span valida — extract protruding text IDs from span
+        # Valid span — extract salient textual IDs from the span
         textual_ids = extract_salient_identifiers_from_span(
             span,
             corpus_df=corpus_df,

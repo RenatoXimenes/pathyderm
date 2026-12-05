@@ -443,7 +443,7 @@ def chunking_by_token_size(
     # Analysis: Phase 1 markdown split aggressively when docs have
     # many short headers (e.g. 1-line subpoenas). Result: 58% chunks
     # <500 chars, retrieval noise. Merge raises small chunks to next
-    # respeitando max_token_size.
+    # respecting max_token_size.
     if min_token_size and min_token_size > 0 and len(results) > 1:
         merged: list[dict] = []
         i = 0
@@ -476,7 +476,7 @@ def chunking_by_token_size(
                     continue
             merged.append(cur)
             i += 1
-        # Re-numerar chunk_order_index
+        # Renumber chunk_order_index
         for idx, c in enumerate(merged):
             c["chunk_order_index"] = idx
         if len(merged) < len(results):

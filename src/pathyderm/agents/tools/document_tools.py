@@ -20,7 +20,7 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
     """
     doc_id = kwargs.get("doc_id")
     if doc_id is None:
-        return "Erro: doc_id é obrigatório."
+        return "Error: doc_id is required."
 
     register_source = kwargs.get("_register_source", True)
 
@@ -30,7 +30,7 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
     actual_doc_id, fallback_uuid = resolve_canonical_doc_id(doc_id, memory)
 
     if not hasattr(rag_instance, "full_docs") or not rag_instance.full_docs:
-        return "Banco de documentos não inicializado."
+        return "Document store not initialized."
 
     try:
         doc = await rag_instance.full_docs.get_by_id(actual_doc_id)
@@ -67,10 +67,10 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
             doc = await asyncio.to_thread(_fetch_doc_direct)
 
         if not doc:
-            return f"Documento ID '{doc_id_str}' não encontrado."
+            return f"Document ID '{doc_id_str}' not found."
 
     except Exception as e:
-        return f"Erro ao ler documento: {e!s}"
+        return f"Error reading document: {e!s}"
 
     content = doc.get("content", "")
     meta = doc.get("meta", {})
@@ -83,7 +83,7 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
         except:
             meta = {}
 
-    filename = meta.get("filename") or meta.get("doc_id") or "Desconhecido"
+    filename = meta.get("filename") or meta.get("doc_id") or "Unknown"
 
     offset = kwargs.get("offset_chars", 0) or 0
     limit = kwargs.get("limit_chars", 8000) or 8000
@@ -91,7 +91,7 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
 
     if offset >= total:
         return (
-            f"Documento ID '{doc_id_str}' não tem mais conteúdo neste offset (total={total} chars)."
+            f"Document ID '{doc_id_str}' has no more content at this offset (total={total} chars)."
         )
 
     page = content[offset : offset + limit]
@@ -118,14 +118,14 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
             source_page = mapped_item.get("page_number") or mapped_item.get("page")
 
     response = (
-        f"[Lendo documento {filename} | Caracteres {offset} a {offset + len(page)} de {total}]\n\n"
+        f"[Reading document {filename} | Characters {offset} to {offset + len(page)} of {total}]\n\n"
     )
     response += f'<document id="{doc_id_str}">\n{page_with_lines}\n</document>'
 
     if has_more:
-        response += f"\n\n[... Mais conteúdo disponível. Use read_chunk_detail(doc_id='{doc_id_str}', offset_chars={next_offset}) para continuar ...]"
+        response += f"\n\n[... More content available. Use read_chunk_detail(doc_id='{doc_id_str}', offset_chars={next_offset}) to continue ...]"
     else:
-        response += "\n\n[... Fim do documento ...]"
+        response += "\n\n[... End of document ...]"
 
     if memory is not None and register_source:
         if "retrieved_context_data" not in memory.scratchpad:
@@ -188,11 +188,11 @@ async def _tool_read_chunk_detail(kwargs, rag_instance, memory=None) -> str:
 @register_tool("list_documents")
 async def _tool_list_documents(rag_instance) -> str:
     if not hasattr(rag_instance, "full_docs") or not rag_instance.full_docs:
-        return "Nenhum banco de documentos disponível."
+        return "No document store available."
 
     namespace = getattr(rag_instance.full_docs, "namespace", None)
     if not namespace:
-        return "Erro: O namespace do tenant não pôde ser identificado."
+        return "Error: The tenant namespace could not be identified."
 
     import asyncio
 
@@ -226,15 +226,15 @@ async def _tool_list_documents(rag_instance) -> str:
                     size = row._mapping["total_size"] or 0
                     file_name = row._mapping["file_name"]
 
-                    lines.append(f"- ID: {doc_id} | Arquivo: {file_name} | Tamanho (chars): {size}")
+                    lines.append(f"- ID: {doc_id} | File: {file_name} | Size (chars): {size}")
 
                 if not lines:
-                    return "Nenhum documento encontrado no repositório ativo."
+                    return "No documents found in the active repository."
 
-                return "Documentos disponíveis:\n" + "\n".join(lines)
+                return "Available documents:\n" + "\n".join(lines)
         except Exception as e:
-            agent_logger.error(f"Erro em list_documents: {e!s}", exc_info=True)
-            return f"Erro ao consultar documentos: {e!s}"
+            agent_logger.error(f"Error in list_documents: {e!s}", exc_info=True)
+            return f"Error querying documents: {e!s}"
 
     return await asyncio.to_thread(_run_list)
 
@@ -247,9 +247,9 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
     doc_id = kwargs.get("document_id")
     if doc_id is None:
         return (
-            "Erro: document_id é obrigatório. "
-            "Use `list_documents` para descobrir os IDs disponíveis, "
-            "ou `keyword_search` para buscar pelo conteúdo."
+            "Error: document_id is required. "
+            "Use `list_documents` to discover the available IDs, "
+            "or `keyword_search` to search by content."
         )
 
     register_source = kwargs.get("_register_source", True)
@@ -269,7 +269,7 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
 
     # Try reading via native KV storage (full_docs)
     content = None
-    filename = "Desconhecido"
+    filename = "Unknown"
 
     if hasattr(rag_instance, "full_docs") and rag_instance.full_docs:
         try:
@@ -283,7 +283,7 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
         except Exception:
             pass
 
-    # Fallback: SQL direto
+    # Fallback: direct SQL
     if not content:
 
         def _fetch_sql():
@@ -321,9 +321,9 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
                         except:
                             m = {}
                     fn = (
-                        m.get("filename", m.get("doc_id", "Desconhecido"))
+                        m.get("filename", m.get("doc_id", "Unknown"))
                         if isinstance(m, dict)
-                        else "Desconhecido"
+                        else "Unknown"
                     )
                     return c, fn
             except Exception:
@@ -334,7 +334,7 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
             filename = fn
 
     if not content:
-        return f"Documento ID '{doc_id}' não encontrado."
+        return f"Document ID '{doc_id}' not found."
 
     # --- Parsing of document structure ---
     total_chars = len(content)
@@ -378,11 +378,11 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
                 }
             )
 
-    # --- Assembling the result based on the department ---
+    # --- Assembling the result based on the depth ---
     result = f"📄 {filename} (doc_id={doc_id}, {total_chars:,} chars)\n"
 
     if not sections:
-        result += "(Documento sem cabeçalhos Markdown detectados)\n"
+        result += "(Document has no detected Markdown headings)\n"
         if depth >= 4:
             result += f"\nPreview:\n{content[:500]}\n"
         return result
@@ -403,16 +403,16 @@ async def _tool_inspect_document(kwargs, rag_instance, memory=None) -> str:
                 indented_preview = "\n".join(f"{indent}  │ {pl}" for pl in preview_lines[:8])
                 result += f"{indented_preview}\n"
                 if len(sec["text"].strip()) > 500:
-                    result += f"{indent}  │ [...continua]\n"
+                    result += f"{indent}  │ [...continues]\n"
 
     if depth >= 3:
         bold_terms = re.findall(r"\*\*([^*]{3,80})\*\*", content)
         unique_bolds = list(dict.fromkeys(bold_terms))[:30]
         if unique_bolds:
-            result += f"\nTermos-chave: {', '.join(unique_bolds)}\n"
+            result += f"\nKey terms: {', '.join(unique_bolds)}\n"
 
     result += (
-        f"\nUse read_document(document_id='{doc_id}', offset_chars=OFFSET) para ler uma seção."
+        f"\nUse read_document(document_id='{doc_id}', offset_chars=OFFSET) to read a section."
     )
 
     if memory is not None and register_source:
@@ -474,14 +474,14 @@ async def _tool_distill_context(kwargs, rag_instance, global_config, memory=None
     limit = kwargs.get("limit_chars", 15000) or 15000
 
     if not doc_id:
-        return "Erro: document_id é obrigatório."
+        return "Error: document_id is required."
     if not foco:
-        return "Erro: foco é obrigatório. Especifique o que procurar no documento."
+        return "Error: foco is required. Specify what to look for in the document."
 
     doc_id_str = str(doc_id)
     actual_doc_id, fallback_uuid = resolve_canonical_doc_id(doc_id, memory)
     if not hasattr(rag_instance, "full_docs") or not rag_instance.full_docs:
-        return "Banco de documentos não inicializado."
+        return "Document store not initialized."
 
     try:
         doc = await rag_instance.full_docs.get_by_id(actual_doc_id)
@@ -530,7 +530,7 @@ async def _tool_distill_context(kwargs, rag_instance, global_config, memory=None
             doc = await asyncio.to_thread(_fetch_doc_direct)
 
         if not doc:
-            return f"Documento ID '{doc_id_str}' não encontrado."
+            return f"Document ID '{doc_id_str}' not found."
 
         content = doc.get("content", "")
         meta = doc.get("meta", {})
@@ -544,14 +544,14 @@ async def _tool_distill_context(kwargs, rag_instance, global_config, memory=None
                 meta = {}
 
         filename = (
-            doc.get("filename") or meta.get("filename") or meta.get("doc_id") or "Desconhecido"
+            doc.get("filename") or meta.get("filename") or meta.get("doc_id") or "Unknown"
         )
         chunk = content[offset : offset + limit]
 
     except Exception as e:
-        return f"Erro logístico ao ler documento: {e!s}"
+        return f"Logistic error reading document: {e!s}"
     if not chunk or not chunk.strip():
-        return f"Documento ID '{doc_id}' está vazio no trecho solicitado (offset={offset})."
+        return f"Document ID '{doc_id}' is empty in the requested range (offset={offset})."
 
     # 2. Call LLM fast for focused extraction
     try:
@@ -582,7 +582,7 @@ async def _tool_distill_context(kwargs, rag_instance, global_config, memory=None
             }
             base_url_val = _provider_urls.get(provider)
 
-        # Use rápido/barato model for extraction
+        # Use fast/cheap model for extraction
         # Priority: keyword_extraction_model > flash model > main model
         distill_model = global_config.get("keyword_extraction_model")
         if distill_model and ":" in distill_model:
@@ -606,20 +606,20 @@ async def _tool_distill_context(kwargs, rag_instance, global_config, memory=None
         client = _get_openai_async_client(api_key_val, base_url_val, 60.0)
 
         # Validated extractive prompt (LLMChainExtractor pattern)
-        distill_prompt = f"""Você é um assistente de extração de informação de alta precisão.
+        distill_prompt = f"""You are a high-precision information extraction assistant.
 
-TAREFA: Analise o trecho do documento abaixo e extraia APENAS as frases, parágrafos e dados que são relevantes ao FOCO especificado.
+TASK: Analyze the document excerpt below and extract ONLY the sentences, paragraphs and data that are relevant to the specified FOCUS.
 
-REGRAS OBRIGATÓRIAS:
-1. PRESERVE O TEXTO ORIGINAL VERBATIM — NÃO reformule, NÃO resuma, NÃO parafraseie. Copie exatamente como está.
-2. Mantenha a formatação Markdown original (cabeçalhos, listas, negrito).
-3. Se nenhuma parte for relevante ao foco, retorne apenas: "[NADA RELEVANTE ENCONTRADO]"
-4. Inclua contexto suficiente ao redor de cada trecho relevante para que faça sentido isoladamente.
-5. Separe trechos extraídos com "---" se forem de seções diferentes.
+MANDATORY RULES:
+1. PRESERVE THE ORIGINAL TEXT VERBATIM — DO NOT rephrase, DO NOT summarize, DO NOT paraphrase. Copy it exactly as it is.
+2. Keep the original Markdown formatting (headings, lists, bold).
+3. If no part is relevant to the focus, return only: "[NOTHING RELEVANT FOUND]"
+4. Include enough context around each relevant excerpt so that it makes sense on its own.
+5. Separate extracted excerpts with "---" if they come from different sections.
 
-FOCO DA EXTRAÇÃO: {foco}
+EXTRACTION FOCUS: {foco}
 
-DOCUMENTO ({filename}, ID: {doc_id}, offset: {offset}):
+DOCUMENT ({filename}, ID: {doc_id}, offset: {offset}):
 {chunk}"""
 
         kwargs = {
@@ -627,7 +627,7 @@ DOCUMENTO ({filename}, ID: {doc_id}, offset: {offset}):
             "messages": [
                 {
                     "role": "system",
-                    "content": "Você extrai trechos relevantes de documentos preservando o texto original.",
+                    "content": "You extract relevant excerpts from documents while preserving the original text.",
                 },
                 {"role": "user", "content": distill_prompt},
             ],
@@ -646,21 +646,21 @@ DOCUMENTO ({filename}, ID: {doc_id}, offset: {offset}):
 
         res = await client.chat.completions.create(**kwargs)
 
-        extracted = res.choices[0].message.content or "[NADA RELEVANTE ENCONTRADO]"
+        extracted = res.choices[0].message.content or "[NOTHING RELEVANT FOUND]"
 
         token_original = len(chunk.split())
         token_extracted = len(extracted.split())
         compression_ratio = round((1 - token_extracted / max(token_original, 1)) * 100)
 
-        header = f"## Extração focada: '{foco}' — {filename} (doc_id={doc_id})\n"
-        header += f"Modelo: {distill_model} | Compressão: {compression_ratio}% ({token_original}→{token_extracted} tokens)\n\n"
+        header = f"## Focused extraction: '{foco}' — {filename} (doc_id={doc_id})\n"
+        header += f"Model: {distill_model} | Compression: {compression_ratio}% ({token_original}→{token_extracted} tokens)\n\n"
 
         return header + f'<document id="{doc_id}">\n{extracted}\n</document>'
 
     except Exception as e:
-        agent_logger.error(f"Erro em distill_context: {e!s}", exc_info=True)
+        agent_logger.error(f"Error in distill_context: {e!s}", exc_info=True)
         # Fallback: returns truncated raw chunk if LLM fails
-        return f"[Fallback - LLM indisponível] Primeiros 5000 chars do documento:\n{chunk[:5000]}"
+        return f"[Fallback - LLM unavailable] First 5000 chars of the document:\n{chunk[:5000]}"
 
 
 @register_tool("read_document")
@@ -668,27 +668,27 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
     doc_id = kwargs.get("document_id")
     if doc_id is None:
         return (
-            "Erro: document_id é obrigatório. "
-            "Use `list_documents` para descobrir os IDs disponíveis, "
-            "ou `keyword_search` para buscar pelo conteúdo."
+            "Error: document_id is required. "
+            "Use `list_documents` to discover the available IDs, "
+            "or `keyword_search` to search by content."
         )
 
     register_source = kwargs.get("_register_source", True)
 
     doc_id_str = _normalize_doc_id(str(doc_id))
 
-    # [RESOLVENDO TRAVERSAL FALHO]
-    # If the ID is a short catalogue numbering (e.g.: 0,1), we have deciphered the original UUID of the Item class
+    # [RESOLVING FAILED TRAVERSAL]
+    # If the ID is a short catalogue numbering (e.g.: 0,1), we decipher the original UUID of the item
     actual_doc_id, fallback_uuid = resolve_canonical_doc_id(doc_id, memory)
 
     if not hasattr(rag_instance, "full_docs") or not rag_instance.full_docs:
-        return "Banco de documentos não inicializado."
+        return "Document store not initialized."
 
     try:
-        # TENTATIVE 1: Read the full document in PathRAG native KV Storage
+        # ATTEMPT 1: Read the full document in PathRAG native KV Storage
         doc = await rag_instance.full_docs.get_by_id(actual_doc_id)
 
-        # TENTATIVE 2: Fallback to UUID of the original key if the previous one returns None
+        # ATTEMPT 2: Fallback to UUID of the original key if the previous one returns None
         if not doc and fallback_uuid and fallback_uuid != actual_doc_id:
             doc = await rag_instance.full_docs.get_by_id(fallback_uuid)
 
@@ -742,11 +742,11 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
             doc = await asyncio.to_thread(_fetch_doc_direct)
 
         if not doc:
-            return f"Erro: Documento '{doc_id_str}' não encontrado de jeito nenhum no repositório SQL bruto nem semântico."
+            return f"Error: Document '{doc_id_str}' not found anywhere in either the raw SQL or the semantic repository."
 
     except Exception as e:
         agent_logger.error(f"[read_document] SQL Fallback error: {e!s}", exc_info=True)
-        return f"Erro crítico na extração de texto: {e!s}"
+        return f"Critical error in text extraction: {e!s}"
 
     content = doc.get("content", "")
     meta = doc.get("meta", {})
@@ -757,14 +757,14 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
             meta = json.loads(meta)
         except:
             meta = {}
-    filename = doc.get("filename") or meta.get("filename") or meta.get("doc_id") or "Desconhecido"
+    filename = doc.get("filename") or meta.get("filename") or meta.get("doc_id") or "Unknown"
 
     offset = kwargs.get("offset_chars", 0)
     limit = kwargs.get("limit_tokens", 3000) * 4  # rough estimate 4 chars/token
     total = len(content)
 
     if offset >= total:
-        return f"Erro: offset_chars={offset} fornecido é maior ou igual ao tamanho total do documento ({total} caracteres). Não há mais dados neste sentido."
+        return f"Error: the provided offset_chars={offset} is greater than or equal to the total document size ({total} characters). There is no more data in this direction."
 
     page = content[offset : offset + limit]
     has_more = offset + limit < total
@@ -786,19 +786,19 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
         if mapped_item:
             source_page = mapped_item.get("page_number") or mapped_item.get("page")
 
-    response = f"[Lendo arquivo inteiro | Caracteres {offset} a {offset + len(page)} de {total} (Total)]\n\n"
+    response = f"[Reading entire file | Characters {offset} to {offset + len(page)} of {total} (Total)]\n\n"
     response += f'<document id="{doc_id_str}">\n{page}\n</document>'
 
     if has_more:
-        response += f"\n\n[... Fim do bloco visível. O documento ainda tem mais páginas. Use a ferramenta read_document com offset_chars={next_offset} para continuar a leitura ...]"
+        response += f"\n\n[... End of visible block. The document still has more pages. Use the read_document tool with offset_chars={next_offset} to continue reading ...]"
     else:
-        response += "\n\n[... Fim do arquivo atingido ...]"
+        response += "\n\n[... End of file reached ...]"
 
     if memory is not None and register_source:
         if "retrieved_context_data" not in memory.scratchpad:
             memory.scratchpad["retrieved_context_data"] = {}
 
-        # “GUARD: Do not overwrite existing entries with Required Data”
+        # GUARD: Do not overwrite existing entries that have precise data
         # Entries coming from pathrag_search or read_chunk_detail have start_line
         # pointing to a specific snippet — overwrite them with the entire doc
         # destroys the offset of CitationSidebar → empty highlight.
@@ -850,8 +850,8 @@ async def _tool_read_document(kwargs, rag_instance, memory=None) -> str:
             )
         else:
             agent_logger.debug(
-                f"[read_document] Scratchpad já tem entry precisa para '{actual_doc_id}' "
-                f"(start_line={_existing.get('start_line')}). Não sobrescrevendo."
+                f"[read_document] Scratchpad already has a precise entry for '{actual_doc_id}' "
+                f"(start_line={_existing.get('start_line')}). Not overwriting."
             )
             existing_validation = str(_existing.get("validation_content", "") or "")
             if len(numbered_page) > len(existing_validation):

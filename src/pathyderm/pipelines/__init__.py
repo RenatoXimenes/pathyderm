@@ -1,10 +1,10 @@
-"""Pipelines layer — pipeline orchestration por tecnologia.
+"""Pipelines layer — pipeline orchestration per technology.
 
 Every technology (PathRAG, NaiveRAG, Agent, ProofRAG) has its file here,
 implementing `Pipeline` protocol. API (chats/routes.py) calls via
 `registry.get(mode).run(request, context)`.
 
-Estrutura:
+Structure:
 - protocol.py    → Pipeline ABC
 - request.py     → PipelineRequest
 - context.py     → PipelineContext

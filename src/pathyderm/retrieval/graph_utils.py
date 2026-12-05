@@ -23,10 +23,10 @@ def find_paths_and_edges_with_stats(
     combinatorial explosion with hub nodes (e.g. 279 edges → billions of
     DFS-3 paths). max_neighbors limits fan-out per node.
 
-    Semantic hub running: when `query` + `reranker` are provided and a node
-    has > max_neighbors neighbors (hub), instead of truncate by the first N
-    arbitrarily, it uses cross-encoder (query, edge_desc) to rank and stay
-    with top-max_neighbors most relevant to the query. Cache by `current`
+    Semantic hub pruning: when `query` + `reranker` are provided and a node
+    has > max_neighbors neighbors (hub), instead of arbitrarily truncating to
+    the first N, it uses the cross-encoder (query, edge_desc) to rank them and keep
+    the top-max_neighbors most relevant to the query. Caching by `current`
     ensures that each hub is scored only once per execution.
 
     Returns:
@@ -49,7 +49,7 @@ def find_paths_and_edges_with_stats(
     use_semantic_prune = bool(query and reranker is not None)
 
     def _edge_text(u, v) -> str:
-        """Builds the text that feeds the cross-encoder to the edge (u,v).
+        """Builds the text fed to the cross-encoder for the edge (u,v).
         Includes keywords + description (when they exist), with both endpoints
         for the score to consider both the relationship and the entities.
         """
@@ -57,7 +57,7 @@ def find_paths_and_edges_with_stats(
         kw = str(data.get("keywords", "") or "").strip()
         desc = str(data.get("description", "") or "").strip()
         rel = " ".join(data.get("relation_types", []) or []).strip()
-        parts = [u, kw or rel or "relacionado", desc, v]
+        parts = [u, kw or rel or "related", desc, v]
         return " ".join(p for p in parts if p)
 
     def _get_pruned_neighbors(current: str) -> list[str]:
@@ -132,8 +132,8 @@ def find_paths_and_edges_with_stats(
             import logging
 
             logging.getLogger("PathRAG_Agent").info(
-                f"[PathPrune] Cross-encoder podou {_prune_stats['hubs_reranked']} hub(s) "
-                f"({_prune_stats['edges_scored']} edges ranqueados), cada um limitado a {max_neighbors} vizinhos."
+                f"[PathPrune] Cross-encoder pruned {_prune_stats['hubs_reranked']} hub(s) "
+                f"({_prune_stats['edges_scored']} edges ranked), each limited to {max_neighbors} neighbors."
             )
         except Exception:
             pass

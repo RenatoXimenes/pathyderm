@@ -1,22 +1,22 @@
 """
 [Slice 38] Exploration Drift Detector — restored from legacy_v1:3501-3544.
 
-Structural Circuit-breaker: when the agent rotates by N/2 iterations with 0
+Structural Circuit-breaker: when the agent runs for N/2 iterations with 0
 facts discovered, injects a factual nudge into the history describing the
-loop status (tempted tools, still available tools)
-alone how to respond to the state.
+loop status (tools tried, tools still available); the model decides
+on its own how to respond to the state.
 
-## When it goes off
+## When it fires
 
 - `iteration == max_iterations // 2` (only once per session, idempotent)
 - ≥1 tool used (if there is no basis to diagnose drift)
 - 0 facts discovered in scratchpad
 - Flag `_drift_nudged` not yet activated
 
-## Efeito
+## Effect
 
-Inject `role=user` message in `messages` with loop status.
-Muta `memory.scratchpad["_drift_nudged"] = True` not to re-fire.
+Injects a `role=user` message into `messages` with the loop status.
+Mutates `memory.scratchpad["_drift_nudged"] = True` so it does not re-fire.
 """
 
 import logging
@@ -60,8 +60,8 @@ def maybe_inject_drift_nudge(
 
     # Factual and minimal nudge: Just signal the loop state. Do not prescribe
     # "use keyword_search" or emoji . The model already has the description of the tools
-    # in the system prompt — if you know the state (searched X times, 0 facts), it
-    # even decides whether to change strategy, scale, or abstain.
+    # in the system prompt — if it knows the state (searched X times, 0 facts), it
+    # decides by itself whether to change strategy, scale, or abstain.
     #
     # Philosophy: heuristic detection (state) is objective; instruction of
     # correction (action) is overengineering and contaminates the model with opinion.

@@ -81,7 +81,7 @@ function computeDepth(step?: ThinkingStep, span?: any): number {
     if (span?.depth !== undefined && span.depth !== null) return span.depth;
 
     const agent = step?.agent || span?.agent || step?.metadata?.agent || '';
-    if (agent === 'Sub-Agente' || agent.includes('Sub-Agente')) {
+    if (agent.includes('Sub-Agent')) {
         const id = step?.id || '';
         if (id.startsWith('subagent_tool_')) return 2;
         if (id.startsWith('worker_spawn_')) return 1;
@@ -209,7 +209,7 @@ function buildLabel(step?: ThinkingStep, span?: any): string {
     // Use step title if it's a meaningful (renamed) title, otherwise use spec label
     const title = step?.title || span?.label || '';
     if (title && title !== spec.label && !title.startsWith('Tool Execution')) {
-        if (title === 'Thinking' || title === 'Pensamento da IA') return 'Reasoning';
+        if (title === 'Thinking' || title === 'AI Reasoning' || title === 'Pensamento da IA') return 'Reasoning';
         return title.replace('↳ ', '');
     }
     return spec.label;
@@ -657,7 +657,7 @@ const AgentTraceSidebar: React.FC<AgentTraceSidebarProps> = ({ open, onClose, me
     // Stats
     const stepTimings = message?.retrievalMeta?.step_timings;
     const totalSteps = hasRichTimeline ? profilerTimeline.length : thinkingSteps.length;
-    const finalTotalTime = profiler?.total_elapsed_s || stepTimings?.['Tempo Total'];
+    const finalTotalTime = profiler?.total_elapsed_s || (stepTimings?.['Total Time'] ?? stepTimings?.['Tempo Total']);
     // Running: live clock; when finished: final value of the profiler.
     const totalTime = isRunning ? (liveElapsed ?? finalTotalTime) : finalTotalTime;
     const llmCount = hasRichTimeline
@@ -792,7 +792,7 @@ const AgentTraceSidebar: React.FC<AgentTraceSidebarProps> = ({ open, onClose, me
                     ) : stepTimings && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
                             {Object.entries(stepTimings)
-                                .filter(([cat]: any) => cat !== 'Tempo Total')
+                                .filter(([cat]: any) => cat !== 'Total Time' && cat !== 'Tempo Total')
                                 .map(([cat, secs]: any) => (
                                     <span key={cat} className="text-[9px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">
                                         {cat}: {Number(secs).toFixed(1)}s

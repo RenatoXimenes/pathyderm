@@ -2,7 +2,7 @@
 # See THIRD_PARTY_NOTICES.md for the upstream copyright and permission notice.
 """LegacyPipelineAdapter — wraps kg_query_stream legacy in the new contract.
 
-Why there is: the current system runs 100% via `pathyderm.engine.query.
+Why it exists: the current system runs 100% via `pathyderm.engine.query.
 stream::kg_query_stream`. Call the registered adapter with `pipelines.get(mode).run(...)`
 without first having the legacy in this contract would mean:
 1. Break everything during migration, OR
@@ -13,17 +13,17 @@ API starts calling via registry since day 0 (mode='legacy' default).
 Each new pipeline (naive_v2, pathrag_v2, etc.) enters as another mode in
 registration, no change in API.
 
-??? DOES NOT modify `kg_query_stream`. Only consumes its NDJSON stream and converts
+It DOES NOT modify `kg_query_stream`. Only consumes its NDJSON stream and converts
 as a typed event using `from_legacy_dict`.
 
-.. as the legacy emits STRINGS NDJSON (not dicts), the adapter needs to parse
+Since the legacy emits NDJSON STRINGS (not dicts), the adapter needs to parse
 back. Wasteful but correct — phase 1 will eliminate it.
 
 API currently builds `global_config` and `QueryParam` with many fields
 (user_settings, addon_params, llm_kwargs, document_ids, top_k, budgets).
 Rebuilding this here would be doubling fragile logic. Instead, the adapter
-recebe **`LegacyResources`** via `context.resources["legacy"]` — a API monta
-Adapter only passes it on to `kg_query_stream`.
+receives **`LegacyResources`** via `context.resources["legacy"]` — the API builds it,
+the adapter only passes it on to `kg_query_stream`.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# LegacyResources — bridge tipado pro kg_query_stream
+# LegacyResources — typed bridge to kg_query_stream
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class LegacyResources:
@@ -71,7 +71,7 @@ class LegacyResources:
             etc). Adapter goes straight to the stream.
         query_param_kwargs: `QueryParam` kwargs (mode, top_k, document_ids,
             max_token_for_*). Adapter injects `history_messages` on top and
-            instancia QueryParam.
+            instantiates QueryParam.
     """
 
     rag: Any
@@ -86,7 +86,7 @@ class LegacyPipelineAdapter:
     """Wrap `kg_query_stream` in the `Pipeline` contract.
 
     `LegacyResources` resolution order:
-    1. `context.resources["legacy"]` (caminho oficial — API injeta)
+    1. `context.resources["legacy"]` (official path — API injects it)
     2. `rag_resolver` callable injected into the builder (test path / back-compat)
 
     Both are optional; if none resolves, it emits `Error(code=err_codes.CONFIG_ERROR)`.
@@ -107,10 +107,10 @@ class LegacyPipelineAdapter:
         config: PipelineConfig,
         context: PipelineContext,
     ) -> AsyncIterator[PipelineEvent]:
-        """Delegates to legacy kg_query_stream. Map events back to guys.
+        """Delegates to legacy kg_query_stream. Maps events back to typed events.
 
-        Fluxo:
-        1. Emite `Started`
+        Flow:
+        1. Emits `Started`
         2. Resolve `LegacyResources` (resources['legacy'] → rag_resolver)
         3. Call kg_query_stream(...) — it emits NDJSON strings
         4. For each string: parse JSON → from_legacy_dict → yield event typed
@@ -118,7 +118,7 @@ class LegacyPipelineAdapter:
            were issued via TokenDelta sequence)
         6. Exception: issues `Error(code=err_codes.LEGACY_EXCEPTION)` and returns
 
-        Cancelation: Czech `context.cancelled()` between events. If set,
+        Cancellation: checks `context.cancelled()` between events. If set,
         issues `Error(code=err_codes.CANCELLED)` and returns. Can't stop
         the legacy inside (legacy does not know cancel) — just stop consuming
         the stream (asyncio garbage collects the async generator).
@@ -134,9 +134,9 @@ class LegacyPipelineAdapter:
             if resources is None:
                 yield Error(
                     message=(
-                        "LegacyPipelineAdapter: falta context.resources['legacy'] "
-                        "(LegacyResources) ou rag_resolver. A API deve injetar "
-                        "antes de chamar pipeline.run()."
+                        "LegacyPipelineAdapter: missing context.resources['legacy'] "
+                        "(LegacyResources) or rag_resolver. The API must inject it "
+                        "before calling pipeline.run()."
                     ),
                     code=err_codes.CONFIG_ERROR,
                 )
@@ -232,10 +232,10 @@ class LegacyPipelineAdapter:
         }
 
     def _parse_legacy_chunk(self, raw: str | bytes | dict) -> PipelineEvent | None:
-        """Parsea 1 chunk of legacy stream in PipelineEvent.
+        """Parses 1 chunk of the legacy stream into a PipelineEvent.
 
-        Accept string (NDJSON line), bytes or dict. Returns `None` to
-        chunks vazios/inválidos.
+        Accept string (NDJSON line), bytes or dict. Returns `None` for
+        empty/invalid chunks.
         """
         if not raw:
             return None

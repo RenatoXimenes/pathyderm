@@ -4,7 +4,7 @@ Stable resolution of the project root directory.
 Avoids `Path(__file__).resolve().parents[N]` spread by code — these
 Magic indexes break silently if a file changes level in the tree.
 Instead, climb from this file until you find a known bookmark
-(`pyproject.toml` ou `.git`).
+(`pyproject.toml` or `.git`).
 """
 
 from __future__ import annotations

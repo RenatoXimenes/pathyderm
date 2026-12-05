@@ -2,15 +2,15 @@
 [Slice 32] Worker Prefetch — Extracted from worker.py (Strangler Fig)
 
 When the Orchestrator delegates spawn_worker with `document_ids=[...]`, instead
-to let the worker call `read_document` in series, we do prefetch
-parallel (asyncio.gather) of the BD BEFORE the first call LLM of the worker.
+of letting the worker call `read_document` serially, we do a parallel prefetch
+(asyncio.gather) from the DB BEFORE the worker's first LLM call.
 
 Benefits:
 - Reduces LLM round-trips (content already embedded in the first message user).
 - It prevents the worker from calling `read_document` in serial loop.
 - Reading tools come out of schema → model focuses on analysis, not navigation.
 
-Returns (prefetch_ctx: str, trimmed_allowed_tools: list) — a string fica
+Returns (prefetch_ctx: str, trimmed_allowed_tools: list) — the string stays
 empty when no doc returns useful content; in this case the tools stay
 intact for the worker to follow the normal loop.
 """
@@ -42,7 +42,7 @@ async def prefetch_worker_documents(
 
     t_start = time.time()
     agent_logger.info(
-        f"[Worker Prefetch] {len(prefetch_doc_ids)} document_ids recebidos — buscando do BD sem LLM"
+        f"[Worker Prefetch] {len(prefetch_doc_ids)} document_ids received — fetching from DB without LLM"
     )
 
     from pathyderm.agents.agent_tools import (
@@ -63,7 +63,7 @@ async def prefetch_worker_documents(
             )
             return doc_id, _truncate_tool_output(raw, "read_chunk_detail")
         except Exception as e:
-            return doc_id, f"[Erro ao ler doc {doc_id}: {e}]"
+            return doc_id, f"[Error reading doc {doc_id}: {e}]"
 
     prefetch_results = await asyncio.gather(*[_fetch_one(str(did)) for did in prefetch_doc_ids])
     elapsed = time.time() - t_start
@@ -75,13 +75,13 @@ async def prefetch_worker_documents(
 
     if not prefetch_parts:
         agent_logger.warning(
-            "[Worker Prefetch] Nenhum doc retornou conteúdo útil — worker seguirá com LLM loop normal"
+            "[Worker Prefetch] No doc returned useful content — worker will proceed with the normal LLM loop"
         )
         return "", allowed_tools
 
     prefetch_ctx = "\n\n".join(prefetch_parts)
     agent_logger.info(
-        f"[⏱ Worker Prefetch] {len(prefetch_parts)} docs carregados do BD em {elapsed:.3f}s "
+        f"[⏱ Worker Prefetch] {len(prefetch_parts)} docs loaded from DB in {elapsed:.3f}s "
         f"({sum(len(c) for _, c in prefetch_results)}c total)"
     )
     log_citation_event(

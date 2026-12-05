@@ -114,7 +114,7 @@ class APISettings(BaseModel):
     # Agent Max Iterations: 0 = auto (model decides), >0 = fixed limit
     agent_max_iterations: int | None = 0
 
-    # Test LLM Model (Professora)
+    # Test LLM Model (Teacher)
     test_llm_model: str | None = None
 
     # Agent Domain Guidance — domain instructions injected into the agent’s system prompt
@@ -219,7 +219,7 @@ class APISettingsResponse(BaseModel):
     # Agent Max Iterations
     agent_max_iterations: int | None = 0
 
-    # Test LLM Model (Professora)
+    # Test LLM Model (Teacher)
     test_llm_model: str | None = None
 
     # Agent Domain Guidance

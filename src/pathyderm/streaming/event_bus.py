@@ -61,7 +61,7 @@ class AgentEventBus:
         """
         if event not in self.EVENTS:
             agent_logger.warning(
-                f"[EventBus] Evento desconhecido: '{event}'. Válidos: {self.EVENTS}"
+                f"[EventBus] Unknown event: '{event}'. Valid: {self.EVENTS}"
             )
             return
         self._hooks[event].append(callback)
@@ -127,8 +127,8 @@ def hook_log_tool_use(payload: dict) -> None:
 def hook_validate_citations_pre_submit(payload: dict) -> None:
     """Embedded Hook: Basic validation of citations before submission.
 
-    Verifies that all quotes [id_doc:X] in the answer correspond
-    a IDs na lista valid_document_ids.
+    Verifies that all citations [id_doc:X] in the answer correspond
+    to IDs in the valid_document_ids list.
     """
     import re
 
@@ -143,7 +143,7 @@ def hook_validate_citations_pre_submit(payload: dict) -> None:
 
     if invalid:
         agent_logger.warning(
-            f"[Hook:pre_submit] Citações inválidas detectadas: {invalid}. IDs válidos: {valid_ids}"
+            f"[Hook:pre_submit] Invalid citations detected: {invalid}. Valid IDs: {valid_ids}"
         )
 
 
@@ -155,7 +155,7 @@ def hook_session_end_summary(payload: dict) -> None:
 
     summary = ", ".join(f"{k}={v}" for k, v in sorted(tools.items()))
     agent_logger.info(
-        f"[Hook:session_end] Sessão encerrada em {duration:.1f}s. {calls} tool calls ({summary})"
+        f"[Hook:session_end] Session ended in {duration:.1f}s. {calls} tool calls ({summary})"
     )
 
 

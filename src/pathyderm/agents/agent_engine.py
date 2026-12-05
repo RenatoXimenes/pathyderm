@@ -24,7 +24,7 @@ from pathyderm.lib.utils import logger
 # Dedicated Logger Configuration for the Agent in File
 agent_logger = logging.getLogger("PathRAG_Agent")
 agent_logger.setLevel(logging.DEBUG)
-agent_logger.propagate = False  # Avoid duplicate in default console if you don't want to
+agent_logger.propagate = False  # Avoid duplicates in the default console if not wanted
 
 os.makedirs(os.path.join(os.getcwd(), "logs"), exist_ok=True)
 log_path = os.path.join(os.getcwd(), "logs", "pathrag_agent.log")
@@ -64,7 +64,7 @@ _INVERSE_TOOL_MAP.update(
 )
 
 
-# Tools PRESERVADAS implicitamente:
+# Tools PRESERVED implicitly:
 #   submit_answer, spawn_worker, submit_worker, distill_context
 
 
@@ -82,8 +82,8 @@ async def agent_query_stream(
 ) -> AsyncGenerator[str, None]:
     """
     Agentic RAG Engine (Iterative and Autonomous).
-    Replace the previous monolithic pipeline with a loop where LLM
-    decides which tools to use until you have confidence to submit the answer.
+    Replaces the previous monolithic pipeline with a loop where the LLM
+    decides which tools to use until it is confident enough to submit the answer.
     """
     # Audit context injection in global_config — read by llm_caller to
     # capture response.usage to persist TokenLog linked to thread_uuid.
@@ -120,7 +120,7 @@ async def agent_query_stream(
             yield _item  # NDJSON thinking steps
 
     if _bootstrap_result is None:
-        yield json.dumps({"type": "error", "content": "Bootstrap falhou criticamente."}) + "\n"
+        yield json.dumps({"type": "error", "content": "Bootstrap failed critically."}) + "\n"
         return
 
     # Unpack BootstrapResult into local scope
@@ -162,11 +162,11 @@ async def agent_query_stream(
         import time as _ae_time
 
         _ae_t0 = _ae_time.time()
-        # Track turn separation index to non-perder/cortar memory tools
+        # Track turn separation index so as not to lose/cut memory tools
         last_turn_idx = len(messages)
 
         # [Slice 36] Tool Tier: classifies the complexity of the query and starts the tier.
-        # O loop principal atualiza `_current_tool_tier` via escalate_tier_if_needed
+        # The main loop updates `_current_tool_tier` via escalate_tier_if_needed
         # (iter ≥3 without facts → rises; LLM asked for top tier tool → rises).
         from pathyderm.agents.tool_tier import (
             classify_tool_tier,
@@ -182,8 +182,8 @@ async def agent_query_stream(
             float(global_config.get("_est_params_b", 0) or 0),
         )
         agent_logger.info(
-            f"[ToolTier] Query classificada como '{_initial_tool_tier}' "
-            f"(após rebaixamento small-model: '{_current_tool_tier}')"
+            f"[ToolTier] Query classified as '{_initial_tool_tier}' "
+            f"(after small-model downgrade: '{_current_tool_tier}')"
         )
 
         yield (
@@ -201,7 +201,7 @@ async def agent_query_stream(
             _ae_iter_start = _ae_time.time()
             has_spawn_worker = False  # Reset per iteration; set to True in tool execution block
             if _transition_reason:
-                agent_logger.info(f"[State] Transição anterior: {_transition_reason}")
+                agent_logger.info(f"[State] Previous transition: {_transition_reason}")
             agent_logger.info(
                 f"[LOOP DEBUG] iteration={iteration}, effective_max={effective_max_iterations}, max_param={max_iterations}"
             )
@@ -247,7 +247,7 @@ async def agent_query_stream(
             _iter_facts = len(memory.scratchpad.get("discovered_facts", []))
             _iter_ids = len(memory.scratchpad.get("valid_document_ids", []))
             _iter_items = []
-            _iter_items.append("Processando resposta do modelo...")
+            _iter_items.append("Processing model response...")
             yield (
                 json.dumps(
                     {
@@ -255,7 +255,7 @@ async def agent_query_stream(
                         "step": {
                             "id": f"agent_iter_{iteration}",
                             "type": "reasoning",
-                            "title": f"Raciocínio — passo {iteration}",
+                            "title": f"Reasoning — step {iteration}",
                             "status": "in_progress",
                             "items": _iter_items,
                         },
@@ -267,17 +267,17 @@ async def agent_query_stream(
 
             # Main call with tools
             logger.info(f"RAG Agent Iteration {iteration}. Model: {model_name}")
-            agent_logger.info(f"=== INICIANDO ITERAÇÃO {iteration} ===")
-            agent_logger.debug(f"Sistema atual com L2 injetado: {messages[0]['content'][:300]}")
-            agent_logger.debug("Buscando resposta do LLM...")
+            agent_logger.info(f"=== STARTING ITERATION {iteration} ===")
+            agent_logger.debug(f"Current system with L2 injected: {messages[0]['content'][:300]}")
+            agent_logger.debug("Fetching LLM response...")
 
             # --- AUTO-COMPACTION & OVERFLOW GUARD ---
             from pathyderm.agents.context_manager import manage_overflow
 
             messages, last_turn_idx = manage_overflow(messages, model_name, provider)
 
-            # --- TodoWrite: Reminder Passivo (Desativado) ---
-            # For Architecture 10 to focus on speed, we remove the reminders of passive tasks.
+            # --- TodoWrite: Passive Reminder (Disabled) ---
+            # For Architecture 10 to focus on speed, we removed the passive task reminders.
             memory.turns_since_todo_write += 1
 
             # [Slice 36] Tool Tier scaling BEFORE the selection (legacy_v1:3549-3616).
@@ -310,9 +310,9 @@ async def agent_query_stream(
                 current_tool_tier=_current_tool_tier,
             )
 
-            # [Slice 36] Dynamic Tool Guides — substitui [[DYNAMIC_TOOL_GUIDES_PLACEHOLDER]]
-            # in the system prompt by the guides of the ACTIVAS tools. Without this the placeholder stays
-            # literal and the LLM receives instructions from tools that you cannot call (hallucination).
+            # [Slice 36] Dynamic Tool Guides — replaces [[DYNAMIC_TOOL_GUIDES_PLACEHOLDER]]
+            # in the system prompt with the guides of the ACTIVE tools. Without this the placeholder stays
+            # literal and the LLM receives instructions for tools it cannot call (hallucination).
             from pathyderm.agents.tool_tier import inject_dynamic_tool_guides
 
             _active_names = {t["function"]["name"] for t in active_tools}
@@ -321,8 +321,8 @@ async def agent_query_stream(
             )
 
             # [Slice 38] Exploratory Drift Detection (legacy_v1:3501-3544).
-            # Circuit-breaker estrutural: iter N/2 com 0 facts → injeta nudge
-            # of factual status (tempted tools, extracted facts).
+            # Structural circuit-breaker: iter N/2 with 0 facts → injects nudge
+            # with factual status (attempted tools, extracted facts).
             from pathyderm.agents.drift_detector import maybe_inject_drift_nudge
 
             maybe_inject_drift_nudge(
@@ -396,9 +396,9 @@ async def agent_query_stream(
                 # [Slice 40] If semantic doom detected, graceful force exit
                 if memory.scratchpad.pop("_semantic_doom_break", False):
                     agent_logger.error(
-                        f"[SemanticDoom] Iteração {iteration}: loop mental confirmado. "
-                        f"Saindo do action loop com resposta vazia — recovery handler "
-                        f"irá gerar abstenção honesta em vez de continuar alucinando."
+                        f"[SemanticDoom] Iteration {iteration}: mental loop confirmed. "
+                        f"Exiting the action loop with an empty answer — recovery handler "
+                        f"will generate an honest abstention instead of continuing to hallucinate."
                     )
                     memory.scratchpad["_abstain_reason"] = "semantic_doom_loop"
                     final_answer = ""
@@ -529,9 +529,9 @@ async def agent_query_stream(
                 break
 
             # [Slice 37] Auto-Fact Extraction (legacy_v1:5995-6049).
-            # Tool_results_list Scan O(n) to promote lines relevant to
-            # Query for discovered_facts, no cost of LLM. Critical for models
-            # small ones who often forget to call record_findings.
+            # O(n) scan of tool_results_list to promote lines relevant to the
+            # query into discovered_facts, with no LLM cost. Critical for small
+            # models that often forget to call record_findings.
             if tool_results_list and not submit_answer_found:
                 from pathyderm.agents.auto_fact_extractor import (
                     extract_auto_facts_from_tool_results,
@@ -578,7 +578,7 @@ async def agent_query_stream(
             # Timing per iteration
             _ae_iter_elapsed = _ae_time.time() - _ae_iter_start
             agent_logger.info(
-                f"[Agent Loop] Iteração {iteration}/{effective_max_iterations} concluída em {_ae_iter_elapsed:.2f}s"
+                f"[Agent Loop] Iteration {iteration}/{effective_max_iterations} completed in {_ae_iter_elapsed:.2f}s"
             )
 
         # [Slice 14] Post-loop extracted for orchestrator/post_loop.py
@@ -622,8 +622,8 @@ async def agent_query_stream(
             yield _post_chunk
 
     except Exception as e:
-        logger.error(f"Agent engine falhou criticamente: {e}", exc_info=True)
-        # --- EVENT BUS: Issue session_end even in error ---
+        logger.error(f"Agent engine failed critically: {e}", exc_info=True)
+        # --- EVENT BUS: Emit session_end even on error ---
         if _event_bus:
             _event_bus.emit(
                 "session_end",
@@ -631,10 +631,10 @@ async def agent_query_stream(
             )
         err_str = str(e)
         if "<html" in err_str.lower():
-            err_str = "Erro do provedor (Gateway/Timeout): A API do LLM retornou um erro 5XX (HTML) no servidor. O provedor pode estar instável ou a carga útil excedeu o limite de processamento."
+            err_str = "Provider error (Gateway/Timeout): The LLM API returned a 5XX (HTML) error on the server. The provider may be unstable or the payload exceeded the processing limit."
         yield (
             json.dumps(
-                {"type": "error", "content": f"O Agente falhou: {err_str}"},
+                {"type": "error", "content": f"The Agent failed: {err_str}"},
                 ensure_ascii=False,
             )
             + "\n"

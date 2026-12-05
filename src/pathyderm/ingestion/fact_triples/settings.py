@@ -1,7 +1,7 @@
 """
-Resolver de setting fact_triples_enabled.
+Resolver for the fact_triples_enabled setting.
 
-Hierarchy (highest priority for lowest):
+Hierarchy (highest priority to lowest):
   1. folder.fact_triples_enabled (None = no override, user inherits)
   2. user_settings.advanced_config["fact_triples_enabled"]
   3. Default: False (opt-in explicit)
@@ -18,7 +18,7 @@ def resolve_fact_triples_enabled(user_settings: Any, folder: Any | None = None) 
         folder: Folder instance (optional). If None, only use user default.
 
     Returns:
-        bool — True is due extrair/indexar/usar fact-triples in this context.
+        bool — True if fact-triples should be extracted/indexed/used in this context.
     """
     # 1) Folder Explicit Override (True/False)
     if folder is not None:

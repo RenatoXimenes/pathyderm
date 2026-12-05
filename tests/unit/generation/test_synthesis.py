@@ -53,13 +53,13 @@ def test_build_evidence_pack_empty():
 # ============================================================================
 @pytest.mark.asyncio
 async def test_synthesize_raises_on_empty_chunks():
-    with pytest.raises(ValueError, match="vazia"):
+    with pytest.raises(ValueError, match="empty"):
         await synthesize_answer("Quem é Maria?", [])
 
 
 @pytest.mark.asyncio
 async def test_synthesize_raises_on_empty_question():
-    with pytest.raises(ValueError, match="vazia"):
+    with pytest.raises(ValueError, match="empty"):
         await synthesize_answer("   ", [_chunk(0)])
 
 

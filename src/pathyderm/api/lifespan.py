@@ -2,9 +2,9 @@
 FastAPI lifespan — startup/shutdown hooks.
 
 CRITICAL: registers start_audit_worker on boot. Without this, audit events
-they keep accumulating in memory (in-memory line) and never persist.
+keep accumulating in memory (in-memory queue) and never persist.
 
-Uso em pathrag/api/main.py:
+Usage in pathrag/api/main.py:
     from pathyderm.api.lifespan import lifespan
     app = FastAPI(lifespan=lifespan)
 """
@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Startup: configura logging + inicia audit worker.
-    Shutdown: drena audit worker."""
+    """Startup: configures logging + starts the audit worker.
+    Shutdown: drains the audit worker."""
     # Boot
     configure_logging(level="INFO")
     logger.info("Pathyderm starting up...")

@@ -29,20 +29,20 @@ async def _get_node_data(
     global_config: dict | None = None,
 ):
     # PRIMARY: full natural-language query.
-    # Modern Embedding Models (Qwen3-Embedding-*, BGE-M3, e2-large-v2, etc.)
-    # were trained in retrieval with query = question in natural language
-    # (NQ, MS MARCO, HotpotQA). O instruction prefix `Instruct: Given a user
+    # Modern embedding models (Qwen3-Embedding-*, BGE-M3, e5-large-v2, etc.)
+    # were trained for retrieval with query = natural-language question
+    # (NQ, MS MARCO, HotpotQA). The instruction prefix `Instruct: Given a user
     # question...` applied in vector.py reinforces this contract.
-    # Keywords like bag-of-words were great for text-embedding-ada-002 (PathRAG
-    # original) but lose intenção/sintaxe in current models.
+    # Bag-of-words keywords were great for text-embedding-ada-002 (original
+    # PathRAG) but lose intent/syntax with current models.
     primary_search = original_query or query
     results = await entities_vdb.query(
         primary_search, top_k=query_param.top_k, document_ids=query_param.document_ids
     )
 
     # SECONDARY (dual-channel): keywords extracted as augmentation.
-    # Cover cases where LLM-word extractor has surfaced important terms
-    # that the original implicit question did not highlight.
+    # Covers cases where the LLM keyword extractor surfaced important terms
+    # that the original question left implicit.
     if query and query != primary_search:
         secondary_top_k = max(3, query_param.top_k // 2)
         secondary_results = await entities_vdb.query(
@@ -77,13 +77,13 @@ async def _get_node_data(
         if n is not None
     ]
 
-    # “Rerank of seed entities (opt-in, use unified reranker)”
-    # Fix upstream trash: entities_vdb returns by cosine bi-encoder, which
-    # The rerank reorders before the DFS.
+    # Rerank of seed entities (opt-in, uses the unified reranker).
+    # Fixes upstream noise: entities_vdb ranks by bi-encoder cosine, which
+    # is imprecise. The rerank reorders the seeds before the DFS.
     #
     # Toggle: addon_params.rerank_entity_seeds (default False, opt-in).
-    # Model: addon_params.cross_encoder_model = Unified reranker_model
-    # (even the main reranker model, kind=local or api).
+    # Model: addon_params.cross_encoder_model = unified reranker_model
+    # (same as the main reranker model, kind=local or api).
     _addon = (global_config or {}).get("addon_params", {}) or {}
     _rerank_seeds_enabled = bool(_addon.get("rerank_entity_seeds", False))
     _ce_model = _addon.get("cross_encoder_model")
@@ -121,27 +121,27 @@ async def _get_node_data(
                 reranked = [n for n, _ in scored[:_cap]]
                 _top_log = ", ".join(f"{n['entity_name'][:20]}={s:.3f}" for n, s in scored[:3])
                 logger.info(
-                    f"[EntitySeedRerank] ATIVO via {_ce_model}: "
-                    f"{_n_before} candidatos → top-{len(reranked)}. Top-3: {_top_log}"
+                    f"[EntitySeedRerank] ACTIVE via {_ce_model}: "
+                    f"{_n_before} candidates → top-{len(reranked)}. Top-3: {_top_log}"
                 )
                 node_datas = reranked
             else:
                 logger.info(
-                    f"[EntitySeedRerank] {_ce_model} devolveu scores inválidos — "
-                    f"mantendo ordem original."
+                    f"[EntitySeedRerank] {_ce_model} returned invalid scores — "
+                    f"keeping original order."
                 )
         except Exception as e:
             logger.error(
-                f"[EntitySeedRerank] falhou ({_ce_model}) — mantendo ordem original bi-encoder: {e}"
+                f"[EntitySeedRerank] failed ({_ce_model}) — keeping original bi-encoder order: {e}"
             )
     elif _rerank_seeds_enabled and not _ce_model:
         logger.info(
-            "[EntitySeedRerank] Toggle ON mas cross_encoder_model não configurado "
-            "— rerank PULADO (auditoria: sem fallback oculto)."
+            "[EntitySeedRerank] Toggle ON but cross_encoder_model not configured "
+            "— rerank SKIPPED (audit: no hidden fallback)."
         )
     else:
         logger.debug(
-            f"[EntitySeedRerank] Desligado (toggle={_rerank_seeds_enabled}, "
+            f"[EntitySeedRerank] Off (toggle={_rerank_seeds_enabled}, "
             f"model={'set' if _ce_model else 'unset'}, candidates={len(node_datas)})"
         )
 
@@ -215,7 +215,7 @@ async def _find_most_related_text_unit_from_entities(
 ):
     node_datas = [dp for dp in node_datas if dp and (dp.get("chunk_ids") or dp.get("source_id"))]
 
-    # “Hub-aware Cap per Entity” (Week 3, Fix P3) ““
+    # Hub-aware cap per entity (Week 3, fix P3)
     # Limits how many chunks each source entity can contribute.
     # Hubs (e.g. ACME_HOSPITAL=97 chunks) stop flooding the pool.
     # Opt-in via addon_params.hub_aware_enabled.
@@ -234,7 +234,7 @@ async def _find_most_related_text_unit_from_entities(
             chunk_list = split_string_by_multi_markers(dp["source_id"], [GRAPH_FIELD_SEP])
         else:
             chunk_list = []
-        # Cap per entity when hub-aware connected
+        # Cap per entity when hub-aware is on
         if _hub_aware_enabled and len(chunk_list) > _max_chunks_per_entity:
             chunk_list = chunk_list[:_max_chunks_per_entity]
         text_units.append(chunk_list)
@@ -306,10 +306,10 @@ async def _find_most_related_text_unit_from_entities(
         logger.warning("No valid text units found")
         return []
 
-    # ── Hub-aware ranking (Semana 3, fix P3) ──
+    # ── Hub-aware ranking (Week 3, fix P3) ──
     # When hub_aware_enabled, apply saturated penalty `1/√(1+entity_chunk_count)`
     # to the sorting score ONLY for entities with low similarity to the query.
-    # Result: irrelevant hubs chunks fall; hubs that are the answer rise.
+    # Result: chunks from irrelevant hubs drop; hubs that are the answer rise.
     if _hub_aware_enabled and query_text:
         from pathyderm.retrieval.hub_aware import (
             entity_query_similarity,
@@ -320,7 +320,7 @@ async def _find_most_related_text_unit_from_entities(
             (global_config or {}).get("addon_params", {}).get("hub_sim_threshold", 0.30)
         )
 
-        # Pre-computer similarity by entity-source (cache)
+        # Precompute similarity per source entity (cache)
         entity_sim_cache: dict[str, float] = {}
         for nd in node_datas:
             ename = nd.get("entity_name", "")
@@ -332,7 +332,7 @@ async def _find_most_related_text_unit_from_entities(
             ecount = tu.get("entity_chunk_count", 0)
             qs = entity_sim_cache.get(esrc, 0.0) if esrc else 0.0
             if qs < _sim_threshold and ecount > 0:
-                # Hub entity irrelevant to the query: penalizes
+                # Hub entity irrelevant to the query: penalize
                 tu["_hub_penalty"] = saturated_hub_penalty(ecount)
             else:
                 tu["_hub_penalty"] = 1.0
@@ -355,12 +355,12 @@ async def _find_most_related_text_unit_from_entities(
             except Exception:
                 base = 0.0
             tu["_adaptive_score"] = base * tu.get("_hub_penalty", 1.0)
-        # Sorts by adaptive score when it varies (hub_aware fired)
+        # Sort by adaptive score when it varies (hub_aware fired)
         if any(tu.get("_hub_penalty", 1.0) < 1.0 for tu in all_text_units):
             all_text_units.sort(key=lambda x: x.get("_adaptive_score", 0.0), reverse=True)
             logger.info(
-                f"[HubAware] aplicado: {sum(1 for tu in all_text_units if tu.get('_hub_penalty', 1.0) < 1.0)} "
-                f"chunks com penalty (sim<{_sim_threshold:.2f})"
+                f"[HubAware] applied: {sum(1 for tu in all_text_units if tu.get('_hub_penalty', 1.0) < 1.0)} "
+                f"chunks with penalty (sim<{_sim_threshold:.2f})"
             )
     else:
         all_text_units = sorted(all_text_units, key=lambda x: (x["order"], -x["relation_counts"]))
@@ -375,7 +375,7 @@ async def _find_most_related_text_unit_from_entities(
     if query_param.top_k and len(all_text_units) > query_param.top_k:
         all_text_units = all_text_units[: query_param.top_k]
 
-    # Yield entity_source / hub_penalty in the date object for MMR downstream
+    # Carry entity_source / hub_penalty in the data object for downstream MMR
     output = []
     for tu in all_text_units:
         d = dict(tu["data"]) if tu.get("data") else {}
@@ -397,10 +397,10 @@ async def _find_most_related_edges_from_entities3(
     """
     PathRAG flow-based path retrieval. Aligned with original BUPT-GAMMA/PathRAG.
 
-    query_text + global_config.addon_params.cross_encoder_model habilitam
-    Semantic running of hubs in DFS. No configuration → DFS makes cutting
-    Arbitrary (original behaviour of the paper) and log the decision to
-    maintain traceability (no model falls out of default).
+    query_text + global_config.addon_params.cross_encoder_model enable
+    semantic pruning of hubs in the DFS. Without configuration → the DFS does
+    arbitrary cutting (original behaviour of the paper) and logs the decision to
+    keep traceability (no model is silently picked as a default).
     """
     if not node_datas:
         return []
@@ -417,8 +417,8 @@ async def _find_most_related_edges_from_entities3(
     threshold = 0.3
     alpha = 0.8
 
-    # Solve model ONLY via explicit config (without hidden default).
-    # Path-pruning synchronous wheel inside the BFS — only accepts LOCAL reranker.
+    # Resolve the model ONLY via explicit config (no hidden default).
+    # Path pruning runs synchronously inside the BFS — only accepts a LOCAL reranker.
     # Kind=api models are skipped here (path pruning is by flow weight).
     reranker = None
     _ce_model = (global_config or {}).get("addon_params", {}).get("cross_encoder_model")
@@ -438,29 +438,29 @@ async def _find_most_related_edges_from_entities3(
             reranker = get_cross_encoder(_ce_model)
             if reranker is None:
                 logger.info(
-                    f"[PathPrune] cross_encoder_model='{_ce_model}' inválido — "
-                    f"pruning semântico desabilitado, fallback arbitrário ativo."
+                    f"[PathPrune] cross_encoder_model='{_ce_model}' invalid — "
+                    f"semantic pruning disabled, arbitrary fallback active."
                 )
             else:
-                logger.info(f"[PathPrune] Pruning semântico ativo — modelo: {_ce_model}")
+                logger.info(f"[PathPrune] Semantic pruning active — model: {_ce_model}")
         except Exception as e:
-            logger.error(f"[PathPrune] falha carregando {_ce_model}: {e}")
+            logger.error(f"[PathPrune] failed loading {_ce_model}: {e}")
             reranker = None
     elif query_text and _ce_model and not _ce_is_local:
         logger.info(
-            f"[PathPrune] Pruning semântico PULADO — modelo {_ce_model} é kind=api "
-            f"(BFS roda síncrono, só aceita modelo local). Fallback flow weight ativo."
+            f"[PathPrune] Semantic pruning SKIPPED — model {_ce_model} is kind=api "
+            f"(BFS runs synchronously, only accepts a local model). Flow-weight fallback active."
         )
     elif query_text:
         logger.info(
-            "[PathPrune] Pruning semântico PULADO — nenhum cross_encoder_model "
-            "em advanced_config (auditoria: sem fallback oculto)."
+            "[PathPrune] Semantic pruning SKIPPED — no cross_encoder_model "
+            "in advanced_config (audit: no hidden fallback)."
         )
 
     # Phase 1: DFS — returns per-pair path dict with hop segregation
-    # max_neighbors: active CE running when the node is hub. 30 is more aggressive than
-    # the original paper (50) — in graphs of documents most nodes have <50
-    # Neighbors, so 50 almost never fired semantic running. Override via
+    # max_neighbors: activates CE pruning when the node is a hub. 30 is more aggressive than
+    # the original paper (50) — in document graphs most nodes have <50
+    # neighbors, so 50 almost never triggered semantic pruning. Override via
     # addon_params.path_max_neighbors.
     _max_neighbors = int(
         (global_config or {}).get("addon_params", {}).get("path_max_neighbors", 30)
@@ -501,17 +501,17 @@ async def _find_most_related_edges_from_entities3(
 
     # Phase 3.5: CE rerank of the final paths (point missing from the pipeline).
     # The flow weight (BFS alpha decay) captures structural connectivity but is
-    # blind to Query semantics — paths via hubs with high flow can be
-    # This is where we score each path by the
+    # blind to query semantics — paths via hubs with high flow can be
+    # irrelevant. This is where we score each path by the
     # text-relation `(query, "u (kw) v: desc | v (kw) w: desc | ...")` and
-    # combinamos com flow normalizado: hybrid = α·flow + (1-α)·ce_score.
-    # α=0.4 → dominant EC (precision), flow as structural tiebraaker.
+    # combine it with normalized flow: hybrid = α·flow + (1-α)·ce_score.
+    # α=0.4 → CE dominant (precision), flow as structural tiebreaker.
     if reranker is not None and query_text and len(result_edge) > 1:
         _path_alpha = float(
             (global_config or {}).get("addon_params", {}).get("path_rerank_alpha", 0.4)
         )
-        # Limit CE inference cost: top-N rerankea per flow. Rest preserved
-        # at the end in order flow (go to the tail of the final_result later).
+        # Limit CE inference cost: rerank only the top-N by flow. The rest is kept
+        # at the end in flow order (goes to the tail of final_result later).
         _rerank_cap = int((global_config or {}).get("addon_params", {}).get("path_rerank_topn", 60))
         candidates = result_edge[:_rerank_cap]
         rest = result_edge[_rerank_cap:]
@@ -527,7 +527,7 @@ async def _find_most_related_edges_from_entities3(
                     edata = {}
                 kw = str(edata.get("keywords", "") or "").strip()
                 desc = str(edata.get("description", "") or "").strip()
-                seg = f"{u} ({kw or 'relacionado'}) {v}"
+                seg = f"{u} ({kw or 'related'}) {v}"
                 if desc:
                     seg += f": {desc}"
                 parts.append(seg)
@@ -546,13 +546,13 @@ async def _find_most_related_edges_from_entities3(
             try:
                 _top3 = ", ".join(f"hops={len(p) - 1} score={s:.3f}" for p, s in rescored[:3])
                 logger.info(
-                    f"[PathRerank] CE-rerankeado {len(candidates)} paths "
+                    f"[PathRerank] CE-reranked {len(candidates)} paths "
                     f"(α_flow={_path_alpha}). Top-3: {_top3}"
                 )
             except Exception:
                 pass
         except Exception as e:
-            logger.warning(f"[PathRerank] CE rerank falhou — mantendo ordem pura por flow: {e}")
+            logger.warning(f"[PathRerank] CE rerank failed — keeping pure flow order: {e}")
 
     # Phase 4: Hop quotas — balance 1/2/3-hop paths (original paper logic)
     length_1 = int(len(one_hop_paths) / 2) if one_hop_paths else 0
@@ -575,8 +575,8 @@ async def _find_most_related_edges_from_entities3(
 
     # Formatting into Textual Relational Paths
     relationship = []
-    # A3: Path counter discarded by missing edge. Aggregate not to
-    # pollute log — send 1 message at the end with the total + sample.
+    # A3: counter of paths discarded due to a missing edge. Aggregated so as not to
+    # pollute the log — emit 1 message at the end with the total + sample.
     _dropped_null_edges = 0
     _dropped_samples: list[tuple] = []
 
@@ -599,40 +599,40 @@ async def _find_most_related_edges_from_entities3(
                     _dropped_samples.append(tuple(path))
                 continue
 
-            e1 = f" através da relação ({edge0.get('keywords', 'relacionado')}: {edge0.get('description', '')}) conectando {s_name} e {b1_name}. "
-            e2 = f" através da relação ({edge1.get('keywords', 'relacionado')}: {edge1.get('description', '')}) conectando {b1_name} e {b2_name}. "
-            e3 = f" através da relação ({edge2.get('keywords', 'relacionado')}: {edge2.get('description', '')}) conectando {b2_name} e {t_name}. "
+            e1 = f" through edge({edge0.get('keywords', 'related')}: {edge0.get('description', '')}) to connect to {s_name} and {b1_name}. "
+            e2 = f" through edge({edge1.get('keywords', 'related')}: {edge1.get('description', '')}) to connect to {b1_name} and {b2_name}. "
+            e3 = f" through edge({edge2.get('keywords', 'related')}: {edge2.get('description', '')}) to connect to {b2_name} and {t_name}. "
 
             s = await knowledge_graph_inst.get_node(s_name)
             s_desc = (
-                f"A entidade {s_name} é um(a) {s.get('entity_type', 'DESCONHECIDO')} com a descrição ({s.get('description', '')})"
+                f"The entity {s_name} is a {s.get('entity_type', 'UNKNOWN')} with the description({s.get('description', '')})"
                 if s
                 else ""
             )
 
             b1 = await knowledge_graph_inst.get_node(b1_name)
             b1_desc = (
-                f"A entidade {b1_name} é um(a) {b1.get('entity_type', 'DESCONHECIDO')} com a descrição ({b1.get('description', '')})"
+                f"The entity {b1_name} is a {b1.get('entity_type', 'UNKNOWN')} with the description({b1.get('description', '')})"
                 if b1
                 else ""
             )
 
             b2 = await knowledge_graph_inst.get_node(b2_name)
             b2_desc = (
-                f"A entidade {b2_name} é um(a) {b2.get('entity_type', 'DESCONHECIDO')} com a descrição ({b2.get('description', '')})"
+                f"The entity {b2_name} is a {b2.get('entity_type', 'UNKNOWN')} with the description({b2.get('description', '')})"
                 if b2
                 else ""
             )
 
             t = await knowledge_graph_inst.get_node(t_name)
             t_desc = (
-                f"A entidade {t_name} é um(a) {t.get('entity_type', 'DESCONHECIDO')} com a descrição ({t.get('description', '')})"
+                f"The entity {t_name} is a {t.get('entity_type', 'UNKNOWN')} with the description({t.get('description', '')})"
                 if t
                 else ""
             )
 
             relationship.append(
-                f"{s_desc}{e1}{b1_desc} e {b1_desc}{e2}{b2_desc} e {b2_desc}{e3}{t_desc}"
+                f"{s_desc}{e1}{b1_desc} and {b1_desc}{e2}{b2_desc} and {b2_desc}{e3}{t_desc}"
             )
 
         elif len(path) == 3:
@@ -650,31 +650,31 @@ async def _find_most_related_edges_from_entities3(
                     _dropped_samples.append(tuple(path))
                 continue
 
-            e1 = f" através da relação ({edge0.get('keywords', 'relacionado')}: {edge0.get('description', '')}) conectando {s_name} e {b_name}. "
-            e2 = f" através da relação ({edge1.get('keywords', 'relacionado')}: {edge1.get('description', '')}) conectando {b_name} e {t_name}. "
+            e1 = f" through edge({edge0.get('keywords', 'related')}: {edge0.get('description', '')}) to connect to {s_name} and {b_name}. "
+            e2 = f" through edge({edge1.get('keywords', 'related')}: {edge1.get('description', '')}) to connect to {b_name} and {t_name}. "
 
             s = await knowledge_graph_inst.get_node(s_name)
             s_desc = (
-                f"A entidade {s_name} é um(a) {s.get('entity_type', 'DESCONHECIDO')} com a descrição ({s.get('description', '')})"
+                f"The entity {s_name} is a {s.get('entity_type', 'UNKNOWN')} with the description({s.get('description', '')})"
                 if s
                 else ""
             )
 
             b = await knowledge_graph_inst.get_node(b_name)
             b_desc = (
-                f"A entidade {b_name} é um(a) {b.get('entity_type', 'DESCONHECIDO')} com a descrição ({b.get('description', '')})"
+                f"The entity {b_name} is a {b.get('entity_type', 'UNKNOWN')} with the description({b.get('description', '')})"
                 if b
                 else ""
             )
 
             t = await knowledge_graph_inst.get_node(t_name)
             t_desc = (
-                f"A entidade {t_name} é um(a) {t.get('entity_type', 'DESCONHECIDO')} com a descrição ({t.get('description', '')})"
+                f"The entity {t_name} is a {t.get('entity_type', 'UNKNOWN')} with the description({t.get('description', '')})"
                 if t
                 else ""
             )
 
-            relationship.append(f"{s_desc}{e1}{b_desc} e {b_desc}{e2}{t_desc}")
+            relationship.append(f"{s_desc}{e1}{b_desc} and {b_desc}{e2}{t_desc}")
 
         elif len(path) == 2:
             s_name, t_name = path[0], path[1]
@@ -688,18 +688,18 @@ async def _find_most_related_edges_from_entities3(
                     _dropped_samples.append(tuple(path))
                 continue
 
-            e = f" através da relação ({edge0.get('keywords', 'relacionado')}: {edge0.get('description', '')}) conectando {s_name} e {t_name}. "
+            e = f" through edge({edge0.get('keywords', 'related')}: {edge0.get('description', '')}) to connect to {s_name} and {t_name}. "
 
             s = await knowledge_graph_inst.get_node(s_name)
             s_desc = (
-                f"A entidade {s_name} é um(a) {s.get('entity_type', 'DESCONHECIDO')} com a descrição ({s.get('description', '')})"
+                f"The entity {s_name} is a {s.get('entity_type', 'UNKNOWN')} with the description({s.get('description', '')})"
                 if s
                 else ""
             )
 
             t = await knowledge_graph_inst.get_node(t_name)
             t_desc = (
-                f"A entidade {t_name} é um(a) {t.get('entity_type', 'DESCONHECIDO')} com a descrição ({t.get('description', '')})"
+                f"The entity {t_name} is a {t.get('entity_type', 'UNKNOWN')} with the description({t.get('description', '')})"
                 if t
                 else ""
             )
@@ -708,8 +708,8 @@ async def _find_most_related_edges_from_entities3(
 
     if _dropped_null_edges:
         logger.info(
-            f"[PathDrop] {_dropped_null_edges}/{len(final_result)} paths descartados "
-            f"por edge ausente. Amostra: {_dropped_samples}"
+            f"[PathDrop] {_dropped_null_edges}/{len(final_result)} paths discarded "
+            f"due to missing edge. Sample: {_dropped_samples}"
         )
 
     # Truncate by token size (original paper does this, prevents context overflow)

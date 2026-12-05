@@ -126,7 +126,7 @@ async def bootstrap_agent_session(
     profiler_totals = {}
 
     def _prof_start(
-        label: str, agent: str = "Orquestrador", tool: str = "", input_summary: str = ""
+        label: str, agent: str = "Orchestrator", tool: str = "", input_summary: str = ""
     ) -> dict:
         span = {
             "label": label,
@@ -181,12 +181,12 @@ async def bootstrap_agent_session(
                     f"[SessionPersistence] Stripped {_stale_count} stale integer-only IDs from restored session"
                 )
             agent_logger.info(
-                f"[SessionPersistence] Sessão anterior restaurada — "
-                f"{len(_clean_facts)} fatos, {len(_clean_ids)} referências"
+                f"[SessionPersistence] Previous session restored — "
+                f"{len(_clean_facts)} facts, {len(_clean_ids)} references"
             )
     except Exception as _sp_err:
         agent_logger.debug(
-            f"[SessionPersistence] Não foi possível carregar sessão anterior: {_sp_err}"
+            f"[SessionPersistence] Could not load previous session: {_sp_err}"
         )
 
     # --- AUTO-MEMORY ---
@@ -211,11 +211,11 @@ async def bootstrap_agent_session(
                     if _vid_str not in memory.scratchpad.get("valid_document_ids", []):
                         memory.scratchpad.setdefault("valid_document_ids", []).append(_vid_str)
                 agent_logger.info(
-                    f"[AutoMemory] Memória do namespace '{namespace}' carregada — "
-                    f"{len(_ns_clean_facts)} fatos herdados (sanitizados) de sessões anteriores"
+                    f"[AutoMemory] Namespace memory '{namespace}' loaded — "
+                    f"{len(_ns_clean_facts)} facts inherited (sanitized) from previous sessions"
                 )
         except Exception as _am_err:
-            agent_logger.debug(f"[AutoMemory] Falha ao carregar memória do namespace: {_am_err}")
+            agent_logger.debug(f"[AutoMemory] Failed to load namespace memory: {_am_err}")
 
     agent_logger.info(f"[⏱ SessionPersistence+AutoMemory] {time.time() - _phase_t:.3f}s")
 
@@ -231,7 +231,7 @@ async def bootstrap_agent_session(
             {"thread_uuid": thread_uuid, "query": query, "namespace": namespace},
         )
     except Exception as _bus_err:
-        agent_logger.debug(f"[EventBus] Falha ao inicializar: {_bus_err}")
+        agent_logger.debug(f"[EventBus] Failed to initialize: {_bus_err}")
     agent_logger.info(f"[⏱ EventBus] {time.time() - _phase_t:.3f}s")
 
     # --- BOOT YIELD ---
@@ -255,12 +255,12 @@ async def bootstrap_agent_session(
                     if _res and _res.name:
                         _workspace_display_name = _res.name
     except Exception as _e:
-        agent_logger.debug(f"Falha ao resolver nome do folder: {_e}")
+        agent_logger.debug(f"Failed to resolve folder name: {_e}")
 
     _boot_items = [f"Workspace: {_workspace_display_name}"]
     if _boot_facts > 0 or _boot_ids > 0:
         _boot_items.append(
-            f"Sessão anterior restaurada — {_boot_facts} fatos, {_boot_ids} referências"
+            f"Previous session restored — {_boot_facts} facts, {_boot_ids} references"
         )
     yield (
         json.dumps(
@@ -269,7 +269,7 @@ async def bootstrap_agent_session(
                 "step": {
                     "id": "agent_boot",
                     "type": "reasoning",
-                    "title": "Iniciando investigação",
+                    "title": "Starting investigation",
                     "status": "in_progress",
                     "items": _boot_items,
                 },
@@ -298,7 +298,7 @@ async def bootstrap_agent_session(
 
     # Run the capability estimate ONCE and propagate to global_config.
     # Downstream consumers (e.g. citefix_pipeline for skip from LLM fallback in
-    # small models) leem `_est_params_b` and `_context_window` instead of
+    # small models) read `_est_params_b` and `_context_window` instead of
     # recalculate probe. Cheap: ~0s when server responds to /v1/models.
     _model_cap = estimate_model_capability(provider, model_name, global_config)
     global_config["_est_params_b"] = _model_cap["est_params_b"]
@@ -336,19 +336,19 @@ async def bootstrap_agent_session(
     )
     if _is_local_or_small:
         system_prompt = re.sub(
-            r"# FORMATO DE RACIOCÍNIO LÓGICO \(SCRATCHPAD\).*?# POLÍTICA DE DECISÃO ÓTIMA",
-            "# POLÍTICA DE DECISÃO ÓTIMA",
+            r"# LOGICAL REASONING FORMAT \(SCRATCHPAD\).*?# OPTIMAL DECISION POLICY",
+            "# OPTIMAL DECISION POLICY",
             system_prompt,
             flags=re.DOTALL | re.IGNORECASE,
         )
         system_prompt += (
-            "\n\n# INSTRUÇÃO CRÍTICA PARA USO DE FERRAMENTAS:\n"
-            "Você é um agente. Você DEVE chamar UMA ferramenta ao invés de responder diretamente.\n"
-            "Digite o formato abaixo NO FINAL do seu texto para executar a ação:\n"
-            'Formato exato obrigatório: [nome_da_ferramenta(argumento="valor")]\n\n'
-            'Exemplo para pesquisar: [pathrag_search(query="o que quero buscar")]\n'
-            'Exemplo para responder: [submit_answer(answer="sua resposta final aqui")]\n'
-            "NUNCA use JSON. NUNCA misture diferentes ferramentas."
+            "\n\n# CRITICAL INSTRUCTION FOR TOOL USE:\n"
+            "You are an agent. You MUST call ONE tool instead of answering directly.\n"
+            "Type the format below AT THE END of your text to execute the action:\n"
+            'Mandatory exact format: [tool_name(argument="value")]\n\n'
+            'Example to search: [pathrag_search(query="what I want to search for")]\n'
+            'Example to answer: [submit_answer(answer="your final answer here")]\n'
+            "NEVER use JSON. NEVER mix different tools."
         )
 
     # --- INSTRUCTION LOADER ---
@@ -362,19 +362,19 @@ async def bootstrap_agent_session(
         if _instructions:
             _merged = _instr_loader.merge_instructions(_instructions)
             if _merged.strip():
-                system_prompt += "\n\n# Instruções do Administrador\n" + _merged + "\n"
+                system_prompt += "\n\n# Administrator Instructions\n" + _merged + "\n"
                 _injected_instructions = True
                 agent_logger.info(
-                    f"[InstructionLoader] {len(_instructions)} instruções injetadas "
+                    f"[InstructionLoader] {len(_instructions)} instructions injected "
                     f"({len(_merged)} chars)"
                 )
     except Exception as _il_err:
-        agent_logger.debug(f"[InstructionLoader] Falha: {_il_err}")
+        agent_logger.debug(f"[InstructionLoader] Failure: {_il_err}")
 
     if not _injected_instructions:
         domain_guidance = global_config.get("agent_domain_guidance")
         if domain_guidance and domain_guidance.strip():
-            system_prompt += "\n\n# Guia de Domínio\n" + domain_guidance.strip() + "\n"
+            system_prompt += "\n\n# Domain Guide\n" + domain_guidance.strip() + "\n"
 
     # --- SKILLS ---
     _phase_t = time.time()
@@ -396,34 +396,34 @@ async def bootstrap_agent_session(
                 )
                 query = _clean_query
                 agent_logger.info(
-                    f"[Skill] '{_skill_name}' ativada para esta sessão. "
-                    f"Tools filtradas: {len(_skill_filtered_tools) if _skill_filtered_tools else 'todas'}"
+                    f"[Skill] '{_skill_name}' activated for this session. "
+                    f"Filtered tools: {len(_skill_filtered_tools) if _skill_filtered_tools else 'all'}"
                 )
             else:
-                agent_logger.warning(f"[Skill] '{_skill_name}' não encontrada, ignorando.")
+                agent_logger.warning(f"[Skill] '{_skill_name}' not found, ignoring.")
     except Exception as _skill_err:
-        agent_logger.debug(f"[Skill] Erro ao carregar skill: {_skill_err}")
+        agent_logger.debug(f"[Skill] Error loading skill: {_skill_err}")
     agent_logger.info(f"[⏱ Skills] {time.time() - _phase_t:.3f}s")
 
     # --- MEMORY PARITY ---
     if history_messages and len(history_messages) > 0:
         _hist_buffer = []
         for msg in history_messages[-6:]:
-            role_name = "USUÁRIO" if msg.get("role") == "user" else "AGENTE"
+            role_name = "USER" if msg.get("role") == "user" else "AGENT"
             content = msg.get("content", "")
             if len(content) > 1200:
-                content = content[:1200] + " ... [truncado]"
+                content = content[:1200] + " ... [truncated]"
             _hist_buffer.append(f"{role_name}:\n{content}")
         hist_text = "\n\n".join(_hist_buffer)
         system_prompt += (
-            "\n\n# Histórico Recente da Conversa\n"
-            "O contexto abaixo fornece a trilha da conversa atual. "
-            "EXTREMAMENTE ÚTIL para resolver anáforas e referências como 'nele', 'isso', 'desse local'.\n"
+            "\n\n# Recent Conversation History\n"
+            "The context below provides the trail of the current conversation. "
+            "EXTREMELY USEFUL for resolving anaphora and references such as 'nele', 'isso', 'desse local'.\n"
             f"<conversation_history>\n{hist_text}\n</conversation_history>\n"
         )
 
-    # SessionMemory (self.memory) is the actual loop state machine; no
-    # We duplicate AgentTurnState here. The loop consumes direct iteration/messages.
+    # SessionMemory (self.memory) is the actual loop state machine; we do
+    # not duplicate AgentTurnState here. The loop consumes direct iteration/messages.
     iteration = 0
     messages = [
         {"role": "system", "content": system_prompt},
@@ -432,7 +432,7 @@ async def bootstrap_agent_session(
 
     # [Slice 39] Token Budget Diagnostic (legacy_v1:1860-1873).
     # Structured token breakdown log in the initial prompt — essential for
-    # debugging small models that shoot OverflowGuard right into iter 1.
+    # debugging small models that trigger OverflowGuard right in iter 1.
     try:
         _sys_len = len(system_prompt)
         _toc_len = len(toc_map) if toc_map else 0
@@ -490,13 +490,13 @@ async def bootstrap_agent_session(
 
     if _detect_complex_query(query):
         _execution_plan = [
-            "Buscar e identificar documentos relevantes via pathrag_search ou rag_search",
-            "Delegar leitura profunda via spawn_worker para extrair fatos detalhados",
-            "Consolidar fatos via record_findings e verificar completude",
-            "Formular e submeter resposta final com citações via submit_answer",
+            "Search for and identify relevant documents via pathrag_search or rag_search",
+            "Delegate deep reading via spawn_worker to extract detailed facts",
+            "Consolidate facts via record_findings and check completeness",
+            "Formulate and submit the final answer with citations via submit_answer",
         ]
         agent_logger.info(
-            f"[PlanningFlow] Query complexa detectada. Plano de {len(_execution_plan)} passos ativado."
+            f"[PlanningFlow] Complex query detected. {len(_execution_plan)}-step plan activated."
         )
 
     # --- MODEL FUNCTION CLOSURES ---

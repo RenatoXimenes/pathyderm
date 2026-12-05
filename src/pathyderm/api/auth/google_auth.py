@@ -51,7 +51,7 @@ _CODE_TTL_SECONDS = 900
 
 def _was_code_consumed(code: str) -> bool:
     now = time.time()
-    # Limpeza lazy
+    # Lazy cleanup
     expired = [k for k, t in _CONSUMED_CODES.items() if now - t > _CODE_TTL_SECONDS]
     for k in expired:
         _CONSUMED_CODES.pop(k, None)
@@ -129,14 +129,14 @@ async def google_callback(
     # Guard #1: rejects re-exchange from the same code (F5, React StrictMode, etc.)
     if _was_code_consumed(code):
         logger.warning(
-            f"[GoogleOAuth] Authorization code já consumido (hash={hashlib.sha256(code.encode()).hexdigest()[:16]}). "
-            f"Provável F5/duplo-submit no callback."
+            f"[GoogleOAuth] Authorization code already consumed (hash={hashlib.sha256(code.encode()).hexdigest()[:16]}). "
+            f"Likely F5/double-submit on the callback."
         )
         raise HTTPException(
             status_code=400,
             detail=(
-                "Esse código de autorização já foi usado. Códigos Google OAuth são de uso único. "
-                "Feche esta aba e refaça o login do início em /auth/google/login."
+                "This authorization code has already been used. Google OAuth codes are single-use. "
+                "Close this tab and log in again from the start at /auth/google/login."
             ),
         )
 
@@ -153,7 +153,7 @@ async def google_callback(
 
     cv = request.cookies.get("google_code_verifier")
     logger.info(
-        f"[GoogleOAuth] callback iniciado: state={(state or '')[:8]}..., "
+        f"[GoogleOAuth] callback started: state={(state or '')[:8]}..., "
         f"code_len={len(code)}, code_verifier_cookie={'present' if cv else 'MISSING'}, "
         f"redirect_uri={redirect_uri}"
     )

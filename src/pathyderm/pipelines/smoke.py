@@ -1,14 +1,14 @@
 """
 SmokePipeline — deterministic pipeline for smoke tests end-to-end.
 
-DO NOT call LLM, DO NOT call DB, DO NOT retrieval. Only emits a sequence
-fixed events to validate that WIRING of API → registry → pipeline
-→ stream → wire format funciona ponta-a-ponta.
+DOES NOT call the LLM, DOES NOT touch the DB, DOES NOT retrieve. Only emits a fixed
+sequence of events to validate that the WIRING of API → registry → pipeline
+→ stream → wire format works end-to-end.
 
 Typical use:
 - Chats/routes.py integration test without relying on credentials/DB
 - Quick check on deploy: curl with mode=smoke should return
-  NDJSON conhecido
+  known NDJSON
 - Front-end debugging (consume synthetic events)
 
 Events issued (always in the same order):
@@ -21,7 +21,7 @@ Events issued (always in the same order):
 7. CitationValidated(valid_count=1, invalid_count=0)
 8. Final(answer=...)
 
-Honra cancellation: checa context.cancelled() entre tokens.
+Honors cancellation: checks context.cancelled() between tokens.
 """
 
 from __future__ import annotations
@@ -48,12 +48,12 @@ from .registry import register_pipeline
 from .request import PipelineRequest
 
 MODE_SMOKE = "smoke"
-"""Mode string pro SmokePipeline. Não no registry.MODE_* canonical pq
-não é tech de retrieval real — é test fixture."""
+"""Mode string for SmokePipeline. Not among the canonical registry.MODE_* because
+it is not a real retrieval technology — it is a test fixture."""
 
 
 _DEFAULT_TOKENS = ("Hello, ", "this ", "is ", "a ", "smoke ", "test ", "response.")
-"""Default token sequence se request não setar overrides['smoke_tokens']."""
+"""Default token sequence if the request does not set overrides['smoke_tokens']."""
 
 
 class SmokePipeline:
@@ -84,7 +84,7 @@ class SmokePipeline:
                 "type": "reasoning",
                 "title": "Smoke pipeline running",
                 "status": "in_progress",
-                "items": ["Pipeline determinístico — sem LLM call"],
+                "items": ["Deterministic pipeline — no LLM call"],
             }
         )
 
@@ -106,7 +106,7 @@ class SmokePipeline:
                     "page_number": 1,
                     "start_line": 1,
                     "end_line": 3,
-                    "content": "Trecho sintético do smoke pipeline.",
+                    "content": "Synthetic excerpt from the smoke pipeline.",
                     "score": 1.0,
                 }
             ]
@@ -119,7 +119,7 @@ class SmokePipeline:
                 "type": "reasoning",
                 "title": "Smoke pipeline running",
                 "status": "completed",
-                "items": ["Pipeline determinístico — sem LLM call"],
+                "items": ["Deterministic pipeline — no LLM call"],
             }
         )
 
@@ -178,7 +178,7 @@ class SmokePipeline:
         return _DEFAULT_TOKENS
 
     def _resolve_token_delay(self, request: PipelineRequest) -> float:
-        """Permite override via request.overrides['smoke_token_delay_s'] (float)."""
+        """Allows override via request.overrides['smoke_token_delay_s'] (float)."""
         override = (request.overrides or {}).get("smoke_token_delay_s", 0.0)
         try:
             return max(0.0, float(override))

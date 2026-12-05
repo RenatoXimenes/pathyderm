@@ -1,11 +1,11 @@
 """
-Session Persistence — Agency session persistence in PostgreSQL.
+Session Persistence — Agent session persistence in PostgreSQL.
 
-Inspirado no Claude Code: "Conversations are stored as JSON transcript files on disk.
+Inspired by Claude Code: "Conversations are stored as JSON transcript files on disk.
 Each conversation has a unique session ID. You can resume a previous conversation
 with --resume <session-id>."
 
-Allows you to save agent checkspoints (scratchpad, facts, valid IDs) and resume
+Allows saving agent checkpoints (scratchpad, facts, valid IDs) and resume
 investigations without repeating the work already done.
 """
 
@@ -108,7 +108,7 @@ class SessionPersistence:
                     f"facts={len(discovered_facts)}, ids={len(valid_document_ids)}"
                 )
         except Exception as e:
-            agent_logger.warning(f"[SessionPersistence] Falha ao salvar checkpoint: {e}")
+            agent_logger.warning(f"[SessionPersistence] Failed to save checkpoint: {e}")
 
     def load_checkpoint(self, thread_uuid: str) -> dict | None:
         """Loads the latest checkpoint of a session.
@@ -118,7 +118,7 @@ class SessionPersistence:
         2. Recent completed session (status='completed', last 2h) — for cross-message continuation
 
         Returns:
-            dict com keys: scratchpad, discovered_facts, valid_document_ids,
+            dict with keys: scratchpad, discovered_facts, valid_document_ids,
                           iteration_count, query_original, namespace
             or None if there is no eligible session.
         """
@@ -158,7 +158,7 @@ class SessionPersistence:
                     "namespace": row[5] or "",
                 }
         except Exception as e:
-            agent_logger.warning(f"[SessionPersistence] Falha ao carregar checkpoint: {e}")
+            agent_logger.warning(f"[SessionPersistence] Failed to load checkpoint: {e}")
             return None
 
     def mark_completed(self, thread_uuid: str) -> None:
@@ -175,10 +175,10 @@ class SessionPersistence:
                 )
                 conn.commit()
                 agent_logger.debug(
-                    f"[SessionPersistence] Sessão marcada como completed — thread={thread_uuid}"
+                    f"[SessionPersistence] Session marked as completed — thread={thread_uuid}"
                 )
         except Exception as e:
-            agent_logger.warning(f"[SessionPersistence] Falha ao marcar completed: {e}")
+            agent_logger.warning(f"[SessionPersistence] Failed to mark completed: {e}")
 
     def mark_abandoned(self, thread_uuid: str) -> None:
         """Mark session as abandoned (timeout or fatal error)."""
@@ -194,7 +194,7 @@ class SessionPersistence:
                 )
                 conn.commit()
         except Exception as e:
-            agent_logger.warning(f"[SessionPersistence] Falha ao marcar abandoned: {e}")
+            agent_logger.warning(f"[SessionPersistence] Failed to mark abandoned: {e}")
 
     # =========================================================================
     # Auto-Memory: Persistent Learning by Namespace (Claude Code Pattern)
@@ -332,18 +332,18 @@ class SessionPersistence:
 
                 conn.commit()
                 agent_logger.info(
-                    f"[AutoMemory] Memória do namespace '{namespace}' salva — "
-                    f"{len(discovered_facts)} fatos, {len(valid_document_ids)} IDs"
+                    f"[AutoMemory] Namespace memory '{namespace}' saved — "
+                    f"{len(discovered_facts)} facts, {len(valid_document_ids)} IDs"
                 )
         except Exception as e:
             # Table may not exist yet — silent failure
-            agent_logger.debug(f"[AutoMemory] Falha ao salvar memória do namespace: {e}")
+            agent_logger.debug(f"[AutoMemory] Failed to save namespace memory: {e}")
 
     def load_namespace_memory(self, namespace: str) -> dict | None:
         """Loads persistent memory from namespace to pre-popular session.
 
         Returns:
-            dict com keys: facts, valid_ids
+            dict with keys: facts, valid_ids
             or None if there is no saved memory.
         """
         try:
@@ -366,5 +366,5 @@ class SessionPersistence:
                     "valid_ids": row[1] if isinstance(row[1], list) else json.loads(row[1] or "[]"),
                 }
         except Exception as e:
-            agent_logger.debug(f"[AutoMemory] Falha ao carregar memória do namespace: {e}")
+            agent_logger.debug(f"[AutoMemory] Failed to load namespace memory: {e}")
             return None

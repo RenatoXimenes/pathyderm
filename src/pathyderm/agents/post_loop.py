@@ -138,7 +138,7 @@ async def execute_post_loop(ctx: PostLoopContext) -> AsyncGenerator[str, None]:
     real_context = build_real_context(retrieved_data, final_answer, final_citations)
 
     agent_logger.info(
-        f"[⏱ ContextEmit] Emitindo {len(real_context)} sources. IDs: {[r.get('id') for r in real_context]}"
+        f"[⏱ ContextEmit] Emitting {len(real_context)} sources. IDs: {[r.get('id') for r in real_context]}"
     )
     if ctx.log_citation_event:
         ctx.log_citation_event(
@@ -200,16 +200,16 @@ async def execute_post_loop(ctx: PostLoopContext) -> AsyncGenerator[str, None]:
                 {
                     "id": cid,
                     "document_id": cid,
-                    "filename": item.get("filename") or item.get("source") or "Documento",
-                    "source": item.get("filename") or item.get("source") or "Documento",
+                    "filename": item.get("filename") or item.get("source") or "Document",
+                    "source": item.get("filename") or item.get("source") or "Document",
                     "score": 1.0,
                 }
             )
 
     # 7. Token streaming — ALWAYS issues tokens for the frontend to render the answer.
-    # Before, when corrections=True (citation_fix issued), tokens were jumped
-    # And the answer was stuck in the "thinking" balloon indefinitely because
-    # o frontend depende de token events para transicionar isThinking → false.
+    # Before, when corrections=True (citation_fix emitted), tokens were skipped
+    # and the answer was stuck in the "thinking" balloon indefinitely because
+    # the frontend depends on token events to transition isThinking → false.
     if ctx._TOOL_CALL_PATTERN:
         final_answer = ctx._TOOL_CALL_PATTERN.sub("", final_answer).strip()
     final_answer = re.sub(
@@ -232,9 +232,9 @@ async def execute_post_loop(ctx: PostLoopContext) -> AsyncGenerator[str, None]:
     final_answer = _strip_reasoning_preamble(final_answer)
     if not final_answer:
         final_answer = (
-            "Não foi possível gerar uma resposta limpa. "
-            "O agente coletou informações, mas o raciocínio interno "
-            "vazou como resposta. Tente reformular a pergunta."
+            "Could not generate a clean answer. "
+            "The agent collected information, but the internal reasoning "
+            "leaked as the answer. Try rephrasing the question."
         )
 
     for i in range(0, len(final_answer), 20):
@@ -303,11 +303,11 @@ async def execute_post_loop(ctx: PostLoopContext) -> AsyncGenerator[str, None]:
                     _ids_to_save,
                 )
                 agent_logger.info(
-                    f"[AutoMemory SafetyNet] {len(_facts_to_save)} fatos e "
-                    f"{len(_ids_to_save)} IDs persistidos no namespace '{ctx.namespace}'"
+                    f"[AutoMemory SafetyNet] {len(_facts_to_save)} facts and "
+                    f"{len(_ids_to_save)} IDs persisted in namespace '{ctx.namespace}'"
                 )
         except Exception as _sn_e:
-            agent_logger.warning(f"[AutoMemory SafetyNet] Falha: {_sn_e}")
+            agent_logger.warning(f"[AutoMemory SafetyNet] Failure: {_sn_e}")
 
     # 10. Telemetry
     try:

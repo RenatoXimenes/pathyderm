@@ -190,7 +190,7 @@ async def generate_form_schema(
         logger.info(f"Getting RAG instance for user {current_user.id} (Form Schema Generation)")
         rag = get_user_rag_instance(db, current_user.id, llm_override=llm_override)
 
-        final_prompt = f"Instrução do usuário:\n{request.instructions}"
+        final_prompt = f"User instruction:\n{request.instructions}"
 
         logger.info(f"Querying PathRAG for form schema generation: {final_prompt[:100]}...")
 

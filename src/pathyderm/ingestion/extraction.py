@@ -99,7 +99,7 @@ async def extract_entities(
                 entity_definitions.append(f"- {et.name}: {et.description}")
 
     entity_definitions_str = (
-        "\n".join(entity_definitions) if entity_definitions else "Nenhuma definição adicional."
+        "\n".join(entity_definitions) if entity_definitions else "No additional definitions."
     )
 
     example_number = global_config["addon_params"].get("example_number", None)
@@ -119,7 +119,7 @@ async def extract_entities(
     examples = examples.format(**example_context_base)
 
     extraction_instructions = global_config["addon_params"].get(
-        "extraction_instructions", "Nenhuma instrução adicional."
+        "extraction_instructions", "No additional instructions."
     )
 
     entity_extract_prompt = get_prompt("entity_extraction", global_config)
@@ -195,8 +195,8 @@ async def extract_entities(
         prev_tail = prev_chunk_context.get(chunk_key)
         if prev_tail:
             current_context["input_text"] = (
-                f"[Contexto anterior (NÃO extraia entidades deste trecho, use apenas para resolver referências)]: ...{prev_tail}\n\n"
-                f"---TEXTO ATUAL (extraia entidades APENAS deste trecho abaixo)---\n{content}"
+                f"[Previous context (DO NOT extract entities from this excerpt, use it only to resolve references)]: ...{prev_tail}\n\n"
+                f"---CURRENT TEXT (extract entities ONLY from the excerpt below)---\n{content}"
             )
         else:
             current_context["input_text"] = content

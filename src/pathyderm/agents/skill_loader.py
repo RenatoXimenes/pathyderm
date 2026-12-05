@@ -1,11 +1,11 @@
 """
 Skill Loader — Load and apply Skills to the agent.
 
-Inspirado no Claude Code: "Skills are markdown files that define reusable prompts
+Inspired by Claude Code: "Skills are markdown files that define reusable prompts
 and workflows. When you type /skill-name, Claude loads that skill's instructions
 and executes the described task."
 
-Allows you to create reusable research workflows like Markdown files
+Allows creating reusable research workflows as Markdown files
 which modify the system prompt and filter agent tools.
 """
 
@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 agent_logger = logging.getLogger("pathrag_agent")
 
 # Standard skill directory.
-# Solve for <repo_root>/.agent/skills (the real place where SKILL.md live).
-# The old path (<repo_root>/kills) did not exist, so the feature became mute.
+# Resolves to <repo_root>/.agent/skills (the real place where SKILL.md files live).
+# The old path (<repo_root>/kills) did not exist, so the feature was silently off.
 _REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 _SKILLS_DIR = os.environ.get("PATHRAG_SKILLS_DIR") or os.path.join(_REPO_ROOT, ".agent", "skills")
 
@@ -98,7 +98,7 @@ def list_skills(skills_dir: str = "") -> list[dict]:
                     }
                 )
             except Exception as e:
-                agent_logger.warning(f"Erro lendo skill '{entry}': {e}")
+                agent_logger.warning(f"Error reading skill '{entry}': {e}")
 
     return skills
 
@@ -107,7 +107,7 @@ def load_skill(name: str, skills_dir: str = "") -> Skill | None:
     """Loads a skill by name.
 
     Args:
-        name: Skills name (directory name).
+        name: Skill name (directory name).
         skills_dir: Base directory (optional, uses default).
 
     Returns:
@@ -118,7 +118,7 @@ def load_skill(name: str, skills_dir: str = "") -> Skill | None:
 
     skill_md = os.path.join(base, name, "SKILL.md")
     if not os.path.isfile(skill_md):
-        agent_logger.warning(f"Skill '{name}' não encontrada em {base}")
+        agent_logger.warning(f"Skill '{name}' not found in {base}")
         return None
 
     try:
@@ -141,7 +141,7 @@ def load_skill(name: str, skills_dir: str = "") -> Skill | None:
             body=body,
         )
     except Exception as e:
-        agent_logger.error(f"Erro carregando skill '{name}': {e}")
+        agent_logger.error(f"Error loading skill '{name}': {e}")
         return None
 
 
@@ -151,15 +151,15 @@ def apply_skill(
     """Apply a skill to the system prompt and schema tools.
 
     Args:
-        skill: Skill carregada.
-        system_prompt: Current agent prompt system.
+        skill: Loaded skill.
+        system_prompt: Current agent system prompt.
         tools_schema: List of agent tool schemas.
 
     Returns:
-        (system_prompt_modificado, tools_filtradas)
+        (modified_system_prompt, filtered_tools)
     """
     # 1. Inject skill instructions into system prompt
-    skill_section = f"\n\n# Skill Ativa: {skill.name}\n"
+    skill_section = f"\n\n# Active Skill: {skill.name}\n"
     if skill.description:
         skill_section += f"> {skill.description}\n\n"
     if skill.body:
@@ -169,21 +169,21 @@ def apply_skill(
 
     modified_prompt = system_prompt + skill_section
 
-    # 2. Filtra tools se a skill define allowed_tools
+    # 2. Filter tools if the skill defines allowed_tools
     if skill.allowed_tools:
         # Always includes submit_answer (required to close)
         allowed = set(skill.allowed_tools) | {"submit_answer"}
         filtered_tools = [t for t in tools_schema if t["function"]["name"] in allowed]
 
         agent_logger.info(
-            f"[Skill '{skill.name}'] Tools filtradas: {len(filtered_tools)}/{len(tools_schema)} "
+            f"[Skill '{skill.name}'] Filtered tools: {len(filtered_tools)}/{len(tools_schema)} "
             f"({', '.join(skill.allowed_tools)})"
         )
     else:
         filtered_tools = tools_schema
 
     agent_logger.info(
-        f"[Skill '{skill.name}'] Ativada. Instruções injetadas ({len(skill.body)} chars)."
+        f"[Skill '{skill.name}'] Activated. Instructions injected ({len(skill.body)} chars)."
     )
 
     return modified_prompt, filtered_tools
@@ -192,12 +192,12 @@ def apply_skill(
 def detect_skill_in_query(query: str) -> tuple[str | None, str]:
     """Detects skill prefix in the user's query.
 
-    Formatos suportados:
+    Supported formats:
         /skill:contractual review what is the fine?
         /contractual review what is the fine?
 
     Returns:
-        (skill_name ou None, query_limpa)
+        (skill_name or None, clean_query)
     """
     # Format: /skill:name or /name
     match = re.match(r"^/(?:skill:)?([a-zA-Z0-9_-]+)\s+(.*)", query, re.DOTALL)

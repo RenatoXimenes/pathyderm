@@ -1,22 +1,22 @@
 """
 Extractive synthesizer v2 — uses the new dispatcher (Pathyderm v5).
 
-Version **minimalist and focused** which partially replaces
-`pathrag.core.engine.query.focused_qa_engine` (legado, 2483 lines, 58 functions).
+**Minimalist and focused** version that partially replaces
+`pathrag.core.engine.query.focused_qa_engine` (legacy, 2483 lines, 58 functions).
 
 This version covers the main path:
-1. Receives question + list of recovered chunks
-2. Monta evidence pack com labels [E0]/[E1]/...
-3. Call LLM via dispatcher to synthesize response
-4. Returns `GeneratedAnswer` with validated quotes
+1. Receives question + list of retrieved chunks
+2. Builds the evidence pack with labels [E0]/[E1]/...
+3. Calls the LLM via the dispatcher to synthesize the answer
+4. Returns a `GeneratedAnswer` with validated citations
 
-DO NOT cover (delegated to other modules / PR A):
-- Reranking (vai em pathrag.retrieval.rerank)
+Does NOT cover (delegated to other modules / PR A):
+- Reranking (goes in pathrag.retrieval.rerank)
 - Multi-strategy fallbacks (there were 5 strategies in legacy; YAGNI)
-- Repetition guard / loop detection (vai em pathrag.generation.guards)
-- L2 second-pass merge (goes on pathrag.generation.synthesis_second_pass)
+- Repetition guard / loop detection (goes in pathrag.generation.guards)
+- L2 second-pass merge (goes in pathrag.generation.synthesis_second_pass)
 
-The complete decomposition of the 2483-line monolith is real PR A.
+The complete decomposition of the 2483-line monolith is the real PR A.
 """
 
 from __future__ import annotations
@@ -36,29 +36,29 @@ logger = logging.getLogger(__name__)
 
 
 _SYNTHESIS_PROMPT = """\
-Você é um assistente que responde APENAS com base nas evidências fornecidas.
+You are an assistant that answers ONLY based on the provided evidence.
 
-Regras absolutas:
-- Cite a fonte de cada afirmação usando [E0], [E1], etc. correspondendo aos números abaixo.
-- Se a resposta não estiver nas evidências, responda exatamente: "Informação não consta nas evidências fornecidas."
-- NÃO use conhecimento externo. NÃO invente fontes.
-- Mantenha resposta concisa e direta.
+Absolute rules:
+- Cite the source of each statement using [E0], [E1], etc. matching the numbers below.
+- If the answer is not in the evidence, reply exactly: "Informação não consta nas evidências fornecidas."
+- DO NOT use external knowledge. DO NOT invent sources.
+- Keep the answer concise and direct.
 
-Evidências:
+Evidence:
 {evidence_pack}
 
-Pergunta do usuário:
+User question:
 {question}
 
-Resposta (com citações):"""
+Answer (with citations):"""
 
 
 def build_evidence_pack(chunks: Iterable[RetrievedChunk]) -> tuple[str, list[SourceSpan]]:
-    """Mount evidence textual pack + ordered SourceSpan list.
+    """Build the textual evidence pack + ordered SourceSpan list.
 
     Returns:
         (formatted_text, source_spans): text formatted for prompt + spans
-                                         aligned (index = label [Hey]).
+                                         aligned (index = label [Ei]).
     """
     chunks_list = list(chunks)
     spans: list[SourceSpan] = []
@@ -89,13 +89,13 @@ async def synthesize_answer(
     trace_id: str | None = None,
     validate_after: bool = True,
 ) -> GeneratedAnswer:
-    """Synthesizes response from recovered chunks.
+    """Synthesize an answer from retrieved chunks.
 
     Args:
         question: user question
-        Chunks: recovered Chunks (top-K, already reranked)
-        trace_id: rastreabilidade
-        validate_after: wheel quote validator after (default True)
+        chunks: retrieved chunks (top-K, already reranked)
+        trace_id: traceability
+        validate_after: run the citation validator afterwards (default True)
 
     Returns:
         GeneratedAnswer with text, validated citations, confidence.
@@ -104,9 +104,9 @@ async def synthesize_answer(
         ValueError: if chunks empty (there's nothing to answer for)
     """
     if not chunks:
-        raise ValueError("synthesize_answer: lista de chunks vazia")
+        raise ValueError("synthesize_answer: empty chunk list")
     if not question.strip():
-        raise ValueError("synthesize_answer: question vazia")
+        raise ValueError("synthesize_answer: empty question")
 
     evidence_text, spans = build_evidence_pack(chunks)
     tid = trace_id or current_trace_id() or new_trace_id()

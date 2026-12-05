@@ -120,7 +120,7 @@ def get_audit_usage(
     threads_data = [
         {
             "thread_uuid": t.uuid,
-            "title": t.title or "Chat Sem Título",
+            "title": t.title or "Untitled Chat",
             "models_used": t.models_used if t.models_used else [],
             "total_tokens": t.total_tokens or 0,
             "prompt_tokens": t.prompt_tokens or 0,
@@ -239,26 +239,26 @@ def delete_audit_logs(req: DeleteLogsRequest, db: Session = Depends(get_db)):
         if req.delete_all:
             if req.type_filter == "folders":
                 query = query.filter(TokenLog.action.in_(["embedding", "extraction"]))
-                target = "todos os logs (pastas)"
+                target = "All logs (folders)"
             elif req.type_filter == "chats":
                 query = query.filter(TokenLog.action == "chat")
-                target = "todos os logs (chats)"
+                target = "All logs (chats)"
             else:
-                target = "todos os logs"
+                target = "All logs"
             query.delete()
         elif req.folder_id:
             query = query.filter(TokenLog.folder_id == int(req.folder_id))
             query.delete()
-            target = "logs da pasta"
+            target = "Folder logs"
         elif req.thread_uuid:
             query = query.filter(TokenLog.thread_uuid == req.thread_uuid)
             query.delete()
-            target = "logs da conversa"
+            target = "Conversation logs"
         else:
-            return {"status": "error", "message": "Parâmetros insuficientes para deleção."}
+            return {"status": "error", "message": "Insufficient parameters for deletion."}
 
         db.commit()
-        return {"status": "success", "message": f"{target} deletados com sucesso."}
+        return {"status": "success", "message": f"{target} deleted successfully."}
     except Exception as e:
         db.rollback()
         logger.error(f"Failed to delete logs: {e}")

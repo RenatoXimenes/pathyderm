@@ -26,16 +26,16 @@ def get_client():
     try:
         from openai import AsyncOpenAI
     except ImportError as exc:
-        raise RuntimeError("openai package não instalado.") from exc
+        raise RuntimeError("openai package not installed.") from exc
 
     settings = get_settings()
     if not settings.openrouter_api_key:
-        raise RuntimeError("OPENROUTER_API_KEY não setado.")
+        raise RuntimeError("OPENROUTER_API_KEY not set.")
     return AsyncOpenAI(
         api_key=settings.openrouter_api_key,
         base_url="https://openrouter.ai/api/v1",
         default_headers={
-            "HTTP-Referer": "https://pathyderm.local",  # OpenRouter pede referer
+            "HTTP-Referer": "https://pathyderm.local",  # OpenRouter asks for a referer
             "X-Title": "Pathyderm",
         },
     )

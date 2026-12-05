@@ -20,7 +20,7 @@ def _try_typer():
         return typer
     except ImportError:
         print(
-            "ERRO: typer não instalado. Rode `make dev` ou `uv add typer`.",
+            "ERROR: typer not installed. Run `make dev` or `uv add typer`.",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -34,7 +34,7 @@ app = typer.Typer(help="Pathyderm CLI", no_args_is_help=True)
 # ----------------------------------------------------------------------------
 api_app = typer.Typer(help="API server")
 db_app = typer.Typer(help="Database / Alembic")
-audit_app = typer.Typer(help="LLM audit (consultas)")
+audit_app = typer.Typer(help="LLM audit (queries)")
 
 app.add_typer(api_app, name="api")
 app.add_typer(db_app, name="db")
@@ -48,7 +48,7 @@ app.add_typer(audit_app, name="audit")
 def api_start(
     host: str = typer.Option("0.0.0.0", help="Host"),
     port: int = typer.Option(8000, help="Port"),
-    reload: bool = typer.Option(True, help="Auto-reload em dev"),
+    reload: bool = typer.Option(True, help="Auto-reload in dev"),
 ) -> None:
     """Starts the FastAPI server."""
     import uvicorn
@@ -80,7 +80,7 @@ def db_downgrade(revision: str = typer.Argument("-1")) -> None:
 
 @db_app.command("revision")
 def db_revision(
-    msg: str = typer.Option(..., "-m", "--message", help="Descrição"),
+    msg: str = typer.Option(..., "-m", "--message", help="Description"),
     autogenerate: bool = typer.Option(True, "--autogenerate/--manual"),
 ) -> None:
     """alembic -c db/alembic.ini revision --autogenerate -m <msg>"""
@@ -106,8 +106,8 @@ def db_status() -> None:
 # ----------------------------------------------------------------------------
 @audit_app.command("recent")
 def audit_recent(
-    limit: int = typer.Option(20, help="Quantidade"),
-    role: str | None = typer.Option(None, help="Filtra por role"),
+    limit: int = typer.Option(20, help="Count"),
+    role: str | None = typer.Option(None, help="Filter by role"),
     status: str | None = typer.Option(None, help="ok|partial|error|cancelled"),
 ) -> None:
     """Lists the latest audited LLM calls."""

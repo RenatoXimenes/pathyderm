@@ -241,7 +241,7 @@ async def openai_complete_if_cache(
                 if second_idx != -1:
                     result = (
                         result[: second_idx + len(tail)]
-                        + "\n\n[AVISO: O modelo entrou em loop de raciocínio repetitivo e foi interrompido por segurança.]"
+                        + "\n\n[WARNING: The model entered a repetitive reasoning loop and was interrupted for safety.]"
                     )
                 break
 
@@ -488,7 +488,7 @@ async def openai_complete_stream(
                         from pathyderm.lib.utils import logger
 
                         logger.warning(
-                            f"Loop gerativo detectado no stream do modelo {model}. Interrompendo."
+                            f"Generative loop detected in the stream of model {model}. Interrupting."
                         )
                         loop_detected = True
                         break
@@ -561,12 +561,12 @@ async def openai_complete_stream(
         yield content_buffer
 
     if loop_detected:
-        yield "\n\n[AVISO: O modelo entrou em loop de raciocínio repetitivo e foi interrompido por segurança.]\n"
+        yield "\n\n[WARNING: The model entered a repetitive reasoning loop and was interrupted for safety.]\n"
 
 
 @wrap_embedding_func_with_attrs(embedding_dim=1536, max_token_size=8191)
 @retry(
-    # Increased 2→5 attempts: DeepInfra/outros shared providers
+    # Increased 2→5 attempts: DeepInfra/other shared providers
     # return 429 "Model busy" in load spikes. With 2 attempts and max=10s
     # (old), RetryError propagated in <25s. With 5 attempts and max=30s,
     # we cover ~2min window — typical time of provider to recover.

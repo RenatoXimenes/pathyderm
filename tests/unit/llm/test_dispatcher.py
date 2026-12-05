@@ -24,12 +24,12 @@ from pathyderm.schemas.llm import LLMRequest, LLMResponse, Message, MessageRole
 # Fixtures
 # ============================================================================
 def _make_request(**overrides) -> LLMRequest:
-    defaults = dict(
-        role="synthesis",
-        setting_used="synthesis_model",
-        messages=[Message(role=MessageRole.USER, content="hello")],
-        trace_id="test-trace-001",
-    )
+    defaults = {
+        "role": "synthesis",
+        "setting_used": "synthesis_model",
+        "messages": [Message(role=MessageRole.USER, content="hello")],
+        "trace_id": "test-trace-001",
+    }
     defaults.update(overrides)
     return LLMRequest(**defaults)
 
@@ -54,7 +54,7 @@ def _fake_response() -> LLMResponse:
 @pytest.mark.asyncio
 async def test_dispatch_raises_if_trace_id_missing():
     req = _make_request(trace_id=None)
-    with pytest.raises(ValueError, match="trace_id é obrigatório"):
+    with pytest.raises(ValueError, match="trace_id is required"):
         await dispatch(req)
 
 
@@ -70,7 +70,7 @@ async def test_dispatch_raises_explicit_when_provider_not_resolvable(monkeypatch
             monkeypatch.delenv(k, raising=False)
 
     req = _make_request()
-    with pytest.raises(ValueError, match="resolver model"):
+    with pytest.raises(ValueError, match="resolve model"):
         await dispatch(req)
 
 

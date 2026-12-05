@@ -2,21 +2,21 @@
 [Slice 26] LLM Inference Dispatcher — Extracted from agent_engine.py (Strangler Fig)
 
 Consumes the async generator of `execute_llm_inference` (llm_caller.py) and translates
-its internal protocol (NDJSON + control dicts) in a state
-consolidated for the action loop parent.
+its internal protocol (NDJSON + control dicts) into a consolidated
+state for the parent action loop.
 
-O llm_caller emite:
+The llm_caller emits:
     - `str` → NDJSON chunk (passes straight to parent's Yield)
-    - `dict` com `action`:
-        "continue"       → retry/overflow/etc → parent deve `continue` no while
-        "break"          → final_answer pronto via short-circuit → parent `break`
+    - `dict` with `action`:
+        "continue"       → retry/overflow/etc → parent must `continue` in the while loop
+        "break"          → final_answer ready via short-circuit → parent `break`
         "process_tools" → LLM returned tool_calls → parent follows for dispatch
 
 Incremental updates of `messages` and `max_output_recovery_count` are
 propagated via the same dict. `transition_reason` / `final_*` are only populated
 when the corresponding action fires.
 
-Contrato async generator com out-dict:
+Async generator contract with out-dict:
     out["action"]: "continue" | "break" | "process_tools" | "none"
     out["messages"]: list (possibly replaced)
     out["max_output_recovery_count"]: int

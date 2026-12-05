@@ -18,7 +18,7 @@ class AgentTurnState(BaseModel):
     namespace: str
     model_name: str
 
-    # Controle de Fluxo
+    # Flow Control
     current_iteration: int = 0
     max_iterations: int = 5
     is_finished: bool = False
@@ -27,7 +27,7 @@ class AgentTurnState(BaseModel):
     # Should maintain the exact structure required by SessionMemory / PostgreSQL
     scratchpad: dict[str, Any] = Field(
         default_factory=lambda: {
-            "current_state": "Inicializando agente RAG.",
+            "current_state": "Initializing RAG agent.",
             "discovered_facts": [],
             "files_read": {},
             "errors_corrections": [],

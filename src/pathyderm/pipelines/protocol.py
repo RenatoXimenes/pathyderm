@@ -4,7 +4,7 @@ Each technology (PathRAG, NaiveRAG, Agent, ProofRAG) implements this interface.
 API only sees `Pipeline` — no details of the implementation.
 
 Streaming via `AsyncIterator[PipelineEvent]`. Pipeline MUST issue an event
-terminal (`Final` or `Error`) — facilitates testes/coleta without inferring EOF.
+terminal (`Final` or `Error`) — makes tests/collection easy without inferring EOF.
 """
 
 from __future__ import annotations
@@ -21,23 +21,23 @@ from .request import PipelineRequest
 
 @runtime_checkable
 class Pipeline(Protocol):
-    """Contrato de pipeline.
+    """Pipeline contract.
 
-    Atributos:
+    Attributes:
         name: stable identifier (e.g. "pathrag", "naive_rag", "agent",
             "proofrag", "legacy"). Used by the registry.
 
     Methods:
-        run(request, config, context): retorna AsyncIterator[PipelineEvent].
+        run(request, config, context): returns AsyncIterator[PipelineEvent].
             Typical `async def` implementation with `yield` (async generator).
 
-    Invariantes:
+    Invariants:
     - Should issue `Started` as first event (useful for observability).
     - Should issue `Final` OR `Error` as the last event.
     - It shall NOT emit after terminal.
     - MUST check `context.cancelled()` at long points (retrieval, LLM stream,
-      tool loop). Em cancel: emite `Error(message="cancelled", code="cancelled")`
-      e retorna.
+      tool loop). On cancel: emit `Error(message="cancelled", code="cancelled")`
+      and return.
     - DO NOT serialize JSON manually — pipeline emits Event, codec wraps.
     """
 
@@ -78,7 +78,7 @@ async def collect_pipeline_result(
 
     Convenience over `collect_pipeline`. Returns `PipelineResult` with
     the assembled answer, citations, and error. Import PipelineResult lazily
-    to avoid circulating.
+    to avoid a circular import.
     """
     from .result import PipelineResult
 

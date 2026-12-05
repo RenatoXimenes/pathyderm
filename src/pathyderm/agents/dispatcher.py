@@ -12,7 +12,7 @@ async def run_and_format_tool(
     tc_inner,
     t_name_inner,
     t_args_inner,
-    # --- Injetados ---
+    # --- Injected ---
     global_config: dict = None,
     memory=None,
     rag_instance=None,
@@ -34,7 +34,7 @@ async def run_and_format_tool(
 ):
     _sp_tool = _prof_start(
         f"Tool: {_friendly(t_name_inner)}",
-        "Orquestrador",
+        "Orchestrator",
         t_name_inner,
         json.dumps(t_args_inner, ensure_ascii=False)[:200],
     )
@@ -73,7 +73,7 @@ async def run_and_format_tool(
                 _worker_doc_ids = _auto_ids
                 agent_logger.info(
                     f"[spawn_worker] Auto-inject {len(_auto_ids)} document_ids "
-                    f"from SourceRegistry (LLM não enviou): {_auto_ids}"
+                    f"from SourceRegistry (LLM did not send any): {_auto_ids}"
                 )
 
         _role = t_args_inner.get("role", "extractor")
@@ -136,7 +136,7 @@ async def run_and_format_tool(
                             "id": _pf_did_str,
                             "citation_id": _pf_did_str,
                             "content": _pf_content,
-                            "filename": _pf_fname or f"Documento {_pf_did_str}",
+                            "filename": _pf_fname or f"Document {_pf_did_str}",
                             "start_line": 1,
                             "end_line": 1,
                         }
@@ -144,13 +144,13 @@ async def run_and_format_tool(
                         # Register in the Pydantic registry model to enable RAGFlow Injection Fix Quote
                         memory.source_registry.add(
                             document_id=_pf_did_str,
-                            filename=_pf_fname or f"Documento {_pf_did_str}",
+                            filename=_pf_fname or f"Document {_pf_did_str}",
                             content_preview=_pf_content[:500],
                             retriever="prefetch_bridge",
                         )
                 agent_logger.info(
-                    f"[Prefetch→Context] {len(_worker_doc_ids)} docs registrados "
-                    f"no retrieved_context_data e no source_registry do orquestrador"
+                    f"[Prefetch→Context] {len(_worker_doc_ids)} docs registered "
+                    f"in the orchestrator's retrieved_context_data and source_registry"
                 )
             _max_concurrent = global_config.get("concurrent_requests_llm")
             if _max_concurrent is None:
@@ -161,7 +161,7 @@ async def run_and_format_tool(
                 _max_concurrent = 8
 
             agent_logger.info(
-                f"[spawn_worker] Map-Reduce ativado para {len(_worker_doc_ids)} documentos (Concurrency limit: {_max_concurrent})."
+                f"[spawn_worker] Map-Reduce activated for {len(_worker_doc_ids)} documents (Concurrency limit: {_max_concurrent})."
             )
 
             _map_reduce_sem = asyncio.Semaphore(_max_concurrent)
@@ -214,11 +214,11 @@ async def run_and_format_tool(
             _valid_res = []
             for r in _mp_results:
                 if isinstance(r, Exception):
-                    _valid_res.append(f"WORKER_FALHOU: Erro na execução: {r!s}")
+                    _valid_res.append(f"WORKER_FALHOU: Execution error: {r!s}")
                 else:
                     if len(str(r)) < 50:
                         _valid_res.append(
-                            f"WORKER_FALHOU: resultado insuficiente ({len(str(r))} chars)."
+                            f"WORKER_FALHOU: insufficient result ({len(str(r))} chars)."
                         )
                     else:
                         _valid_res.append(str(r))
@@ -227,7 +227,7 @@ async def run_and_format_tool(
         else:
             # Layer 2: Normal Iterative Worker (Consolidated)
             agent_logger.info(
-                f"[spawn_worker] Modo Consolidado (NotebookLM) para {len(_worker_doc_ids or [])} documentos."
+                f"[spawn_worker] Consolidated Mode (NotebookLM) for {len(_worker_doc_ids or [])} documents."
             )
             # ── PREFETCH → retrieved_context_data bridge (Consolidated) ──
             if memory and _worker_doc_ids:
@@ -246,14 +246,14 @@ async def run_and_format_tool(
                             "id": _pf_did_str,
                             "citation_id": _pf_did_str,
                             "content": "",
-                            "filename": _pf_fname or f"Documento {_pf_did_str}",
+                            "filename": _pf_fname or f"Document {_pf_did_str}",
                             "start_line": 1,
                             "end_line": 1,
                         }
                     if memory.source_registry:
                         memory.source_registry.add(
                             document_id=_pf_did_str,
-                            filename=_pf_fname or f"Documento {_pf_did_str}",
+                            filename=_pf_fname or f"Document {_pf_did_str}",
                             retriever="prefetch_bridge",
                         )
             compacted_res = await run_worker_agent(
@@ -278,9 +278,9 @@ async def run_and_format_tool(
             # Claude Code pattern: discard tiny worker results as failures
             if len(str(compacted_res)) < 50:
                 agent_logger.warning(
-                    f"[Worker] Resultado muito curto ({len(str(compacted_res))}c) — descartando como falha"
+                    f"[Worker] Result too short ({len(str(compacted_res))}c) — discarding as failure"
                 )
-                compacted_res = f"WORKER_FALHOU: resultado insuficiente ({len(str(compacted_res))} chars). Tente outra abordagem."
+                compacted_res = f"WORKER_FALHOU: insufficient result ({len(str(compacted_res))} chars). Try another approach."
         raw_res = compacted_res
     else:
         from pathyderm.agents.agent_tools import execute_tool
@@ -307,7 +307,7 @@ async def run_and_format_tool(
             # Fix Quote: XML and Previews pass Direct to LLM without extra restrictive compression
             compacted_res = memory.micro_compact(t_name_inner, raw_res)
             agent_logger.info(
-                f"Resposta estruturada de '{t_name_inner}' preservada ({len(str(raw_res))} → {len(compacted_res)} chars)"
+                f"Structured response of '{t_name_inner}' preserved ({len(str(raw_res))} → {len(compacted_res)} chars)"
             )
         else:
             compacted_res = memory.micro_compact(t_name_inner, raw_res)
@@ -326,7 +326,7 @@ async def run_and_format_tool(
             },
         )
 
-    # --- TELEMETRY: Registra tool call ---
+    # --- TELEMETRY: Record tool call ---
     try:
         from pathyderm.observability.otel import record_tool_call
 
@@ -335,7 +335,7 @@ async def run_and_format_tool(
         pass
 
     agent_logger.debug(
-        f"Resultado computado de '{t_name_inner}': Tamanho original={len(str(raw_res))} | Compactado={len(compacted_res)} | Duração={_tool_exec_duration:.2f}s"
+        f"Computed result of '{t_name_inner}': Original size={len(str(raw_res))} | Compacted={len(compacted_res)} | Duration={_tool_exec_duration:.2f}s"
     )
     _prof_end(
         _sp_tool,

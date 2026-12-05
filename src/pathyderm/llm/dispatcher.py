@@ -3,11 +3,11 @@ LLM Dispatcher — single entry point for LLM calls in Pathyderm.
 
 Every LLM call (sync or streaming) goes through here. Ensures:
 - Provider/model resolution via `registry` (without hardcode on call site)
-- Audit no `finally` (covers error, cancellation, partial)
+- Audit in `finally` (covers error, cancellation, partial)
 - Calculation of cost via `pricing`
 - No hidden fallback (provider does not decide; explicit policy above)
 
-Uso:
+Usage:
     from pathyderm.llm import dispatch
     response = await dispatch(LLMRequest(role="synthesis", setting_used="synthesis_model", messages=[...]))
 
@@ -56,7 +56,7 @@ def _hash_prompt(messages: list) -> str:
         h.update(b"\x00")
         h.update(m.content.encode())
         h.update(b"\x01")
-    return h.hexdigest()[:32]  # 128 bits enough for deduplicação/audit
+    return h.hexdigest()[:32]  # 128 bits enough for deduplication/audit
 
 
 # ----------------------------------------------------------------------------
@@ -70,8 +70,8 @@ async def dispatch(request: LLMRequest) -> LLMResponse:
     """
     if request.trace_id is None:
         raise ValueError(
-            "LLMRequest.trace_id é obrigatório. "
-            "Em FastAPI, vem do middleware; em CLI, gera explicitamente."
+            "LLMRequest.trace_id is required. "
+            "In FastAPI, it comes from the middleware; in CLI, generate it explicitly."
         )
 
     provider_name, model_name, client = await _resolve_provider(request)
@@ -115,7 +115,7 @@ async def dispatch_stream(request: LLMRequest) -> AsyncIterator[str]:
     Status can be "partial" if the stream starts but connection falls before it ends.
     """
     if request.trace_id is None:
-        raise ValueError("LLMRequest.trace_id é obrigatório.")
+        raise ValueError("LLMRequest.trace_id is required.")
 
     provider_name, model_name, client = await _resolve_provider(request)
     prompt_hash = _hash_prompt(request.messages)
@@ -136,12 +136,12 @@ async def dispatch_stream(request: LLMRequest) -> AsyncIterator[str]:
                 accumulated.append(chunk)
                 yield chunk
             elif isinstance(chunk, dict):
-                # Provider sinalizou final (finish_reason, usage, etc.)
+                # Provider signaled the end (finish_reason, usage, etc.)
                 finish_reason = chunk.get("finish_reason")
                 input_tokens = chunk.get("input_tokens")
                 output_tokens = chunk.get("output_tokens")
                 cost_usd = chunk.get("cost_usd")
-        # Stream terminou normalmente
+        # Stream finished normally
         if not finish_reason:
             status = "partial"  # dropped without explicit finish_reason
     except Exception as exc:
@@ -184,7 +184,7 @@ async def dispatch_stream(request: LLMRequest) -> AsyncIterator[str]:
 
 
 # ----------------------------------------------------------------------------
-# Provider call (delega para pathrag.llm.providers.*)
+# Provider call (delegates to pathrag.llm.providers.*)
 # ----------------------------------------------------------------------------
 _PROVIDERS = {
     "openai": "pathyderm.llm.providers.openai_client",
@@ -201,7 +201,7 @@ async def _call_provider(
     module_path = _PROVIDERS.get(provider)
     if not module_path:
         raise NotImplementedError(
-            f"Provider {provider!r} sem adapter. Suportados: {list(_PROVIDERS)}"
+            f"Provider {provider!r} has no adapter. Supported: {list(_PROVIDERS)}"
         )
     import importlib
 
@@ -216,7 +216,7 @@ async def _stream_provider(
     module_path = _PROVIDERS.get(provider)
     if not module_path:
         raise NotImplementedError(
-            f"Provider {provider!r} sem adapter. Suportados: {list(_PROVIDERS)}"
+            f"Provider {provider!r} has no adapter. Supported: {list(_PROVIDERS)}"
         )
     import importlib
 

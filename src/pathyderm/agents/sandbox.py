@@ -99,19 +99,19 @@ def _scrub_module(mod: ModuleType, mod_name: str) -> ModuleType:
         def __getattr__(self, attr):
             # Block private/underscore attrs that could lead to traversal
             if attr.startswith("_") and not attr.startswith("__"):
-                raise AttributeError(f"🔒 Acesso a '{self._name}.{attr}' bloqueado no sandbox")
+                raise AttributeError(f"🔒 Access to '{self._name}.{attr}' blocked in the sandbox")
             if attr in self._stripped:
-                raise AttributeError(f"🔒 Acesso a '{self._name}.{attr}' bloqueado no sandbox")
+                raise AttributeError(f"🔒 Access to '{self._name}.{attr}' blocked in the sandbox")
             val = getattr(self._original, attr)
             # If the attribute is itself a module, block it
             if isinstance(val, ModuleType):
                 raise AttributeError(
-                    f"🔒 Acesso ao sub-módulo '{self._name}.{attr}' bloqueado no sandbox"
+                    f"🔒 Access to sub-module '{self._name}.{attr}' blocked in the sandbox"
                 )
             return val
 
         def __setattr__(self, attr, value):
-            raise AttributeError("🔒 Módulos sandbox são somente-leitura")
+            raise AttributeError("🔒 Sandbox modules are read-only")
 
         def __repr__(self):
             return f"<ScrubProxy({self._name})>"
@@ -163,7 +163,7 @@ def _build_safe_modules() -> dict:
 
         def __getattr__(self, attr):
             raise AttributeError(
-                f"🔒 io.{attr} não é permitido no sandbox. Use io.StringIO ou io.BytesIO."
+                f"🔒 io.{attr} is not allowed in the sandbox. Use io.StringIO or io.BytesIO."
             )
 
         def __repr__(self):
@@ -455,7 +455,7 @@ def _validate_ast(code: str) -> None:
     try:
         tree = ast.parse(code)
     except SyntaxError as e:
-        raise SandboxSecurityError(f"Erro de sintaxe Python: {e}")
+        raise SandboxSecurityError(f"Python syntax error: {e}")
 
     for node in ast.walk(tree):
         # Block DANGEROUS imports (safe ones were already stripped by _preprocess_code)
@@ -467,8 +467,8 @@ def _validate_ast(code: str) -> None:
                 module = node.module or "?"
             safe_names = sorted(k for k, v in _SAFE_MODULES.items() if v is not None)
             raise SandboxSecurityError(
-                f"🔒 BLOQUEADO: 'import {module}' não é permitido. "
-                f"Módulos já disponíveis no namespace (sem import): {', '.join(safe_names)}"
+                f"🔒 BLOCKED: 'import {module}' is not allowed. "
+                f"Modules already available in the namespace (no import needed): {', '.join(safe_names)}"
             )
 
         # Block dangerous attribute access
@@ -476,13 +476,13 @@ def _validate_ast(code: str) -> None:
             attr_name = node.attr
             if attr_name in _BLOCKED_ATTRIBUTES:
                 raise SandboxSecurityError(
-                    f"🔒 BLOQUEADO: acesso ao atributo '{attr_name}' não é permitido no sandbox."
+                    f"🔒 BLOCKED: access to attribute '{attr_name}' is not allowed in the sandbox."
                 )
             # Block ANY private attribute access (single underscore prefix)
             # This prevents _sys, _io, _hashlib, etc. traversal attacks
             if attr_name.startswith("_") and not attr_name.startswith("__"):
                 raise SandboxSecurityError(
-                    f"🔒 BLOQUEADO: acesso a atributo privado '{attr_name}' não é permitido no sandbox."
+                    f"🔒 BLOCKED: access to private attribute '{attr_name}' is not allowed in the sandbox."
                 )
             # Block dunder access except safe ones
             if attr_name.startswith("__") and attr_name.endswith("__"):
@@ -509,7 +509,7 @@ def _validate_ast(code: str) -> None:
                 }
                 if attr_name not in _safe_dunders:
                     raise SandboxSecurityError(
-                        f"🔒 BLOQUEADO: acesso a '{attr_name}' não é permitido no sandbox."
+                        f"🔒 BLOCKED: access to '{attr_name}' is not allowed in the sandbox."
                     )
 
         # Block dangerous function calls by name
@@ -517,18 +517,18 @@ def _validate_ast(code: str) -> None:
             func = node.func
             if isinstance(func, ast.Name) and func.id in _BLOCKED_BUILTINS:
                 raise SandboxSecurityError(
-                    f"🔒 BLOQUEADO: chamada a '{func.id}()' não é permitida no sandbox."
+                    f"🔒 BLOCKED: call to '{func.id}()' is not allowed in the sandbox."
                 )
             # Block method calls on suspicious patterns
             if isinstance(func, ast.Attribute) and func.attr in ("open", "popen", "system", "exec"):
                 alt = {
-                    "open": "Use io.StringIO() para buffers em memória, ou peça document_ids para pré-carregar documentos",
-                    "popen": "Execução de processos não é permitida no sandbox",
-                    "system": "Execução de comandos não é permitida no sandbox",
-                    "exec": "Execução dinâmica não é permitida no sandbox",
+                    "open": "Use io.StringIO() for in-memory buffers, or request document_ids to pre-load documents",
+                    "popen": "Process execution is not allowed in the sandbox",
+                    "system": "Command execution is not allowed in the sandbox",
+                    "exec": "Dynamic execution is not allowed in the sandbox",
                 }
                 raise SandboxSecurityError(
-                    f"🔒 BLOQUEADO: '.{func.attr}()' não é permitido. {alt.get(func.attr, '')}"
+                    f"🔒 BLOCKED: '.{func.attr}()' is not allowed. {alt.get(func.attr, '')}"
                 )
 
         # Block f-string/format tricks that could construct dangerous strings
@@ -540,7 +540,7 @@ def _validate_ast(code: str) -> None:
                         for blocked in ("__import", "__class", "__global", "__builtin")
                     ):
                         raise SandboxSecurityError(
-                            f"🔒 BLOQUEADO: string suspeita detectada em f-string: '{value.value[:50]}'"
+                            f"🔒 BLOCKED: suspicious string detected in f-string: '{value.value[:50]}'"
                         )
 
 
@@ -733,12 +733,12 @@ def execute_sandboxed(
 
     # --- Input Validation ---
     if not code or not code.strip():
-        return {"status": "error", "error": "Código vazio.", "duration_s": 0}
+        return {"status": "error", "error": "Empty code.", "duration_s": 0}
 
     if len(code) > MAX_CODE_LENGTH:
         return {
             "status": "error",
-            "error": f"Código excede o limite de {MAX_CODE_LENGTH} caracteres ({len(code)} chars).",
+            "error": f"Code exceeds the limit of {MAX_CODE_LENGTH} characters ({len(code)} chars).",
             "duration_s": 0,
         }
 
@@ -815,13 +815,13 @@ def execute_sandboxed(
             )
             if original_size > 0 and current_size < original_size * 0.2:
                 docs_overwrite_warning = (
-                    f"\n\n[⚠️ SYSTEM WARNING: DADOS CORROMPIDOS — O seu código REDECLAROU a variável `docs` "
-                    f"com dados mock/truncados ({current_size} chars) ao invés de usar os documentos reais "
-                    f"pré-carregados ({original_size} chars, {len(documents)} docs). "
-                    f"A análise rodou em dados FALSOS e o resultado NÃO É CONFIÁVEL.\n"
-                    f"AÇÃO OBRIGATÓRIA: Remova qualquer linha `docs = {{...}}` do seu código. "
-                    f"A variável `docs` já contém os textos completos dos documentos pré-carregados. "
-                    f"Chame run_python novamente com o código corrigido.]"
+                    f"\n\n[⚠️ SYSTEM WARNING: CORRUPTED DATA — Your code REDECLARED the `docs` variable "
+                    f"with mock/truncated data ({current_size} chars) instead of using the real "
+                    f"pre-loaded documents ({original_size} chars, {len(documents)} docs). "
+                    f"The analysis ran on FAKE data and the result IS NOT RELIABLE.\n"
+                    f"MANDATORY ACTION: Remove any `docs = {{...}}` line from your code. "
+                    f"The `docs` variable already contains the full texts of the pre-loaded documents. "
+                    f"Call run_python again with the corrected code.]"
                 )
                 logger.warning(
                     f"[Sandbox] docs overwrite detected: original={original_size} chars, "
@@ -845,7 +845,7 @@ def execute_sandboxed(
     except MemoryError:
         return {
             "status": "error",
-            "error": f"🧠 Limite de memória excedido ({MAX_MEMORY_MB}MB). Reduza o tamanho dos dados.",
+            "error": f"🧠 Memory limit exceeded ({MAX_MEMORY_MB}MB). Reduce the data size.",
             "duration_s": round(time.time() - t0, 3),
         }
     except Exception as e:
@@ -870,28 +870,28 @@ def format_sandbox_result(result: dict) -> str:
     duration = result.get("duration_s", 0)
 
     if status == "success":
-        parts.append(f"✅ Código executado com sucesso ({duration:.2f}s)")
+        parts.append(f"✅ Code executed successfully ({duration:.2f}s)")
     elif status == "blocked":
-        parts.append("🔒 Código bloqueado por segurança")
+        parts.append("🔒 Code blocked for security")
     elif status == "timeout":
         parts.append(f"⏰ Timeout ({duration:.2f}s)")
     else:
-        parts.append(f"❌ Erro na execução ({duration:.2f}s)")
+        parts.append(f"❌ Execution error ({duration:.2f}s)")
 
     if result.get("error"):
-        parts.append(f"\nErro: {result['error']}")
+        parts.append(f"\nError: {result['error']}")
 
     if result.get("stdout"):
         stdout = result["stdout"]
         if len(stdout) > 5000:
-            stdout = stdout[:5000] + f"\n... [truncado, {len(result['stdout'])} chars total]"
+            stdout = stdout[:5000] + f"\n... [truncated, {len(result['stdout'])} chars total]"
         parts.append(f"\n--- Output ---\n{stdout}")
 
     if result.get("return_value"):
         rv = result["return_value"]
         if len(rv) > 3000:
-            rv = rv[:3000] + "\n... [truncado]"
-        parts.append(f"\n--- Resultado ---\n{rv}")
+            rv = rv[:3000] + "\n... [truncated]"
+        parts.append(f"\n--- Result ---\n{rv}")
 
     if result.get("stderr") and status != "success":
         parts.append(f"\n--- Stderr ---\n{result['stderr'][:2000]}")

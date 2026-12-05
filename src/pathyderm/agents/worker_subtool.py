@@ -1,20 +1,20 @@
 """
 [Slice 33] Worker Subtool Executor — Extracted from worker.py (Strangler Fig)
 
-Run a tool called by the worker agent within your action loop.
-Duas modalidades:
+Run a tool called by the worker agent within its action loop.
+Two modes:
 
-1. `submit_worker` — the worker declared completion; we returned the `final_summary`
-   as a result (or "FALL: no conclusion (empty summary)").
+1. `submit_worker` — the worker declared completion; we return the `final_summary`
+   as a result (or "FAILURE: No conclusion (empty summary)").
 
-2. Tools normais (read_document, keyword_search, grep_search_db, etc.) —
+2. Regular tools (read_document, keyword_search, grep_search_db, etc.) —
    delegates to `execute_tool(fn, args, rag, config, ns, query, memory)`,
-   emite traces NDJSON via stream_callback, registra profiler span,
+   emits NDJSON traces via stream_callback, records a profiler span,
    extract document_ids for scratchpad (boundary normalization) and
    compact output at 40k chars max.
 
-Contract: returns `(tc, fn, result_str)` to the worker's iterar stack.
-Errors have seen string "ERRO na tool {fn}: ..." (propagate no exception).
+Contract: returns `(tc, fn, result_str)` to the worker's iteration stack.
+Errors become the string "ERROR in tool {fn}: ..." (no exception propagated).
 """
 
 import json
@@ -46,8 +46,8 @@ async def execute_subtool(
     if fn == "submit_worker":
         summary = argso.get("final_summary") or argso.get("summary")
         if not summary:
-            summary = f"FALHA: Nenhuma conclusão (resumo vazio). Argumentos lidos: {argso}"
-        agent_logger.info(f"[Worker] submit_worker recebido ({len(summary)} chars)")
+            summary = f"FAILURE: No conclusion (empty summary). Arguments read: {argso}"
+        agent_logger.info(f"[Worker] submit_worker received ({len(summary)} chars)")
 
         if stream_callback:
             await stream_callback(
@@ -57,11 +57,11 @@ async def execute_subtool(
                         "step": {
                             "id": f"subagent_tool_{tc.id}",
                             "type": "tool_use",
-                            "title": f"Sub-Agente: {friendly(fn)}",
+                            "title": f"Sub-Agent: {friendly(fn)}",
                             "tool": fn,
                             "input": argso,
                             "status": "in_progress",
-                            "agent": "Sub-Agente",
+                            "agent": "Sub-Agent",
                             "depth": 2,
                             "items": [],
                         },
@@ -77,9 +77,9 @@ async def execute_subtool(
                         "step": {
                             "id": f"subagent_tool_{tc.id}",
                             "type": "tool_finish",
-                            "title": f"Sub-Agente: Concluído ({friendly(fn)})",
+                            "title": f"Sub-Agent: Completed ({friendly(fn)})",
                             "status": "completed",
-                            "agent": "Sub-Agente",
+                            "agent": "Sub-Agent",
                             "depth": 2,
                             "output": str(summary)[:2000],
                             "items": [],
@@ -100,11 +100,11 @@ async def execute_subtool(
                         "step": {
                             "id": f"subagent_tool_{tc.id}",
                             "type": "tool_use",
-                            "title": f"Sub-Agente: {friendly(fn)}",
+                            "title": f"Sub-Agent: {friendly(fn)}",
                             "tool": fn,
                             "input": argso,
                             "status": "in_progress",
-                            "agent": "Sub-Agente",
+                            "agent": "Sub-Agent",
                             "depth": 2,
                             "items": [],
                         },
@@ -115,8 +115,8 @@ async def execute_subtool(
             )
 
         sp_subtool = prof_start(
-            f"Sub-Agente Tool: {friendly(fn)}",
-            f"Sub-Agente ({worker_model})",
+            f"Sub-Agent Tool: {friendly(fn)}",
+            f"Sub-Agent ({worker_model})",
             fn,
             json.dumps(argso, ensure_ascii=False)[:200],
         )
@@ -135,7 +135,7 @@ async def execute_subtool(
         elapsed = time.time() - t0
         agent_logger.info(
             f"[⏱ Worker Tool] {fn}({json.dumps(argso, ensure_ascii=False)[:80]}) → "
-            f"{len(str(out))}c em {elapsed:.3f}s"
+            f"{len(str(out))}c in {elapsed:.3f}s"
         )
         prof_end(sp_subtool, str(out)[:300])
         sp_subtool["input_full"] = json.dumps(argso, ensure_ascii=False)[:500]
@@ -158,10 +158,10 @@ async def execute_subtool(
                         "step": {
                             "id": f"subagent_tool_{tc.id}",
                             "type": "tool_finish",
-                            "title": f"Sub-Agente: {friendly(fn)} concluída",
+                            "title": f"Sub-Agent: {friendly(fn)} completed",
                             "tool": fn,
                             "status": "completed",
-                            "agent": "Sub-Agente",
+                            "agent": "Sub-Agent",
                             "depth": 2,
                             "output": out_compacted[:2000] if out_compacted else "",
                             "items": [],
@@ -174,7 +174,7 @@ async def execute_subtool(
 
         return (tc, fn, out_compacted)
     except Exception as eo:
-        err_msg = f"ERRO na tool {fn}: {eo}"
+        err_msg = f"ERROR in tool {fn}: {eo}"
         if stream_callback:
             await stream_callback(
                 json.dumps(
@@ -183,7 +183,7 @@ async def execute_subtool(
                         "step": {
                             "id": f"subagent_tool_{tc.id}",
                             "type": "tool_finish",
-                            "title": f"↳ Sub-Agente: {friendly(fn)} falhou",
+                            "title": f"↳ Sub-Agent: {friendly(fn)} failed",
                             "status": "error",
                             "output": err_msg,
                             "items": [],

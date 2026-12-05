@@ -27,11 +27,11 @@ def get_client():
     try:
         from openai import AsyncOpenAI
     except ImportError as exc:
-        raise RuntimeError("openai package não instalado.") from exc
+        raise RuntimeError("openai package not installed.") from exc
 
     settings = get_settings()
     if not settings.deepseek_api_key:
-        raise RuntimeError("DEEPSEEK_API_KEY não setado.")
+        raise RuntimeError("DEEPSEEK_API_KEY not set.")
     return AsyncOpenAI(
         api_key=settings.deepseek_api_key,
         base_url="https://api.deepseek.com/v1",

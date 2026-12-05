@@ -4,12 +4,12 @@
 Detect semantically duplicated searches and scale when loop persists:
 
 - 1st duplicate: blocks the call, responds `[DUPLICATE]` in tool_results,
-  and signal the caller to `continue`.
-- ≥2a duplicate: `submit_answer` force (replaced t_name/t_args),
-  quebra o ciclo.
+  and signals the caller to `continue`.
+- ≥2nd duplicate: forces `submit_answer` (rewritten t_name/t_args),
+  breaking the cycle.
 
 The function is pure in terms of explicit side-effects:
-- Incrementa/reseta `memory.scratchpad["_dup_spins"]`.
+- Increments/resets `memory.scratchpad["_dup_spins"]`.
 - Register single search via `memory.record_search`.
 - Append synthetic response in `tool_results_list` (in-place) when blocking.
 
@@ -72,7 +72,7 @@ def apply_dedup_guard(
 
         if spins >= 2:
             agent_logger.warning(
-                "Pipeline identificou LOOP NATIVO DUPLICADO persistente. Forçando submit_answer."
+                "Pipeline identified a persistent DUPLICATE NATIVE LOOP. Forcing submit_answer."
             )
             return DedupAction(
                 action="forced_submit",
@@ -80,13 +80,13 @@ def apply_dedup_guard(
                 t_args={"answer": "", "citations": [], "confidence": 0.5},
             )
 
-        agent_logger.warning(f"QueryDedup: Bloqueando busca duplicada: '{search_query}'")
+        agent_logger.warning(f"QueryDedup: Blocking duplicate search: '{search_query}'")
         tool_results_list.append(
             {
                 "role": "tool",
                 "tool_call_id": tc_id,
                 "name": t_name,
-                "content": "[DUPLICATE] Esta busca já foi executada. Use sinônimos ou outra ferramenta.",
+                "content": "[DUPLICATE] This search has already been run. Use synonyms or another tool.",
             }
         )
         return DedupAction("blocked_continue", t_name, t_args)

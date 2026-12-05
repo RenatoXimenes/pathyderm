@@ -1,22 +1,22 @@
 """
 [Slice 25] Tool Call Loop Dispatcher — Extracted from agent_engine.py (Strangler Fig)
 
-Itera on the `tool_calls` proposed by LLM in the current iteration and, for each:
+Iterates over the `tool_calls` proposed by the LLM in the current iteration and, for each:
 
-1. Safe parse of args (tool_calls with invalid JSON have seen `{}`).
-2. TodoWrite reset: when `manage_todos` is called, zera `turns_since_todo_write`.
+1. Safe parse of args (tool_calls with invalid JSON become `{}`).
+2. TodoWrite reset: when `manage_todos` is called, resets `turns_since_todo_write`.
 3. Query Dedup guard (delegated to `query_dedup.py`) — can block (continue),
    rewrite to submit_answer forced, or pass directly.
-4. Emitrate NDJSON `tool_use in_progress` with descriptive items.
-5. Se `submit_answer`: registra `submit_answer_received`, marca `submit_tc_info`
-   and closes the loop with `break`. Too many tools go to the `tasks` list for
-   Later parallel execution.
+4. Emit NDJSON `tool_use in_progress` with descriptive items.
+5. If `submit_answer`: records `submit_answer_received`, sets `submit_tc_info`
+   and closes the loop with `break`. The other tools go to the `tasks` list for
+   later parallel execution.
 
-Contrato async generator com out-dict:
+Async generator contract with out-dict:
     out["submit_tc_info"]: tuple[tc, t_args] | None
     out["tasks"]: list[tuple[tc, t_name, t_args]]
 
-`tool_results_list` is mutated in-place by dedup guard when there is blockage.
+`tool_results_list` is mutated in-place by the dedup guard when a call is blocked.
 """
 
 import json
@@ -53,8 +53,8 @@ async def dispatch_tool_calls(
         except Exception:
             t_args = {}
 
-        agent_logger.info(f"ITERACAO {iteration} -> LLM invocou a ferramenta: '{t_name}'")
-        agent_logger.debug(f"Argumentos recebidos para '{t_name}': {t_args}")
+        agent_logger.info(f"ITERATION {iteration} -> LLM invoked the tool: '{t_name}'")
+        agent_logger.debug(f"Arguments received for '{t_name}': {t_args}")
 
         if t_name == "manage_todos":
             memory.turns_since_todo_write = 0
@@ -77,8 +77,8 @@ async def dispatch_tool_calls(
 
         t_args = clamp_tool_args_top_k(t_args, retrieval_top_k)
 
-        # Track for tier scaling: if LLM tried a tier tool
-        # higher (which did not arrive here because it was filtered by schema), the
+        # Track for tier scaling: if the LLM tried a higher-tier tool
+        # (which did not arrive here because it was filtered by schema), the
         # agent_engine reads `_last_tool_attempt` on the next iter to climb.
         # Here we only record those who have arrived — but the actual scaling comes from
         # an upstream filtered attempt.
@@ -95,7 +95,7 @@ async def dispatch_tool_calls(
                         "tool": t_name,
                         "input": t_args,
                         "status": "in_progress",
-                        "agent": "Orquestrador",
+                        "agent": "Orchestrator",
                         "depth": 1,
                         "items": trace_items,
                     },

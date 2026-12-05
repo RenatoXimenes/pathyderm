@@ -27,16 +27,16 @@ async def execute_recovery_sequence(
     abstain_reason: str | None = None,
 ) -> tuple[str, list, float]:
     """
-    Try to force a final response in case the agent's iterations have worn out
-    without using the `submit_answer` tool. Try, in order:
+    Try to force a final response in case the agent's iterations ran out
+    without using the `submit_answer` tool. Tries, in order:
     1. Force LLM to respond with tool_choice = submit_answer.
-    2. Rescue a lost textual response in the history (readed text).
-    3. Fallback for a direct flow of non-agentic RAG.
+    2. Rescue a lost textual response in the history (leaked text).
+    3. Fallback to a direct non-agentic RAG flow.
 
-    When `abstain_reason` is passed (e.g. "semantic_doom_loop"), jumps all
-    fallbacks and returns honest abstention. Fallbacks tend to capture
-    history hallucinations or amplify them via direct RAG, then for cases
-    where we know the loop has been contaminated, abstain is SOTA.
+    When `abstain_reason` is passed (e.g. "semantic_doom_loop"), skips all
+    fallbacks and returns an honest abstention. Fallbacks tend to capture
+    history hallucinations or amplify them via direct RAG, so for cases
+    where we know the loop has been contaminated, abstaining is SOTA.
     """
     final_citations = []
     final_confidence = 0.0
@@ -48,21 +48,21 @@ async def execute_recovery_sequence(
     # honestly — the history already contains hallucination and fallbacks only get worse.
     if abstain_reason:
         agent_logger.warning(
-            f"[Recovery] Abstenção honesta acionada (reason={abstain_reason}). "
-            f"Pulando fallbacks para não amplificar alucinação do histórico."
+            f"[Recovery] Honest abstention triggered (reason={abstain_reason}). "
+            f"Skipping fallbacks so as not to amplify history hallucination."
         )
         return (
-            "Não consegui confirmar uma resposta com base nos documentos disponíveis "
-            "e o agente detectou padrões de raciocínio circular. Tente reformular a "
-            "pergunta com termos mais específicos (ex: nome completo, número do "
-            "documento, data exata) para que a busca retorne evidências diretas.",
+            "I could not confirm an answer based on the available documents "
+            "and the agent detected circular reasoning patterns. Try rephrasing the "
+            "question with more specific terms (e.g.: full name, document "
+            "number, exact date) so the search returns direct evidence.",
             [],
             0.0,
         )
 
     _force_t = _ae_time.time()
     agent_logger.warning(
-        "[⏱ ForceSubmit] Agente esgotou iterações. Tentando forçar resposta final."
+        "[⏱ ForceSubmit] Agent exhausted iterations. Trying to force a final answer."
     )
     try:
         submit_only_tools = [
@@ -80,7 +80,7 @@ async def execute_recovery_sequence(
                 if not _rcd_content or _rcd_content in _seen_content:
                     continue
                 _seen_content.add(_rcd_content)
-                _rcd_fn = _rcd_item.get("filename") or "Documento"
+                _rcd_fn = _rcd_item.get("filename") or "Document"
                 _ctx_parts.append(f"[E{_rcd_cid}] ({_rcd_fn}):\n{_rcd_content}")
             if _ctx_parts:
                 _evidence_block = "\n---\n".join(_ctx_parts[:12])
@@ -88,25 +88,25 @@ async def execute_recovery_sequence(
                     {
                         "role": "user",
                         "content": (
-                            "[EVIDÊNCIA RECUPERADA — Leia com atenção antes de responder]\n\n"
+                            "[RETRIEVED EVIDENCE — Read carefully before answering]\n\n"
                             + _evidence_block
                         ),
                     }
                 )
                 agent_logger.info(
-                    f"[ForceSubmit] Injetando {len(_ctx_parts[:12])} docs do retrieved_context_data "
-                    f"({sum(len(p) for p in _ctx_parts[:12]):,} chars) no prompt."
+                    f"[ForceSubmit] Injecting {len(_ctx_parts[:12])} docs from retrieved_context_data "
+                    f"({sum(len(p) for p in _ctx_parts[:12]):,} chars) into the prompt."
                 )
 
         messages.append(
             {
                 "role": "user",
-                "content": "Suas iterações acabaram. Você DEVE chamar 'submit_answer' IMEDIATAMENTE. Responda com base nas EVIDÊNCIAS ACIMA. NÃO diga que não encontrou se a informação estiver nos trechos. Lembre-se de citar [EX] onde X é o ID do documento.",
+                "content": "Your iterations are over. You MUST call 'submit_answer' IMMEDIATELY. Answer based on the EVIDENCE ABOVE. DO NOT say you did not find it if the information is in the excerpts. Remember to cite [EX] where X is the document ID.",
             }
         )
         _sp_forced = _prof_start(
             "LLM Forced Response",
-            "Orquestrador",
+            "Orchestrator",
             "llm_forced",
             "iterations_exhausted",
         )
@@ -124,7 +124,7 @@ async def execute_recovery_sequence(
                     **_build_completion_args(model_name),
                 )
                 if not forced_response.choices:
-                    agent_logger.warning("Forced submit: choices=None, tentando próximo modo")
+                    agent_logger.warning("Forced submit: choices=None, trying next mode")
                     continue
                 forced_msg = forced_response.choices[0].message
                 break
@@ -136,7 +136,7 @@ async def execute_recovery_sequence(
                     or "not supported" in err_str
                 ):
                     agent_logger.warning(
-                        f"Modelo não suporta tool_choice forçado. Degradando para 'auto': {tc_err}"
+                        f"Model does not support forced tool_choice. Degrading to 'auto': {tc_err}"
                     )
                     continue
                 raise
@@ -150,11 +150,11 @@ async def execute_recovery_sequence(
                 final_citations = forced_args.get("citations", [])
                 final_confidence = forced_args.get("confidence", 0.0)
                 agent_logger.info(
-                    f"[⏱ ForceSubmit] Resposta forçada obtida em {_ae_time.time() - _force_t:.2f}s, confiança={final_confidence}"
+                    f"[⏱ ForceSubmit] Forced answer obtained in {_ae_time.time() - _force_t:.2f}s, confidence={final_confidence}"
                 )
             elif forced_msg.content:
                 agent_logger.info(
-                    "Modelo respondeu texto direto no force-submit. Aceitando como resposta."
+                    "Model answered with direct text in force-submit. Accepting it as the answer."
                 )
                 raw_forced_text = forced_msg.content.strip()
                 leaked_f = _extract_answer_from_leaked_text(raw_forced_text)
@@ -171,7 +171,7 @@ async def execute_recovery_sequence(
                     ).strip()
                     if not clean_forced or len(clean_forced) < 15 or _is_garbage_text(clean_forced):
                         agent_logger.warning(
-                            "Force-submit retornou puramente raciocínio interno. Rejeitando para acionar RAG Fallback."
+                            "Force-submit returned purely internal reasoning. Rejecting to trigger RAG Fallback."
                         )
                         final_answer = ""
                     else:
@@ -184,17 +184,17 @@ async def execute_recovery_sequence(
         else:
             _prof_end(_sp_forced, "all attempts failed")
     except Exception as e:
-        agent_logger.error(f"Falha ao forçar resposta: {e}")
+        agent_logger.error(f"Failed to force answer: {e}")
 
     # Fallback 2: Recover from message history (with relevance guard)
     #
-    # Bug context fixed here: when the commit returns answer=""after
-    # truncations + drift, fallback picked up ANY assistant message with
+    # Bug context fixed here: when the submit returns answer="" after
+    # truncations + drift, the fallback picked up ANY assistant message with
     # non-empty content — including meta fragments like "Continuing with the
     # research based on previous results" which contain nothing of the
-    # The user saw it as an answer, thinking it was an attempt
+    # answer. The user saw it as an answer.
     # Now we validate: the recovered text has to contain at least 1
-    # token ≥5 chars of the Query (name or central concept)
+    # token ≥5 chars of the Query (name or central concept); otherwise it
     # falls into the next fallbacks (direct RAG) or abstains.
     import re as _re_rec
 
@@ -206,17 +206,17 @@ async def execute_recovery_sequence(
             if isinstance(m, dict) and m.get("role") == "assistant" and m.get("content"):
                 hist_text = m["content"].strip()
                 if _is_garbage_text(hist_text):
-                    agent_logger.debug(f"História descartada (garbage): {hist_text[:80]}")
+                    agent_logger.debug(f"History discarded (garbage): {hist_text[:80]}")
                     continue
 
-                # Relevance guard: the msg of history needs to mention by
-                # minus 1 content token of the query, otherwise it is meta/fragmento.
+                # Relevance guard: the history msg needs to mention at
+                # least 1 content token of the query, otherwise it is meta/fragment.
                 if _query_tokens:
                     _hist_lower = hist_text.lower()
                     _hit = any(t in _hist_lower for t in _query_tokens)
                     if not _hit:
                         agent_logger.debug(
-                            f"[Recovery] História descartada (sem relação com a query): "
+                            f"[Recovery] History discarded (unrelated to the query): "
                             f"{hist_text[:80]!r}"
                         )
                         continue
@@ -230,11 +230,11 @@ async def execute_recovery_sequence(
                     final_answer = hist_text
                     final_confidence = 0.2
                 agent_logger.info(
-                    f"Recuperando resposta textual do histórico ({len(final_answer)} chars)"
+                    f"Recovering textual answer from history ({len(final_answer)} chars)"
                 )
                 break
 
-    # Fallback 3: RAG Fallback Direto
+    # Fallback 3: Direct RAG Fallback
     if not final_answer:
         retrieved_data = memory.scratchpad.get("retrieved_context_data", {})
         if retrieved_data:
@@ -250,20 +250,20 @@ async def execute_recovery_sequence(
                 seen_ids.add(item_id)
                 cid = str(item.get("citation_id") or item.get("id") or key)
                 content = str(item.get("content", ""))[:2000]
-                fn = item.get("filename") or "Documento"
+                fn = item.get("filename") or "Document"
                 context_parts.append(f"[E{cid}] ({fn}):\n{content}")
 
             rag_context = "\n\n---\n\n".join(context_parts[:10])
             try:
                 rag_prompt = (
-                    f"Responda de modo extremamente CONCISO. Vá direto ao ponto.\n"
-                    f"REGRAS:\n"
-                    f"1. NÃO disserte, use 1 ou 2 sintéticos parágrafos.\n"
-                    f"2. NUNCA use as palavras 'Documento X' nem exiba identificadores brutos.\n"
-                    f"3. Cite [EX] apenas no fim da frase.\n\n"
-                    f"Documentos Disponíveis:\n{rag_context}\n\n"
-                    f"Pergunta: {query}\n\n"
-                    f"Resposta Direta:"
+                    f"Answer in an extremely CONCISE way. Go straight to the point.\n"
+                    f"RULES:\n"
+                    f"1. DO NOT write an essay, use 1 or 2 concise paragraphs.\n"
+                    f"2. NEVER use the words 'Document X' nor display raw identifiers.\n"
+                    f"3. Cite [EX] only at the end of the sentence.\n\n"
+                    f"Available Documents:\n{rag_context}\n\n"
+                    f"Question: {query}\n\n"
+                    f"Direct Answer:"
                 )
                 rag_resp = await client.chat.completions.create(
                     **{
@@ -271,7 +271,7 @@ async def execute_recovery_sequence(
                         "messages": [
                             {
                                 "role": "system",
-                                "content": "Você é um oráculo direto. NÃO justifique sua resposta. Forneça o fato nu e cru citando [EX] no final.",
+                                "content": "You are a direct oracle. DO NOT justify your answer. Provide the bare, raw fact citing [EX] at the end.",
                             },
                             {"role": "user", "content": rag_prompt},
                         ],
@@ -285,11 +285,11 @@ async def execute_recovery_sequence(
                     final_answer = rag_resp.choices[0].message.content.strip()
                     final_answer = _resolve_evidence_ids(final_answer, memory.source_registry)
                     final_confidence = 0.6
-                    agent_logger.info(f"[⏱ RAG Fallback] {len(final_answer)} chars produzidos")
+                    agent_logger.info(f"[⏱ RAG Fallback] {len(final_answer)} chars produced")
             except Exception as e:
                 agent_logger.error(f"RAG fallback failed: {e}")
 
     if not final_answer:
-        final_answer = "Não foi possível gerar uma resposta. Tente reformular a pergunta ou desativar o modo agente."
+        final_answer = "Could not generate an answer. Try rephrasing the question or disabling agent mode."
 
     return final_answer, final_citations, final_confidence

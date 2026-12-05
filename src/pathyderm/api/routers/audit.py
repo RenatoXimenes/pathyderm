@@ -40,7 +40,7 @@ def list_llm_calls(
     status: str | None = None,
     trace_id: str | None = None,
     parent_trace_id: str | None = None,
-    since_minutes: int | None = Query(None, description="Filtra últimas N minutos"),
+    since_minutes: int | None = Query(None, description="Filters the last N minutes"),
 ) -> dict[str, Any]:
     """Paged list with filters."""
     query = select(LLMAuditEventModel).order_by(LLMAuditEventModel.created_at.desc())

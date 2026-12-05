@@ -76,7 +76,7 @@ async def execute_tasks_parallel(
 
     async def rate_limited_task(tc_task, t_name_task, t_args_task, worker_id):
         async with semaphore:
-            agent_logger.debug(f"[Worker #{worker_id}] Iniciando {t_name_task}")
+            agent_logger.debug(f"[Worker #{worker_id}] Starting {t_name_task}")
             result = await run_and_format_tool(
                 tc_inner=tc_task,
                 t_name_inner=t_name_task,
@@ -100,7 +100,7 @@ async def execute_tasks_parallel(
                 client=client,
                 _get_search_worker_model=get_search_worker_model,
             )
-            agent_logger.debug(f"[Worker #{worker_id}] {t_name_task} concluída")
+            agent_logger.debug(f"[Worker #{worker_id}] {t_name_task} completed")
             return result
 
     async def exec_all_tasks():
@@ -113,7 +113,7 @@ async def execute_tasks_parallel(
 
     sp_gather = prof_start(
         f"Tool Execution (parallel, {len(tasks)} tools)",
-        "Orquestrador",
+        "Orchestrator",
         "tool_gather",
         " | ".join([f"{t[1]}({json.dumps(t[2], ensure_ascii=False)[:60]})" for t in tasks]),
     )

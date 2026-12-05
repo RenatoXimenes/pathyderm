@@ -4,7 +4,7 @@ Typed settings via pydantic-settings.
 Configuration precedence:
 1. Environment variables (PATHYDERM_ settings or aliases such as DATABASE_URL)
 2. .env file
-3. defaults declarados aqui
+3. defaults declared here
 
 Example:
     from pathyderm.config import get_settings
@@ -140,7 +140,7 @@ class Settings(BaseSettings):
     use_extractive_synthesis: bool = Field(
         default=True,
         alias="PATHYDERM_USE_EXTRACTIVE_SYNTHESIS",
-        description="Liga synthesis pipeline (ex-focused_qa_engine)",
+        description="Enables the synthesis pipeline (formerly focused_qa_engine)",
     )
 
     # ------------------------------------------------------------------------
@@ -156,7 +156,7 @@ class Settings(BaseSettings):
     @classmethod
     def warn_raw_prompts_in_prod(cls, v: bool, info) -> bool:
         if v and info.data.get("env") == "prod":
-            raise ValueError("audit_log_raw_prompts=True em prod é proibido (vaza dados sensíveis)")
+            raise ValueError("audit_log_raw_prompts=True is forbidden in prod (leaks sensitive data)")
         return v
 
 

@@ -121,7 +121,7 @@ def prune_agent_traces(
             import logging
 
             logging.warning(
-                "[PruneAgentTraces] Não foi possível inferir o user_id. Pruning abortado para preservar integridade global."
+                "[PruneAgentTraces] Could not infer user_id. Pruning aborted to preserve global integrity."
             )
             return
 
@@ -151,7 +151,7 @@ def prune_agent_traces(
         db.rollback()
         import logging
 
-        logging.error(f"[PruneAgentTraces] Falha ao executar o garbage collector: {e}")
+        logging.error(f"[PruneAgentTraces] Failed to run the garbage collector: {e}")
 
 
 # Define TestRun model for QA Accuracy evaluations
@@ -248,8 +248,8 @@ class Folder(Base):
     embedding_model = Column(String, nullable=True)
     # Optional fact-triples extraction override for this folder.
     # None = inherits user config (advanced_config.fact_triples_enabled).
-    # True/False = explicit override (admin calls for a specific folder
-    # who benefits from de factoids, turns it off to narrators).
+    # True/False = explicit override (admin turns it on for a specific folder
+    # that benefits from factoids, turns it off for narrative ones).
     fact_triples_enabled = Column(Boolean, nullable=True)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
@@ -362,11 +362,11 @@ class UserSettings(Base):
     agent_max_iterations = Column(Integer, nullable=True, default=0)
 
     # Reasoning toggle per role: injects reasoning={enabled:true} via extra_body for OpenRouter/compatible
-    enable_reasoning_main = Column(Boolean, default=False)  # Agente Principal (Orquestrador)
-    enable_reasoning_worker = Column(Boolean, default=False)  # Sub-Agente Investigador
+    enable_reasoning_main = Column(Boolean, default=False)  # Main Agent (Orchestrator)
+    enable_reasoning_worker = Column(Boolean, default=False)  # Investigator Sub-Agent
     enable_reasoning_keyword = Column(Boolean, default=False)  # Keyword Extractor
 
-    # Test Evaluator Model (Professora)
+    # Test Evaluator Model (Teacher)
     test_llm_model = Column(String, nullable=True)
 
     # Show/hide reasoning output (only for main model - controls include_reasoning param)
@@ -402,7 +402,7 @@ class SystemPrompt(Base):
     user = relationship("User")
 
 
-# Define FactTriple model — SOTA factoid retrieval layer (Arquitetura 2)
+# Define FactTriple model — SOTA factoid retrieval layer (Architecture 2)
 #
 # Atomic triples (subject, predicate, object) extracted during ingestion
 # when fact_triples_enabled=True. Indexed by embedding of

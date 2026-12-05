@@ -269,7 +269,7 @@ async def background_process_document(
                 else 0
             )
         elif final_extraction_engine == "none":
-            logger.info(f"⏭️  Pulando extração para {filename} — lendo arquivo como UTF-8.")
+            logger.info(f"⏭️  Skipping extraction for {filename} — reading file as UTF-8.")
             with open(file_path, "rb") as f:
                 content_bytes = f.read()
             content = content_bytes.decode("utf-8", errors="ignore").replace("\x00", "")
@@ -442,7 +442,7 @@ async def background_process_document(
             if now - last_progress_time > 1.5 or completed == total:
                 percent = int((completed / total) * 100) if total > 0 else 0
                 exists = _save_meta(
-                    "Extração de Entidades (LLM)",
+                    "Entity Extraction (LLM)",
                     is_complete=False,
                     custom_meta={
                         "progress_percent": percent,
@@ -578,8 +578,8 @@ async def background_process_document(
                 if document and document.status == "processing":
                     document.status = "failed"
                     document.error_message = (
-                        "Processamento cancelado (reinício do servidor). "
-                        "Clique em reprocessar para tentar novamente."
+                        "Processing cancelled (server restart). "
+                        "Click reprocess to try again."
                     )
                     s.commit()
         except Exception as cancel_db_err:
@@ -947,8 +947,8 @@ async def get_documents(
             )
             doc.status = "failed"
             doc.error_message = (
-                "Processamento interrompido (reinício do servidor ou timeout). "
-                "Clique em reprocessar para tentar novamente."
+                "Processing interrupted (server restart or timeout). "
+                "Click reprocess to try again."
             )
             needs_commit = True
 
@@ -1342,8 +1342,8 @@ async def get_document_status(
                 )
                 document.status = "failed"
                 document.error_message = (
-                    "Processamento interrompido (reinício do servidor ou timeout). "
-                    "Clique em reprocessar para tentar novamente."
+                    "Processing interrupted (server restart or timeout). "
+                    "Click reprocess to try again."
                 )
                 db.commit()
                 db.refresh(document)

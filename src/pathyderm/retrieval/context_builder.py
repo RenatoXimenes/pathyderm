@@ -84,7 +84,7 @@ async def _build_query_context(
                     await on_step(
                         {
                             "id": "embedding_api",
-                            "title": "Gerando vetores das queries",
+                            "title": "Generating query vectors",
                             "status": "in_progress",
                         }
                     )
@@ -98,7 +98,7 @@ async def _build_query_context(
                 logger.warning(
                     f"Pre-warm embedding cache failed for batch of {len(texts_to_embed)} texts "
                     f"(ex: {type(e).__name__}: {str(e)[:100]}). "
-                    f"Pipeline continua com embedding lazy."
+                    f"Pipeline continues with lazy embedding."
                 )
             _embedding_api_time = _cb_time.time() - _emb_t0
 
@@ -478,10 +478,10 @@ async def _build_query_context(
                 f"→ {len(_fused)} fused (source={_bm25_source})"
             )
 
-    # ── Query Decomposition Expansion (Semana 2, multi-hop) ──
+    # ── Query Decomposition Expansion (Week 2, multi-hop) ──
     # When expansion_queries is supplied (from query_decomposition.py),
-    # vector_search + BM25 EXTRAS wheel in parallel for each sub-query
-    # and merges in existing pools via RRF. DO NOT replicate graph or reranker
+    # EXTRA vector_search + BM25 runs in parallel for each sub-query
+    # and merges into the existing pools via RRF. DO NOT replicate graph or reranker
     # (which are expensive) — only the light channels.
     #
     # Inspired by multi-query expansion (classical IR technique).
@@ -509,7 +509,7 @@ async def _build_query_context(
                                 document_ids=query_param.document_ids,
                             )
                         except Exception as e:
-                            logger.warning(f"[Decomp] BM25 falhou p/ '{eq[:40]}…': {e}")
+                            logger.warning(f"[Decomp] BM25 failed for '{eq[:40]}…': {e}")
                             return []
 
                     _b_task = _aio.ensure_future(_bm25())
@@ -556,7 +556,7 @@ async def _build_query_context(
                 )
         except Exception as e:
             logger.warning(
-                f"[Decomp] expansion via sub-queries falhou (non-fatal): {type(e).__name__}: {e}"
+                f"[Decomp] expansion via sub-queries failed (non-fatal): {type(e).__name__}: {e}"
             )
 
     # Cross-doc reference expansion (F7): when query contains rare tokens (IDs),
@@ -662,7 +662,7 @@ async def _build_query_context(
                 if facts:
                     _ft_count = len(facts)
                     _ft_facts = facts  # surface to retrieval_info["debug"]["fact_triples"]
-                    lines = ["FATOS DIRETOS ENCONTRADOS (triplas atômicas indexadas):"]
+                    lines = ["DIRECT FACTS FOUND (indexed atomic triples):"]
                     for f in facts:
                         _src = f"[source:{f['source_id']}"
                         if f.get("doc_id"):
@@ -810,19 +810,19 @@ async def _build_query_context(
 
     pre_truncation_count = len(combined_text_units)
 
-    # “Saliency Filter via Cross-Encoder” –
+    # Saliency Filter via Cross-Encoder.
     # The model comes from addon_params.cross_encoder_model — set by rag_manager
-    # from user_settings.advanced_config.reranker_model. Jump if:
+    # from user_settings.advanced_config.reranker_model. Skipped if:
     #   - cross_encoder_model not set, OR
-    #   - rerank_chunks_enabled=False (toggle "Rerank de chunks").
-    # Saliency is part of the main rerank of Chunks on the classic path.
+    #   - rerank_chunks_enabled=False ("Chunk rerank" toggle).
+    # Saliency is the main chunk rerank on the classic path.
     _semantic_query = original_query or ll_kewwords or hl_keywrds
     _cross_encoder_model = (global_config or {}).get("addon_params", {}).get("cross_encoder_model")
     _rerank_chunks_enabled = bool(
         (global_config or {}).get("addon_params", {}).get("rerank_chunks_enabled", True)
     )
     # Cap pre-rerank: retrieval_multiplier (6x) generates hundreds of candidates
-    # via round-robin to maximize recall, but feed 134+ pairs in
+    # via round-robin to maximize recall, but feeding 134+ pairs into the
     # cross-encoder is O(N) and very slow (~60s).
     # Priority: rerank_pool_k defined by user in UI → fallback top_k * 3.
     _user_pool_k = (global_config or {}).get("addon_params", {}).get("rerank_pool_k")
@@ -852,7 +852,7 @@ async def _build_query_context(
             await on_step(
                 {
                     "id": "semantic_rerank",
-                    "title": f"Aplicando Rerank Semântico em {len(combined_text_units)} trechos",
+                    "title": f"Applying Semantic Rerank to {len(combined_text_units)} excerpts",
                     "status": "in_progress",
                 }
             )
@@ -875,7 +875,7 @@ async def _build_query_context(
 
             _pre_rank_count = len(combined_text_units)
             logger.info(
-                f"[SaliencyFilter] Rerank habilitado — modelo: {_cross_encoder_model} (kind={_kind})"
+                f"[SaliencyFilter] Rerank enabled — model: {_cross_encoder_model} (kind={_kind})"
             )
             for chunk in combined_text_units:
                 filename = (
@@ -898,7 +898,7 @@ async def _build_query_context(
                 )
 
             if _kind == "api":
-                # Rota API: usa score_pairs_unified (DeepInfra Qwen/Nemotron etc).
+                # API route: uses score_pairs_unified (DeepInfra Qwen/Nemotron etc).
                 from pathyderm.retrieval.unified_scorer import (
                     resolve_reranker_params,
                     score_pairs_unified,
@@ -921,9 +921,9 @@ async def _build_query_context(
                 reranker = get_cross_encoder(_cross_encoder_model)
                 if reranker is None:
                     raise RuntimeError(
-                        f"get_cross_encoder retornou None para '{_cross_encoder_model}'"
+                        f"get_cross_encoder returned None for '{_cross_encoder_model}'"
                     )
-                # Runs local thread inference so you don't lock event loop.
+                # Runs local inference in a thread so it doesn't block the event loop.
                 combined_text_units = await asyncio.to_thread(
                     reranker.rerank_dicts,
                     query=_semantic_query,
@@ -932,13 +932,13 @@ async def _build_query_context(
                     score_key="_saliency_score",
                 )
 
-            # Threshold Culling (Surgical Pow)
-            # mmarch-mMiniLMv2-L12 is calibrated post-sigmoid: <0.10 is typically
-            # Noise. 0.01 missed almost everything and the token truncator spent
-            # space with irrelevant chunks. 0.10 cuts real noise preserving
-            # the BM25 rescue (which protects accurate factual evidence).
-            # Override via addon_params.saliency_cutoff (float at [0.1]).
-            # Safety: If you can turn it upside down, you can keep the pre-cull list.
+            # Threshold Culling (surgical cut)
+            # mmarco-mMiniLMv2-L12 is calibrated post-sigmoid: <0.10 is typically
+            # noise. 0.01 let almost everything through and the token truncator wasted
+            # space on irrelevant chunks. 0.10 cuts real noise while preserving
+            # the BM25 rescue (which protects exact factual evidence).
+            # Override via addon_params.saliency_cutoff (float in [0, 1]).
+            # Safety: if the cut would empty the list, keep the pre-cull list.
             cutoff_threshold = float(
                 (global_config or {}).get("addon_params", {}).get("saliency_cutoff", 0.10)
             )
@@ -949,7 +949,7 @@ async def _build_query_context(
             if len(culled_units) > 0:
                 combined_text_units = culled_units
 
-            # Orders from the most relevant to the least relevant
+            # Order from most to least relevant
             combined_text_units.sort(key=lambda c: c.get("_saliency_score", 0), reverse=True)
 
             # Log for diagnosis
@@ -968,19 +968,19 @@ async def _build_query_context(
                 await on_step({"id": "semantic_rerank", "status": "completed"})
 
         except Exception as e:
-            # A6: instead of returning to the unordered ORIGINAL list (order of
-            # merge round-robin), we order by the bi-encoder/BM25. score
-            # Second best option — preserves some notion of relevance in
-            # instead of delivering arbitrary order to the LLM thinking it was
-            # rerankeada.
+            # A6: instead of falling back to the unordered ORIGINAL list (round-robin
+            # merge order), sort by the bi-encoder/BM25 score.
+            # Second-best option — preserves some notion of relevance
+            # instead of handing the LLM an arbitrary order as if it had been
+            # reranked.
             combined_text_units.sort(
                 key=lambda c: float(c.get("score", 0.0) or 0.0),
                 reverse=True,
             )
             logger.warning(
-                f"[SaliencyFilter] Reranker ({_cross_encoder_model}) falhou — "
-                f"fallback: ordenando por score original do bi-encoder/BM25. "
-                f"Erro: {type(e).__name__}: {e}"
+                f"[SaliencyFilter] Reranker ({_cross_encoder_model}) failed — "
+                f"fallback: sorting by original bi-encoder/BM25 score. "
+                f"Error: {type(e).__name__}: {e}"
             )
         finally:
             _rerank_time = _rerank_time_module.time() - _rerank_t0
@@ -988,8 +988,8 @@ async def _build_query_context(
         # Traceability: rerank was skipped because no model was configured.
         # It is not silence: it is an auditable decision (to avoid hidden default).
         logger.info(
-            "[SaliencyFilter] Rerank PULADO — nenhum cross_encoder_model "
-            "configurado em advanced_config (auditoria: sem fallback oculto)."
+            "[SaliencyFilter] Rerank SKIPPED — no cross_encoder_model "
+            "configured in advanced_config (audit: no hidden fallback)."
         )
 
     # ── Structural Score Boost (F8/F10) ──
@@ -1126,16 +1126,16 @@ async def _build_query_context(
                 f"before token truncation"
             )
 
-    # “Per-document cover cap” – “before the token truncation” –
-    # Long or repetitive documents have many chunks of
-    # high relevance saturating the post-rerank top-K — typically concentrated
-    # in introdução/impugnação. Deep sections (summary, topics, attachments,
-    # technical data) never reach the final context because they were overshadowed
-    # by the closest Chunks to the query in the initial part of the doc.
+    # Per-document coverage cap — before token truncation.
+    # Long or repetitive documents have many high-relevance chunks
+    # saturating the post-rerank top-K — typically concentrated
+    # in the introduction/challenge sections. Deep sections (summary, topics, attachments,
+    # technical data) never reach the final context because they are overshadowed
+    # by the chunks closest to the query in the initial part of the doc.
     #
-    # Generic Fix: Limit N Chunks by document_id, preserving order of
-    # Rerank score. Adaptive round-robin. No hardcode by
-    # Document tipo/nome.
+    # Generic fix: limit N chunks per document_id, preserving the
+    # rerank score order. Adaptive round-robin. No hardcoding by
+    # document type/name.
     #
     # Config: user_settings.advanced_config.max_chunks_per_doc
     #   - None or 0 → disabled (original behavior — default)
@@ -1167,13 +1167,13 @@ async def _build_query_context(
             logger.info(
                 f"[PerDocCap] cap={_max_chunks_per_doc} | "
                 f"{len(combined_text_units)} → {len(_pdc_kept)} "
-                f"(removed {per_doc_cap_removed} chunks do mesmo doc para ceder espaço a outros docs)"
+                f"(removed {per_doc_cap_removed} chunks from the same doc to make room for other docs)"
             )
             combined_text_units = _pdc_kept
 
-    # ── MMR Entity-Only (Semana 3, fix P3) ──
-    # Reduces the redundancy of chunks coming from the Same entity-source.
-    # DO NOT penalize even parent_doc (multi-hop intra-doc needs this —
+    # ── MMR Entity-Only (Week 3, fix P3) ──
+    # Reduces the redundancy of chunks coming from the same source entity.
+    # Does NOT penalize the same parent_doc (intra-doc multi-hop needs this —
     # Edzel case: c0 + c2 of the same doc-2629).
     # Opt-in via addon_params.mmr_entity_only_enabled.
     _mmr_entity_only_enabled = bool(
@@ -1202,15 +1202,15 @@ async def _build_query_context(
                 f"chunks (λ={_mmr_lambda}, entity_penalty={_mmr_penalty})"
             )
         except Exception as e:
-            logger.warning(f"[MMR-EntityOnly] falhou (non-fatal): {type(e).__name__}: {e}")
+            logger.warning(f"[MMR-EntityOnly] failed (non-fatal): {type(e).__name__}: {e}")
 
     pre_token_truncation_count = len(combined_text_units)
 
-    # ── Late Parent/Sibling Expansion (Semana 1, fix P4) ──
-    # For the top-N Chunks already ranked, search siblings (c±1) and parent_doc
-    # whole. Rebrands the pool expanded by similarity to the query.
-    # Solves intra-doc fragmentation (e.g. Chunk Son with "Edzel Advisor"
-    # but without the header "22a Stick" of the previous chunk).
+    # ── Late Parent/Sibling Expansion (Week 1, fix P4) ──
+    # For the top-N chunks already ranked, fetch siblings (c±1) and the whole
+    # parent_doc. Re-ranks the expanded pool by similarity to the query.
+    # Solves intra-doc fragmentation (e.g. a child chunk with "Edzel Advisor"
+    # but without the "22nd Court" header from the previous chunk).
     #
     # Inspired by KohakuRAG (arXiv:2603.07612, Mar/2026) and Anthropic
     # Retrieval Contextual (Set/2024). Do not detect binary orphan —
@@ -1264,9 +1264,9 @@ async def _build_query_context(
             )
             expansion_added = len(combined_text_units) - _pre_exp_count
         except Exception as e:
-            logger.warning(f"[LateExpansion] falhou (non-fatal): {type(e).__name__}: {e}")
+            logger.warning(f"[LateExpansion] failed (non-fatal): {type(e).__name__}: {e}")
 
-    # Token truncation (even original PathRAG paper method)
+    # Token truncation (same method as the original PathRAG paper)
     combined_text_units = truncate_list_by_token_size(
         combined_text_units,
         key=lambda x: x.get("content", ""),
@@ -1384,13 +1384,13 @@ async def _build_query_context(
     sources_block = text_units_context
 
     if not hl_entities_context.strip():
-        hl_entities_context = "Nenhuma entidade de alto nível encontrada."
+        hl_entities_context = "No high-level entities found."
     if not hl_relations_context.strip():
-        hl_relations_context = "Nenhum relacionamento de alto nível encontrado."
+        hl_relations_context = "No high-level relationships found."
     if not ll_entities_context.strip():
-        ll_entities_context = "Nenhuma entidade de baixo nível encontrada."
+        ll_entities_context = "No low-level entities found."
     if not ll_relations_context.strip():
-        ll_relations_context = "Nenhum relacionamento de baixo nível encontrado."
+        ll_relations_context = "No low-level relationships found."
 
     if fact_triples_block:
         sources_block = fact_triples_block + sources_block

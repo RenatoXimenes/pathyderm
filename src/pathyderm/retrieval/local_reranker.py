@@ -1,10 +1,10 @@
 """
 Cross-Encoder Re-Ranking Module (HuggingFace offline).
 
-Absolute traceability: the model used is ALWAYS decided by configuration
-explicit user. There is no hidden default — if config is not set,
-reranker is disabled (return None) and call sites decide how
-proceed (jump rerank or fail). All usage is logged in with the template name.
+Absolute traceability: the model used is ALWAYS decided by explicit user
+configuration. There is no hidden default — if the config is not set, the
+reranker is disabled (returns None) and call sites decide how to
+proceed (skip rerank or fail). All usage is logged with the model name.
 """
 
 import logging
@@ -20,77 +20,77 @@ agent_logger = logging.getLogger("PathRAG_Agent")
 def _select_device(model_name: str) -> str:
     """Choose GPU if there is CUDA and VRAM free enough; otherwise CPU.
 
-    As the local LLM (Qwen via llama.cpp) may be consuming the GPU, we
-    DO NOT TAKE CARE just for being available — Czech `mem_get_info()` before.
-    Threshold comes from the catalog (ram_mb metadata)
-    catalogue, uses 1 GB margin.
+    Since the local LLM (Qwen via llama.cpp) may be consuming the GPU, we
+    DO NOT grab it just because it is available — check `mem_get_info()` first.
+    Threshold comes from the catalog (ram_mb metadata); if the model is not in the
+    catalog, uses a 1 GB margin.
     """
     if not torch.cuda.is_available():
-        agent_logger.info(f"[CrossEncoder:{model_name}] CUDA indisponível → CPU")
+        agent_logger.info(f"[CrossEncoder:{model_name}] CUDA unavailable → CPU")
         return "cpu"
 
     info = get_reranker_info(model_name)
-    needed_mb = (info.ram_mb if info else 1024) + 256  # margem de overhead
+    needed_mb = (info.ram_mb if info else 1024) + 256  # overhead margin
 
     try:
         free_bytes, total_bytes = torch.cuda.mem_get_info()
         free_mb = free_bytes // (1024 * 1024)
         total_mb = total_bytes // (1024 * 1024)
     except Exception as e:
-        agent_logger.warning(f"[CrossEncoder:{model_name}] falha lendo VRAM ({e}) → CPU")
+        agent_logger.warning(f"[CrossEncoder:{model_name}] failed reading VRAM ({e}) → CPU")
         return "cpu"
 
     if free_mb >= needed_mb:
         agent_logger.info(
-            f"[CrossEncoder:{model_name}] GPU livre: {free_mb}/{total_mb} MB "
-            f"(precisa ~{needed_mb} MB) → CUDA"
+            f"[CrossEncoder:{model_name}] GPU free: {free_mb}/{total_mb} MB "
+            f"(needs ~{needed_mb} MB) → CUDA"
         )
         return "cuda"
 
     agent_logger.info(
-        f"[CrossEncoder:{model_name}] GPU ocupada: só {free_mb}/{total_mb} MB "
-        f"livres (precisa ~{needed_mb} MB, provavelmente LLM local) → CPU"
+        f"[CrossEncoder:{model_name}] GPU busy: only {free_mb}/{total_mb} MB "
+        f"free (needs ~{needed_mb} MB, probably a local LLM) → CPU"
     )
     return "cpu"
 
 
 class LocalCrossEncoderReranker:
-    """By-model instance of a Cross-Encoder. Lazy-load offline on CPU/GPU.
+    """Per-model instance of a Cross-Encoder. Lazy-loaded offline on CPU/GPU.
 
-    Device decided dynamically at the time of loading (GPU free,
-    CPU if occupied by LLM). DO NOT use directly — pass through
+    Device decided dynamically at load time (GPU if free,
+    CPU if occupied by the LLM). DO NOT use directly — pass through
     `get_cross_encoder(model_name)` to get the shared instance.
     """
 
     def __init__(self, model_name: str):
         if not model_name or not isinstance(model_name, str):
             raise ValueError(
-                "LocalCrossEncoderReranker requer model_name explícito — "
-                "sem default silencioso. Configure advanced_config.cross_encoder_model."
+                "LocalCrossEncoderReranker requires an explicit model_name — "
+                "no silent default. Configure advanced_config.cross_encoder_model."
             )
         self.model_name = model_name
         self.tokenizer = None
         self.model = None
         self._load_lock = threading.Lock()
-        # Serializa inference entre threads — o tokenizer Fast do HuggingFace
+        # Serialize inference across threads — the HuggingFace Fast tokenizer
         # (Rust, via `tokenizers`) is not thread-safe and breaks with
-        # "Already bolded" when multiple threads call tokenize in the same
-        # It happens with -c>1 in QA's harness.
-        # GPU kernels would already serialize anyway; lock only spells out.
+        # "Already borrowed" when multiple threads call tokenize on the same
+        # instance. It happens with -c>1 in the QA harness.
+        # GPU kernels would serialize anyway; the lock just makes it explicit.
         self._infer_lock = threading.Lock()
-        # Device is decided in _ensure_loaded (lazy), to reflect the state
-        # VRAM real at the time of loading — not on import.
+        # Device is decided in _ensure_loaded (lazy), to reflect the real
+        # VRAM state at load time — not on import.
         self.device: str = "cpu"
 
     def _ensure_loaded(self):
         if self.model is None:
             with self._load_lock:
                 if self.model is None:
-                    # Decide device NOW (not in __init__): reflects status
-                    # actual GPU at the time of first use. If the local LLM has already taken
-                    # VRAM, falls to CPU here; if released later,
-                    # this instance is already "collapsed" in this device (reuse in
-                    # subsequent requests). To force re-choice, user
+                    # Decide device NOW (not in __init__): reflects the actual
+                    # GPU state at first use. If the local LLM has already taken the
+                    # VRAM, falls back to CPU here; if it is released later,
+                    # this instance is already "pinned" to this device (reused in
+                    # subsequent requests). To force a new choice, the user
                     # restarts the process or invalidates the registry.
                     self.device = _select_device(self.model_name)
 
@@ -100,19 +100,19 @@ class LocalCrossEncoderReranker:
                     )
 
                     agent_logger.info(
-                        f"[CrossEncoder:{self.model_name}] Carregando (device={self.device})"
+                        f"[CrossEncoder:{self.model_name}] Loading (device={self.device})"
                     )
                     try:
                         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-                        # Press Direct on target + appropriate dtype device.
-                        # Before: from_pretrained() in CPU + .to("cuda") left
-                        # some buffers/embeddings in CPU models like
-                        # bge-reranker-v2-m3 → erro "tensors on different devices".
+                        # Load directly on the target device + appropriate dtype.
+                        # Before: from_pretrained() on CPU + .to("cuda") left
+                        # some buffers/embeddings on CPU in models like
+                        # bge-reranker-v2-m3 → error "tensors on different devices".
                         # device_map="cuda" uses Accelerate to move the model (parameters,
-                        # buffers, position embeddings) consistentemente.
-                        # FP16 in Cuda cuts VRAM in half — Turing (RTX 2080)
-                        # has native Tensor Colors FP16, gets faster and
-                        # fit larger models (1B+) without OOM.
+                        # buffers, position embeddings) consistently.
+                        # FP16 on CUDA cuts VRAM in half — Turing (RTX 2080)
+                        # has native FP16 Tensor Cores, so it runs faster and
+                        # fits larger models (1B+) without OOM.
                         if self.device == "cuda":
                             try:
                                 self.model = AutoModelForSequenceClassification.from_pretrained(
@@ -122,10 +122,10 @@ class LocalCrossEncoderReranker:
                                 )
                             except (RuntimeError, torch.cuda.OutOfMemoryError) as gpu_err:
                                 # OOM or device_map unavailable (accelerate
-                                # absent) → CPU explicit fallback.
+                                # missing) → explicit CPU fallback.
                                 agent_logger.warning(
                                     f"[CrossEncoder:{self.model_name}] load CUDA "
-                                    f"falhou ({gpu_err}) → migrando pra CPU"
+                                    f"failed ({gpu_err}) → moving to CPU"
                                 )
                                 self.device = "cpu"
                                 self.model = AutoModelForSequenceClassification.from_pretrained(
@@ -138,28 +138,28 @@ class LocalCrossEncoderReranker:
                                 dtype=torch.float32,
                             )
                         self.model.eval()
-                        # Effective Model Device (defensive): First stop
-                        # sets the device "real" for caller to move features.
+                        # Effective model device (defensive): the first parameter
+                        # sets the "real" device for the caller to move features to.
                         try:
                             _eff_dev = next(self.model.parameters()).device
                             self._effective_device = str(_eff_dev)
                         except StopIteration:
                             self._effective_device = self.device
                         agent_logger.info(
-                            f"[CrossEncoder:{self.model_name}] pronto em "
-                            f"{self.device} (efetivo: {self._effective_device})."
+                            f"[CrossEncoder:{self.model_name}] ready on "
+                            f"{self.device} (effective: {self._effective_device})."
                         )
                     except Exception as e:
-                        # Zera state to allow new attempt on the next request
+                        # Reset state to allow a new attempt on the next request
                         self.tokenizer = None
                         self.model = None
-                        agent_logger.error(f"[CrossEncoder:{self.model_name}] falha no load: {e}")
+                        agent_logger.error(f"[CrossEncoder:{self.model_name}] load failed: {e}")
                         raise
 
     def score_pairs(self, query: str, texts: list[str], batch_size: int = 64) -> list[float]:
         """Returns sigmoid probabilities for each (query, text).
 
-        Used by DFS semantic running. Log emits the debug model.
+        Used by DFS semantic pruning. The debug log includes the model.
         """
         if not texts:
             return []
@@ -186,7 +186,7 @@ class LocalCrossEncoderReranker:
                     return_tensors="pt",
                     max_length=512,
                 )
-                # Uses the model's EFFECT device (solved in load) — avoid
+                # Uses the model's EFFECTIVE device (resolved at load) — avoids
                 # mismatch when bge/etc leaves CPU buffers even after .to().
                 _dev = getattr(self, "_effective_device", self.device)
                 if _dev != "cpu":
@@ -208,9 +208,9 @@ class LocalCrossEncoderReranker:
         content_key: str = "content",
         score_key: str = "score",
     ) -> list[dict]:
-        """Point and order `context_list` using this cross-encoder.
+        """Score and sort `context_list` using this cross-encoder.
 
-        Mutates items in `valid_items` (writes `score_key`). Log issues the model.
+        Mutates items in `valid_items` (writes `score_key`). The log includes the model.
         """
         if not context_list:
             return []
@@ -256,28 +256,28 @@ class LocalCrossEncoderReranker:
         if valid_items:
             top_item = max(zip(valid_items, probs), key=lambda x: x[1])
             agent_logger.debug(
-                f"[CrossEncoder:{self.model_name}] Re-ranked {len(valid_items)} itens. "
-                f"Melhor score: {top_item[1]:.4f} "
+                f"[CrossEncoder:{self.model_name}] Re-ranked {len(valid_items)} items. "
+                f"Best score: {top_item[1]:.4f} "
                 f"('{top_item[0][content_key][:40]}...')"
             )
 
         return valid_items
 
 
-# Registry of instances by model_name. One instance by model, reused
-# between requests (tokenizer + weights load once).
+# Registry of instances by model_name. One instance per model, reused
+# across requests (tokenizer + weights load once).
 _reranker_registry: dict[str, LocalCrossEncoderReranker] = {}
 _registry_lock = threading.Lock()
 
 
 def get_cross_encoder(model_name: str | None) -> LocalCrossEncoderReranker | None:
-    """Returns the instance of the cross-encoder to `model_name` or None.
+    """Returns the cross-encoder instance for `model_name` or None.
 
     - `None` or empty string → returns None (rerank disabled, WITHOUT fallback).
-      Call sites should treat None as "jump rerank" and log the motive.
-    - String valid → cria/reutiliza the singleton of that model.
+      Call sites should treat None as "skip rerank" and log the reason.
+    - Valid string → creates/reuses the singleton for that model.
 
-    This ensures traceability: no cross-encoder wheel without the user having
+    This ensures traceability: no cross-encoder runs without the user having
     explicitly set which model to use.
     """
     if not model_name or not isinstance(model_name, str) or not model_name.strip():
@@ -289,5 +289,5 @@ def get_cross_encoder(model_name: str | None) -> LocalCrossEncoderReranker | Non
         if inst is None:
             inst = LocalCrossEncoderReranker(model_name)
             _reranker_registry[model_name] = inst
-            agent_logger.info(f"[CrossEncoder] Registrado novo cross-encoder: {model_name}")
+            agent_logger.info(f"[CrossEncoder] Registered new cross-encoder: {model_name}")
         return inst

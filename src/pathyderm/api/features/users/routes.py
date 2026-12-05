@@ -1816,7 +1816,7 @@ async def list_reranker_models_endpoint(
                 "ram_mb": 0,
                 "multilingual": True,
                 "speed_tag": "custom",
-                "notes": "Perfil configurado em Custom Protocol. Pode apontar para qualquer endpoint de rerank compatível.",
+                "notes": "Profile configured in Custom Protocol. Can point to any compatible rerank endpoint.",
                 "kind": "api",
                 "provider": "custom",
             }

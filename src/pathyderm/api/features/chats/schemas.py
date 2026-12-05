@@ -50,7 +50,7 @@ class ChatCreate(ChatBase):
     vcd_mode: bool = False
     long_context: bool = False
     graph_mode: bool = (
-        True  # True=PathRAG (hybrid graph+vector+BM25), False=RAG puro (naive vector+BM25)
+        True  # True=PathRAG (hybrid graph+vector+BM25), False=pure RAG (naive vector+BM25)
     )
     document_ids: list[str] | None = None
 

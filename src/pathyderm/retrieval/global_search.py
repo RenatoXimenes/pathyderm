@@ -118,8 +118,8 @@ async def _get_edge_data(
             [
                 i,
                 n["entity_name"],
-                n.get("entity_type", "DESCONHECIDO"),
-                n.get("description", "DESCONHECIDO"),
+                n.get("entity_type", "UNKNOWN"),
+                n.get("description", "UNKNOWN"),
                 n["rank"],
             ]
         )

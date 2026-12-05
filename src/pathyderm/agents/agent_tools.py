@@ -26,7 +26,7 @@ _CACHEABLE_TOOLS = frozenset(
 from pathyderm.agents.tools.schemas import AGENT_TOOLS_SCHEMA, MANAGE_TODOS_SCHEMA, WEB_FETCH_SCHEMA
 
 # -----------------------------------------------------------------------------
-# INTELLIGENT TRUNCEMENT OF OUTPUT (Inspired by Claude Code maxResultSizeChars)
+# INTELLIGENT OUTPUT TRUNCATION (Inspired by Claude Code maxResultSizeChars)
 # -----------------------------------------------------------------------------
 from pathyderm.agents.tools.utils import (
     _TRUNCATABLE_TOOLS,
@@ -34,7 +34,7 @@ from pathyderm.agents.tools.utils import (
 )
 
 
-# EXECUTORES DE FERRAMENTAS
+# TOOL EXECUTORS
 # -----------------------------------------------------------------------------
 async def execute_tool(
     tool_name: str,
@@ -61,17 +61,17 @@ async def execute_tool(
             _tool_cache = memory.scratchpad.setdefault("_tool_cache", {})
             if _cache_key in _tool_cache:
                 agent_logger.info(
-                    f"[ToolCache] HIT para {tool_name}({list(kwargs.keys())}) — evitando chamada duplicada"
+                    f"[ToolCache] HIT for {tool_name}({list(kwargs.keys())}) — avoiding duplicate call"
                 )
 
                 # [LATENT INTELLIGENCE: FILE_UNCHANGED_STUB]
-                # If this is an extensive read tool, instead of resending 20.000 cache chars
-                # for LLM (wearing context window atoa in the historic array), we returned a STUB.
+                # If this is an extensive read tool, instead of resending 20,000 cached chars
+                # to the LLM (wasting the context window in the history array), we return a STUB.
                 if tool_name in {"read_document", "read_chunk_detail", "inspect_document"}:
                     return (
-                        "[STUB: Você já leu exatamente este documento/trecho em um turno anterior desta sessão. "
-                        "O conteúdo já reside no seu contexto histórico ou rascunho de fatos. "
-                        "Não desperdice recursos re-solicitando a mesma leitura; extraia a informação do que já foi lido antes.]"
+                        "[STUB: You already read exactly this document/excerpt in a previous turn of this session. "
+                        "The content already resides in your history context or fact scratchpad. "
+                        "Do not waste resources re-requesting the same reading; extract the information from what was already read.]"
                     )
 
                 return _tool_cache[_cache_key]
@@ -102,7 +102,7 @@ async def execute_tool(
                 namespace=namespace,
             )
         except KeyError:
-            return f"Erro: Ferramenta desconhecida '{tool_name}'"
+            return f"Error: Unknown tool '{tool_name}'"
 
         if tool_name in _TRUNCATABLE_TOOLS:
             result = _truncate_tool_output(result, tool_name)
@@ -116,8 +116,8 @@ async def execute_tool(
 
         return result
     except Exception as e:
-        agent_logger.error(f"Erro na tool {tool_name}: {e}", exc_info=True)
-        return f"Erro ao executar a ferramenta: {e!s}"
+        agent_logger.error(f"Error in tool {tool_name}: {e}", exc_info=True)
+        return f"Error executing the tool: {e!s}"
 
 
 # --- Specific implementations ---
@@ -127,12 +127,12 @@ async def execute_tool(
 
 
 # -------------------------------------------------------------------------
-# META-COGNITIVE TOOL HICK: Reason Requirement Injection (OrchestrationBench)
+# META-COGNITIVE TOOL HOOK: Reason Requirement Injection (OrchestrationBench)
 # -------------------------------------------------------------------------
 # Converts tool architecture to "Reasoning-Integrated Tool Selection",
-# forcing the model to do Tool-Augmented Thinking (output and mental simulation
-# Tool rules) BEFORE you write the parameters in JSON. This solves the
-# "Intent Phalacia Blind" where LLM hallucinates the parameters of the tool.
+# forcing the model to do Tool-Augmented Thinking (output and mental simulation of
+# tool rules) BEFORE it writes the parameters in JSON. This solves the
+# "Blind Intent Fallacy" where the LLM hallucinates the tool parameters.
 def _inject_thought_process_parameter():
     # Includes the main schema and single schemas
     all_schemas = AGENT_TOOLS_SCHEMA + [MANAGE_TODOS_SCHEMA, WEB_FETCH_SCHEMA]
@@ -152,10 +152,10 @@ def _inject_thought_process_parameter():
 
         props = params.get("properties", {})
 
-        # Adiciona o thought_process
+        # Add the thought_process
         props["_thought_process"] = {
             "type": "string",
-            "description": "OBRIGATÓRIO: Raciocínio integrado (Reasoning-Integrated Tool Selection). Em 1-2 frases simule mentalmente: 1. Qual será o output provável desta ferramenta? 2. É a ferramenta mais estrita e correta para a intenção? Se a simulação falhar na regra, não crie a chamada (Tool-Augmented Thinking).",
+            "description": "MANDATORY: Integrated reasoning (Reasoning-Integrated Tool Selection). In 1-2 sentences mentally simulate: 1. What will be the likely output of this tool? 2. Is it the strictest and most correct tool for the intent? If the simulation fails the rule, do not create the call (Tool-Augmented Thinking).",
         }
 
         # Rebuild properties by putting _thought_process FIRST (helps LLM think before acting)
@@ -203,5 +203,5 @@ def _inject_rationale_parameter():
 
 
 # -----------------------------------------------------------------------------
-# RE-EXPORTS PARA RETROCOMPATIBILIDADE DOS TESTES
+# RE-EXPORTS FOR TEST BACKWARD COMPATIBILITY
 # -----------------------------------------------------------------------------

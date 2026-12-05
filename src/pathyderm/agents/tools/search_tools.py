@@ -35,7 +35,7 @@ async def _tool_pathrag_search(
     )
 
     agent_logger.debug(
-        f"[pathrag_search] Executando Context Builder para: '{sub_query}' (top_k={top_k})"
+        f"[pathrag_search] Running Context Builder for: '{sub_query}' (top_k={top_k})"
     )
 
     id_counter = 0
@@ -74,7 +74,7 @@ async def _tool_pathrag_search(
     for q, kw_res in zip(sub_queries, keyword_results):
         # A7: Keyword fallback with distinct channels. Before it was (q, q) —
         # same string in both LL and HL — degraded recall ~60% because LL and
-        # HL passavam a fazer a mesma busca. Agora: LL=sub-query (foco local),
+        # HL ended up running the same search. Now: LL=sub-query (local focus),
         # HL uses original_query for global context. If sub_query equals original_query,
         # (non-MA-RAG), behavior equals the previous one.
         if isinstance(kw_res, Exception):
@@ -113,7 +113,7 @@ async def _tool_pathrag_search(
 
     for res in results:
         if isinstance(res, Exception):
-            agent_logger.warning(f"[MA-RAG] Falha parcial em sub-query: {res}")
+            agent_logger.warning(f"[MA-RAG] Partial failure in sub-query: {res}")
             continue
 
         # Unpack explicitly
@@ -140,10 +140,10 @@ async def _tool_pathrag_search(
             item["citation_id"] = str(item.get("id") or item.get("chunk_id") or "")
 
     if not context_data:
-        # “BM25 Safety Net: direct fallback when graph+vector returns empty”
-        # Prevents the agent from becoming completely blind when searching for semântica/grafo
-        # He doesn't return candidates, but there are useful lexical correspondences.
-        agent_logger.info("[pathrag_search] Graph+vector vazio. Tentando BM25 fallback...")
+        # BM25 Safety Net: direct fallback when graph+vector returns empty
+        # Prevents the agent from becoming completely blind when the semantic/graph search
+        # returns no candidates, but there are useful lexical matches.
+        agent_logger.info("[pathrag_search] Graph+vector empty. Trying BM25 fallback...")
         try:
             _ns = (
                 getattr(rag_instance.full_docs, "namespace", None)
@@ -154,17 +154,17 @@ async def _tool_pathrag_search(
                 _bm25_result = await _tool_keyword_search({"term": sub_query}, _ns)
                 if (
                     _bm25_result
-                    and "Nenhum resultado" not in _bm25_result
+                    and "No results" not in _bm25_result
                     and "Erro" not in _bm25_result
                 ):
                     agent_logger.info(
-                        f"[pathrag_search] BM25 fallback recuperou resultados ({len(_bm25_result)}c)"
+                        f"[pathrag_search] BM25 fallback recovered results ({len(_bm25_result)}c)"
                     )
-                    return f"[Busca semântica sem resultados, mas a busca textual (BM25) encontrou matches diretos:]\n\n{_bm25_result}"
+                    return f"[Semantic search returned no results, but the text search (BM25) found direct matches:]\n\n{_bm25_result}"
         except Exception as _bm25_err:
-            agent_logger.warning(f"[pathrag_search] BM25 fallback falhou: {_bm25_err}")
+            agent_logger.warning(f"[pathrag_search] BM25 fallback failed: {_bm25_err}")
 
-        return "Nenhum resultado encontrado no repositório."
+        return "No results found in the repository."
 
     # Save the full context_data for UI to use post-submission
     if memory is not None:
@@ -282,25 +282,25 @@ async def _tool_pathrag_search(
 
         # Hybrid Quote: expanded preview to preserve [ln:N] visible to LLM
         preview = content[:2000] + ("..." if len(content) > 2000 else "")
-        source_name = item.get("filename") or item.get("entity_name") or "Doc_Desconhecido"
+        source_name = item.get("filename") or item.get("entity_name") or "Doc_Unknown"
         # Include page when available for positional context
         _item_page = item.get("page_number")
         if isinstance(_item_page, list):
             _item_page = _item_page[0] if _item_page else None
-        _page_tag = f", pág:{_item_page}" if _item_page else ""
+        _page_tag = f", page:{_item_page}" if _item_page else ""
 
-        # LLM sees [E0] + preview with [ln:N] — you can quote [E0
-        index_str = f"- [E{evidence_id}] (Fonte: {source_name}{_page_tag}):\n{preview}"
+        # LLM sees [E0] + preview with [ln:N] — it can cite [E0
+        index_str = f"- [E{evidence_id}] (Source: {source_name}{_page_tag}):\n{preview}"
         index_results.append(index_str)
 
     if len(context_data) > top_k:
         has_more_data = True
 
-    # --- [Arquitetura 2] Fact-triples fast-path ---
+    # --- [Architecture 2] Fact-triples fast-path ---
     # When fact_triples is enabled (config solved in rag_manager and
     # propagated via addon_params), indexed atomic triple search BEFORE
-    # Traditional "RAPID MAP". Weak LLM first reads the direct triple;
-    # traditional pathrag chunks follow as fallback/contexto.
+    # Traditional "QUICK MAP". Weak LLM first reads the direct triple;
+    # traditional pathrag chunks follow as fallback/context.
     fact_triples_block = ""
     try:
         _addon = (global_config or {}).get("addon_params", {}) or {}
@@ -338,8 +338,8 @@ async def _tool_pathrag_search(
                 if facts and _ft_rerank_enabled:
                     if not _ft_ce_model:
                         agent_logger.info(
-                            "[FactTriplesRerank] Toggle ON mas cross_encoder_model "
-                            "não configurado — rerank PULADO (sem fallback oculto)."
+                            "[FactTriplesRerank] Toggle ON but cross_encoder_model "
+                            "not configured — rerank SKIPPED (no hidden fallback)."
                         )
                     else:
                         try:
@@ -374,37 +374,37 @@ async def _tool_pathrag_search(
                                     for f in facts[:3]
                                 )
                                 agent_logger.info(
-                                    f"[FactTriplesRerank] ATIVO via {_ft_ce_model}: "
-                                    f"{len(texts)} candidatos → top-{len(facts)}. "
+                                    f"[FactTriplesRerank] ACTIVE via {_ft_ce_model}: "
+                                    f"{len(texts)} candidates → top-{len(facts)}. "
                                     f"Top-3: {_top_log}"
                                 )
                             else:
                                 agent_logger.info(
-                                    f"[FactTriplesRerank] {_ft_ce_model} devolveu "
-                                    f"scores inválidos — mantendo ordem cosine."
+                                    f"[FactTriplesRerank] {_ft_ce_model} returned "
+                                    f"invalid scores — keeping cosine order."
                                 )
                                 facts = facts[:_target_k]
                         except Exception as _rr_err:
                             agent_logger.error(
-                                f"[FactTriplesRerank] falhou ({_ft_ce_model}) — "
-                                f"mantendo ordem cosine original: {_rr_err}"
+                                f"[FactTriplesRerank] failed ({_ft_ce_model}) — "
+                                f"keeping original cosine order: {_rr_err}"
                             )
                             facts = facts[:_target_k]  # trim candidates without reranking
                 elif facts:
                     agent_logger.debug(
-                        "[FactTriplesRerank] Desligado "
+                        "[FactTriplesRerank] Disabled "
                         f"(toggle={_ft_rerank_enabled}, "
                         f"model={'set' if _ft_ce_model else 'unset'})"
                     )
-                    facts = facts[:_target_k]  # manter comportamento anterior
+                    facts = facts[:_target_k]  # keep previous behavior
 
                 if facts:
-                    lines = ["FATOS DIRETOS ENCONTRADOS (triplas atômicas indexadas):"]
+                    lines = ["DIRECT FACTS FOUND (indexed atomic triples):"]
                     for f in facts:
                         _src = f"[source:{f['source_id']}"
                         if f.get("doc_id"):
                             _src += f" doc:{f['doc_id']}"
-                        # Score: if you have _ce_score (reranked), show AMBOS for audit
+                        # Score: if it has _ce_score (reranked), show BOTH for audit
                         if "_ce_score" in f:
                             _src += f" cos:{f['score']} ce:{f['_ce_score']}]"
                         else:
@@ -414,7 +414,7 @@ async def _tool_pathrag_search(
                         )
                     fact_triples_block = "\n".join(lines) + "\n\n"
                     agent_logger.info(
-                        f"[FactTriples] {len(facts)} triplas diretas para query "
+                        f"[FactTriples] {len(facts)} direct triples for query "
                         f"'{sub_query[:80]}' (top score: {facts[0].get('_ce_score', facts[0]['score'])})"
                     )
     except Exception as _ft_err:
@@ -422,26 +422,26 @@ async def _tool_pathrag_search(
 
     res_str = (
         fact_triples_block
-        + 'MAPA RÁPIDO GERADO COM SUCESSO. Encontramos {count} resultados relevantes.\n\n{list}\n\nINSTRUÇÃO DE CITAÇÃO: Use [E<ID_DO_DOC_NO_CONTEXTO>], etc, [E2]... para citar as fontes acima. O sistema resolve automaticamente.\n\n[ARQUITETO/INVESTIGADOR: Se algum dos trechos acima parecer promissor, DELEGUE a leitura detalhada a um sub-agente via spawn_worker. Exemplo: spawn_worker(task="Leia o doc E0...")]'.format(
+        + 'QUICK MAP GENERATED SUCCESSFULLY. We found {count} relevant results.\n\n{list}\n\nCITATION INSTRUCTION: Use [E<DOC_ID_IN_CONTEXT>], etc, [E2]... to cite the sources above. The system resolves them automatically.\n\n[ARCHITECT/INVESTIGATOR: If any of the excerpts above looks promising, DELEGATE the detailed reading to a sub-agent via spawn_worker. Example: spawn_worker(task="Read doc E0...")]'.format(
             count=len(index_results), list="\n".join(index_results)
         )
     )
     if has_more_data:
-        res_str += "\n[Atenção: Há mais resultados ocultos, tente uma busca com outros termos se não achou o que precisava]"
+        res_str += "\n[Attention: There are more hidden results, try a search with other terms if you did not find what you needed]"
 
-    # Null-result warning: shoots in 2 signals (anyone enough):
-    #   (1) First name (capitalised token) of the AUSTHER query of the previews.
-    #       First names are semantic pivot — if the query is about "Jacinto"
+    # Null-result warning: fires on 2 signals (either is enough):
+    #   (1) Proper noun (capitalised token) of the query ABSENT from the previews.
+    #       Proper nouns are a semantic pivot — if the query is about "Jacinto"
     #       and no preview mentions "jacinto", the retrieval failed
-    #       catastrophically (small models tend to hallucinate response to
-    #       from irrelevant data returned).
+    #       catastrophically (small models tend to hallucinate an answer
+    #       from the irrelevant data returned).
     #   (2) ≥ half of the content tokens (≥ 5 chars, non-digit) absent.
-    # Agnostic heuristic to language: no stopword lists.
+    # Language-agnostic heuristic: no stopword lists.
     _raw_q = str(sub_query or "")
     _q_lower = _raw_q.lower()
     _preview_lower = "\n".join(index_results).lower() if index_results else ""
 
-    # (1) First names: capital tokens, ≥3 chars
+    # (1) Proper nouns: capitalized tokens, ≥3 chars
     _proper_nouns = re.findall(r"\b[A-ZÀ-Ý][\wÀ-ÿ]{2,}\b", _raw_q)
     _missing_names = [n for n in _proper_nouns if n.lower() not in _preview_lower]
 
@@ -457,14 +457,14 @@ async def _tool_pathrag_search(
         _hint = _missing_names[0] if _missing_names else _missing_keywords[0]
         _missing_preview = (_missing_names + _missing_keywords)[:3]
         res_str += (
-            f"\n\n⚠️ Termos {_missing_preview} não aparecem literalmente nos "
-            f"resultados acima. Se você busca por um nome ou termo exato, "
-            f'considere `keyword_search(term="{_hint}")` ou '
-            f'`grep_search_db(regex_pattern="{_hint}")` antes de concluir.'
+            f"\n\n⚠️ Terms {_missing_preview} do not appear literally in the "
+            f"results above. If you are searching for an exact name or term, "
+            f'consider `keyword_search(term="{_hint}")` or '
+            f'`grep_search_db(regex_pattern="{_hint}")` before concluding.'
         )
 
     agent_logger.info(
-        f"[pathrag_search] Buscou {len(index_results)} docs. Retornando Preview de {len(res_str)} chars (0 inferências LLM!)."
+        f"[pathrag_search] Searched {len(index_results)} docs. Returning Preview of {len(res_str)} chars (0 LLM inferences!)."
     )
     log_citation_event(
         "pathrag_search_returned_preview",
@@ -557,13 +557,13 @@ async def _tool_rag_search(
                 _bm25_result = await _tool_keyword_search({"term": query}, _ns)
                 if (
                     _bm25_result
-                    and "Nenhum resultado" not in _bm25_result
+                    and "No results" not in _bm25_result
                     and "Erro" not in _bm25_result
                 ):
                     agent_logger.info(
                         f"[rag_search] Direct BM25 fallback recovered results ({len(_bm25_result)}c)"
                     )
-                    return f"[Vector+BM25 fusion sem resultados, mas busca textual direta encontrou:]\n\n{_bm25_result}"
+                    return f"[Vector+BM25 fusion returned no results, but direct text search found:]\n\n{_bm25_result}"
         except Exception as _bm25_err:
             agent_logger.warning(f"[rag_search] Direct BM25 fallback failed: {_bm25_err}")
 
@@ -608,7 +608,7 @@ async def _tool_rag_search(
         _rp = item.get("page_number")
         if isinstance(_rp, list):
             _rp = _rp[0] if _rp else None
-        _rp_tag = f", pág:{_rp}" if _rp else ""
+        _rp_tag = f", page:{_rp}" if _rp else ""
 
         # Assign citation ID
         item["citation_id"] = citation_id
@@ -665,7 +665,7 @@ async def _tool_rag_search(
             for alias_id in {a for a in alias_ids if a}:
                 memory.scratchpad["retrieved_context_data"][alias_id] = item
 
-        # LLM sees [E0] + preview with [ln:N] — you can quote [E0
+        # LLM sees [E0] + preview with [ln:N] — it can cite [E0
         index_results.append(
             f"- [E{item.get('evidence_id', citation_id)}] (Source: {source_name}{_rp_tag}, RRF: {rrf_score:.4f}):\n{preview}"
         )
@@ -699,7 +699,7 @@ async def _tool_rag_search(
 async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
     term = kwargs.get("term", "").strip()
     if len(term) < 2:
-        return "Erro: O termo precisa ter no mínimo 2 letras."
+        return "Error: The term must have at least 2 letters."
 
     log_citation_event(
         "keyword_search_start",
@@ -758,7 +758,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                     snippet = headline.replace("\n", " ").replace("\r", "")
 
                     results.append(
-                        f'- ID: {doc_id} | Documento: {filename}\n  [Trechos Relevantes]: "...{snippet}..."'
+                        f'- ID: {doc_id} | Document: {filename}\n  [Relevant Excerpts]: "...{snippet}..."'
                     )
                     # Collect for scratchpad registration (runs outside thread)
                     _found_docs.append(
@@ -804,7 +804,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                             f_name = m.get("filename") or m.get("doc_id", "Unknown")
                             head = row._mapping["headline"].replace("\n", " ").replace("\r", "")
                             results.append(
-                                f'- ID: {d_id} | Documento: {f_name}\n  [Trechos Relevantes]: "...{head}..."'
+                                f'- ID: {d_id} | Document: {f_name}\n  [Relevant Excerpts]: "...{head}..."'
                             )
                             _found_docs.append(
                                 {
@@ -827,7 +827,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                                 previews=results[:10],
                                 auto_or=fallback_term,
                             )
-                            return f"[Resultados Keyword (Auto-OR Aplicado='{fallback_term}')]\n{output}\n\n[DICA: Use read_chunk_detail para ler a página interira]"
+                            return f"[Keyword Results (Auto-OR Applied='{fallback_term}')]\n{output}\n\n[TIP: Use read_chunk_detail to read the entire page]"
 
                     # Trigram ILIKE fallback for structured identifiers and hashes.
                     # Only fires when term looks like an identifier and tsvector found nothing.
@@ -875,7 +875,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                             else:
                                 snippet = raw[:160]
                             results.append(
-                                f'- ID: {d_id} | Documento: {f_name}\n  [Trechos Relevantes]: "...{snippet}..."'
+                                f'- ID: {d_id} | Document: {f_name}\n  [Relevant Excerpts]: "...{snippet}..."'
                             )
                         if results:
                             output = "\n".join(results)
@@ -887,9 +887,9 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                                 previews=results[:10],
                                 trgm_token=trgm_token,
                             )
-                            return f"[Resultados Keyword (Trigram ILIKE='{trgm_token}')]\n{output}\n\n[DICA: Use read_chunk_detail para ler a página inteira]"
+                            return f"[Keyword Results (Trigram ILIKE='{trgm_token}')]\n{output}\n\n[TIP: Use read_chunk_detail to read the entire page]"
 
-                    return f"Nenhum documento encontrado cruzando a expressão booleana '{term}'. DICA: tente usar menos palavras ou ser mais específico."
+                    return f"No documents found matching the boolean expression '{term}'. TIP: try using fewer words or being more specific."
 
                 output = "\n".join(results)
                 log_citation_event(
@@ -899,9 +899,9 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                     result_count=len(results),
                     previews=results[:10],
                 )
-                return f"[Resultados Keyword Search (TSVECTOR)]\n{output}\n\n[DICA: Use read_chunk_detail passando o ID para extrair o parágrafo completo]"
+                return f"[Keyword Search Results (TSVECTOR)]\n{output}\n\n[TIP: Use read_chunk_detail passing the ID to extract the full paragraph]"
         except Exception as e:
-            agent_logger.error(f"Erro na Keyword Search: {e!s}", exc_info=True)
+            agent_logger.error(f"Error in Keyword Search: {e!s}", exc_info=True)
             log_citation_event(
                 "keyword_search_error",
                 level="error",
@@ -909,7 +909,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
                 namespace=namespace,
                 error=str(e),
             )
-            return f"Erro no motor TSVECTOR PostgreSQL: {e!s}"
+            return f"Error in PostgreSQL TSVECTOR engine: {e!s}"
 
     result = await asyncio.to_thread(_run_tsquery)
 
@@ -945,7 +945,7 @@ async def _tool_keyword_search(kwargs, namespace: str, memory=None) -> str:
             if did not in memory.scratchpad["valid_document_ids"]:
                 memory.scratchpad["valid_document_ids"].append(did)
         agent_logger.debug(
-            f"[keyword_search] Registradas {len(_found_docs)} fontes no retrieved_context_data"
+            f"[keyword_search] Registered {len(_found_docs)} sources in retrieved_context_data"
         )
 
     return result
@@ -958,12 +958,12 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
     limit = kwargs.get("limit", 20)
 
     if not pattern:
-        return "Erro: regex_pattern vazio."
+        return "Error: empty regex_pattern."
 
     # Standardize Python regex → PostgreSQL POSIX before any execution
     pg_pattern = _normalize_regex_for_postgres(pattern)
     if pg_pattern != pattern:
-        agent_logger.debug(f"[grep_search_db] Regex normalizada: '{pattern}' → '{pg_pattern}'")
+        agent_logger.debug(f"[grep_search_db] Normalized regex: '{pattern}' → '{pg_pattern}'")
 
     import asyncio
     import re
@@ -978,7 +978,7 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
                 op = "LIKE" if namespace.endswith("_*") else "="
                 ns_val = namespace[:-1] + "%" if namespace.endswith("_*") else namespace
 
-                # “COUNT MODE: Real Count Without LIMIT “
+                # COUNT MODE: Real Count Without LIMIT
                 # Two metrics: (1) how many chunks contain the pattern, (2) how many
                 # total substring occurrences exist (via Python on chunks).
                 if mode == "count":
@@ -994,7 +994,7 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
                     )
 
                     if total_chunks == 0:
-                        return f"Nenhum match encontrado no banco para a regex '{pattern}'."
+                        return f"No match found in the database for regex '{pattern}'."
 
                     # Extract the Regex base term for substring count
                     # Sequence: remove inline flags → escapes from boundary/class → meta-chars
@@ -1005,7 +1005,7 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
 
                     occurrence_info = ""
                     if base_term and len(base_term) >= 2:
-                        # Occurrence count via SQL (length trick — performactic)
+                        # Occurrence count via SQL (length trick — performant)
                         occur_stmt = text(f"""
                             SELECT COALESCE(SUM(
                                 (LENGTH(content) - LENGTH(REPLACE(LOWER(content), LOWER(:term), '')))
@@ -1026,14 +1026,14 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
                             ).scalar()
                             or 0
                         )
-                        occurrence_info = f" O termo '{base_term}' aparece {int(total_occurrences)} vezes no total (soma de todas as ocorrências dentro dos chunks)."
+                        occurrence_info = f" The term '{base_term}' appears {int(total_occurrences)} times in total (sum of all occurrences within the chunks)."
 
                     return (
-                        f"Contagem exata: {total_chunks} chunks contêm o padrão '{pattern}'."
+                        f"Exact count: {total_chunks} chunks contain the pattern '{pattern}'."
                         f"{occurrence_info}"
                     )
 
-                # ── SEARCH MODES: ids_only / snippets (com LIMIT) ──
+                # ── SEARCH MODES: ids_only / snippets (with LIMIT) ──
                 stmt = text(f"""
                     SELECT id, meta, content 
                     FROM rag_documents 
@@ -1045,7 +1045,7 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
 
                 rows = res.fetchall()
                 if not rows:
-                    return f"Nenhum match encontrado no banco para a regex '{pattern}'."
+                    return f"No match found in the database for regex '{pattern}'."
 
                 results = []
                 seen_parent_docs = {}  # parent_id -> (filename, match_count)
@@ -1108,33 +1108,33 @@ async def _tool_grep_search_db(kwargs, namespace: str, memory=None) -> str:
                                 end_cut = min(len(content), match.end() + 150)
                                 snippet = content[start:end_cut].replace("\n", " ")
                                 results.append(
-                                    f'- [{evidence_id}] ID: {doc_id} | Documento: {filename}\n  [Trecho]: "...{snippet}..."'
+                                    f'- [{evidence_id}] ID: {doc_id} | Document: {filename}\n  [Excerpt]: "...{snippet}..."'
                                 )
                             else:
                                 results.append(
-                                    f"- [{evidence_id}] ID: {doc_id} | Documento: {filename} (Match em padrão multi-linha opaco)"
+                                    f"- [{evidence_id}] ID: {doc_id} | Document: {filename} (Match in opaque multi-line pattern)"
                                 )
                         except Exception:
                             results.append(
-                                f"- [{evidence_id}] ID: {doc_id} | Documento: {filename}"
+                                f"- [{evidence_id}] ID: {doc_id} | Document: {filename}"
                             )
 
                 if mode == "ids_only":
                     for pid, (fname, cnt) in seen_parent_docs.items():
-                        results.append(f"- ID: {pid} | Documento: {fname} | Menções: {cnt}")
+                        results.append(f"- ID: {pid} | Document: {fname} | Mentions: {cnt}")
 
                 output = "\n".join(results)
-                return f"[Resultados Grep Search ({mode})]\n{output}"
+                return f"[Grep Search Results ({mode})]\n{output}"
 
         except Exception as e:
             err_str = str(e)
-            agent_logger.error(f"Erro no Regex do Postgres: {err_str}")
+            agent_logger.error(f"Postgres Regex error: {err_str}")
             return (
-                f"ERRO SINTÁTICO DE REGEX RETORNADO PELO POSTGRESQL.\n"
-                f"A sintaxe da expressão '{pattern}' é inválida e estourou um erro: {err_str[:150]}\n\n"
-                f"DICA DE AUTOCORREÇÃO: Não tente forçar sintaxe de Regex se você não domina PCRE ou se "
-                f"está apenas procurando palavras. Aborte esta ferramenta e chame a `keyword_search` no seu próximo turno, "
-                f"ela possui estilo Google, aceita erros sintáticos limpos e operadores lógicos como 'OR' e 'AND'."
+                f"REGEX SYNTAX ERROR RETURNED BY POSTGRESQL.\n"
+                f"The syntax of the expression '{pattern}' is invalid and raised an error: {err_str[:150]}\n\n"
+                f"SELF-CORRECTION TIP: Do not try to force Regex syntax if you have not mastered PCRE or if "
+                f"you are just searching for words. Abort this tool and call `keyword_search` on your next turn, "
+                f"it is Google-style, tolerates syntax errors cleanly and supports logical operators like 'OR' and 'AND'."
             )
 
     return await asyncio.to_thread(_run_grep)

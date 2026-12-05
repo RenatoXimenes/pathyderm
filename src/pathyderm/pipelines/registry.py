@@ -1,6 +1,6 @@
-"""Pipeline registry — dispatch de mode → Pipeline implementation.
+"""Pipeline registry — dispatch from mode → Pipeline implementation.
 
-Registry simples (dict). Pipelines registram-se via `register_pipeline()` no
+Simple registry (dict). Pipelines register themselves via `register_pipeline()` at
 import-time (or explicitly via tech `__init__.py`).
 
 ```python
@@ -11,8 +11,8 @@ register_pipeline("my_mode", MyPipeline())
 ```
 
 Mode `legacy` points to `LegacyPipelineAdapter` (registered in
-`legacy_adapter.py` no import). Default from API is `legacy` until we validate
-pipelines v2 com benchmark.
+`legacy_adapter.py` on import). Default from API is `legacy` until we validate
+v2 pipelines with benchmarks.
 """
 
 from __future__ import annotations
@@ -22,8 +22,8 @@ from typing import Final
 from .protocol import Pipeline
 
 PipelineMode = str
-"""Identificador de pipeline. Strings livres pra permitir extensões — mas
-preferir constantes (`MODE_LEGACY`, `MODE_PATHRAG`, etc) abaixo."""
+"""Pipeline identifier. Free-form strings to allow extensions — but
+prefer the constants (`MODE_LEGACY`, `MODE_PATHRAG`, etc) below."""
 
 
 # Constants for IDE completion and text searches
@@ -41,26 +41,26 @@ _REGISTRY: dict[PipelineMode, Pipeline] = {}
 def register_pipeline(mode: PipelineMode, pipeline: Pipeline) -> None:
     """Register pipeline in a mode. Overwrite if already exists.
 
-    Impotent: repeated calls with even mode/instance do not emit
-    Warning, useful for testing that reimport modules.
+    Idempotent: repeated calls with the same mode/instance do not emit a
+    warning, useful for testing that reimport modules.
     """
     _REGISTRY[mode] = pipeline
 
 
 def get_pipeline(mode: PipelineMode) -> Pipeline:
-    """Solve mode → Pipeline. Root ValueError if not registered.
+    """Resolve mode → Pipeline. Raises ValueError if not registered.
 
     `mode="auto"` does not yet have heuristics — raise. Caller should resolve
     `auto` in concrete mode before calling it (in phase 1+).
     """
     if mode == MODE_AUTO:
         raise ValueError(
-            "mode='auto' precisa ser resolvido em mode concreto antes "
-            "do dispatch. Usar router.resolve_mode(request) pra escolher."
+            "mode='auto' must be resolved to a concrete mode before "
+            "dispatch. Use router.resolve_mode(request) to choose."
         )
     if mode not in _REGISTRY:
         available = sorted(_REGISTRY.keys())
-        raise ValueError(f"Pipeline mode {mode!r} não registrado. Disponíveis: {available}")
+        raise ValueError(f"Pipeline mode {mode!r} not registered. Available: {available}")
     return _REGISTRY[mode]
 
 

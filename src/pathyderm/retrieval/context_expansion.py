@@ -1,21 +1,21 @@
 """
-Late Parent/Sibling Expansion (Semana 1, fix P4).
+Late Parent/Sibling Expansion (Week 1, fix P4).
 
-Principle: for the recovered top-N Chunks, always expand with
-siblings (chunk-1, Chunk+1 of the same parent_doc) and Chunk parent when
-exist. Reschedule by similarity to query. Truncate by token budget.
+Principle: for the retrieved top-N chunks, always expand with
+siblings (chunk-1, chunk+1 of the same parent_doc) and the parent chunk when
+they exist. Re-rank by similarity to the query. Truncate by token budget.
 
 There is no "binary orphan" detector — let the ranking decide, avoiding
 false positives in legitimate short chunks (signature, menu, dispatch).
 
-Inspirado em:
+Inspired by:
 - KohakuRAG (arXiv:2603.07612, Mar/2026): hierarchical document indexing
-- Anthropic Contextual Retrieval (Set/2024): -67% retrieval errors
+- Anthropic Contextual Retrieval (Sep/2024): -67% retrieval errors
 
 Solves cases like TestRun 41:
   Doc-2629::p1:c2 (52 chars) has only "Edzel Mestrinho Ximenes Advisor"
   Doc-2629::p1:c0 (569 chars) has "Regional Unit 22"
-  Question requires joining c0 + c2. No expansion, BM25 brings only c2 isolated.
+  The question requires joining c0 + c2. Without expansion, BM25 brings only c2 in isolation.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ _CHUNK_ID_RE = re.compile(r"^(?P<parent>doc-\d+)::p(?P<page>\d+)::c(?P<idx>\d+)$
 
 
 def _parse_chunk_id(chunk_id: str) -> dict | None:
-    """Decomposes chunk_id 'doc-NNNN::pX::cY' in parts; None if not married."""
+    """Decomposes chunk_id 'doc-NNNN::pX::cY' into parts; None if it does not match."""
     if not chunk_id:
         return None
     m = _CHUNK_ID_RE.match(chunk_id)
@@ -44,7 +44,7 @@ def _parse_chunk_id(chunk_id: str) -> dict | None:
 
 
 def _sibling_ids(chunk_id: str, window: int = 1) -> list[str]:
-    """Generates neighboring chunk IDs: c-1 and c+1 (even parent, same page)."""
+    """Generates neighboring chunk IDs: c-1 and c+1 (same parent, same page)."""
     parsed = _parse_chunk_id(chunk_id)
     if not parsed:
         return []
@@ -72,7 +72,7 @@ def _ensure_chunk_id(chunk: dict) -> str | None:
 
 
 def _cosine(a, b) -> float:
-    """Similarity cosine between 2 vectors. Accepts listas/np.arrays."""
+    """Cosine similarity between 2 vectors. Accepts lists/np.arrays."""
     import numpy as np
 
     a_arr = np.asarray(a, dtype=float)
@@ -85,7 +85,7 @@ def _cosine(a, b) -> float:
 
 
 def _content_tokens_estimate(content: str) -> int:
-    """Quick estimate of tokens (1 token"""
+    """Quick token estimate (1 token ≈ 4 chars)."""
     return max(1, len(content) // 4)
 
 
@@ -97,11 +97,11 @@ async def expand_top_chunks_with_neighbors(
     include_parent: bool = True,
 ) -> list[dict]:
     """
-    For top-N Chunks, search siblings (c±1) and whole parent_doc.
-    Adds to the pool without duplicate (by chunk_id).
+    For the top-N chunks, fetch siblings (c±1) and the whole parent_doc.
+    Adds to the pool without duplicates (by chunk_id).
 
-    It does not change the order of the original chunks; it just adds expansions to the end.
-    It's up to the caller to reschedule later.
+    Does not change the order of the original chunks; it just appends expansions.
+    It is up to the caller to re-rank later.
     """
     if not chunks:
         return chunks
@@ -133,7 +133,7 @@ async def expand_top_chunks_with_neighbors(
     try:
         fetched = await text_chunks_db.get_by_ids(expansion_ids)
     except Exception as e:
-        logger.warning(f"[ContextExpansion] get_by_ids falhou (non-fatal): {type(e).__name__}: {e}")
+        logger.warning(f"[ContextExpansion] get_by_ids failed (non-fatal): {type(e).__name__}: {e}")
         return chunks
 
     expanded = list(chunks)
@@ -161,9 +161,9 @@ async def expand_top_chunks_with_neighbors(
 
 def _chunk_dedup_key(c: dict) -> tuple:
     """
-    Dedup key that reflects the logical position of chunk.
+    Dedup key that reflects the logical position of the chunk.
 
-    Some entities cross multiple pages, then `page_number`
+    Some entities span multiple pages, so `page_number`
     can be a list (e.g. [3, 10]). We convert any list into tuple
     to allow use as dict key / set member (lists are not hashable).
     """
@@ -197,22 +197,22 @@ async def expand_and_rerank(
     expansion_extra_k: int = 8,
 ) -> list[dict]:
     """
-    Late expansion CONTEXTUAL — not a re-ranker.
+    CONTEXTUAL late expansion — not a re-ranker.
 
-    Principles (corrected after post-mortem analysis of run 598):
+    Principles (corrected after the post-mortem analysis of run 598):
 
-    1. Preserve original ordering (BM25/graph/vector/RRF) — DO NOT reorder
-       the entire pool by cosine querry↔chunk; this destroys the multi-channel
-       signal and lose multi-hop evidence (chunk hop-2 with low cosine).
+    1. Preserve the original ordering (BM25/graph/vector/RRF) — DO NOT reorder
+       the entire pool by query↔chunk cosine; this destroys the multi-channel
+       signal and loses multi-hop evidence (hop-2 chunk with low cosine).
 
-    2. First select the original FULL `final_k` tops, in order
-       That's the main evidence.
+    2. First select the FULL original top `final_k`, in order.
+       That is the main evidence.
 
-    3. Add up to `expansion_extra_k` Chunks of siblings/parents HOW
-       extra context, not as competitors. Final space = final_k + extras.
+    3. Add up to `expansion_extra_k` sibling/parent chunks AS
+       extra context, not as competitors. Final size = final_k + extras.
 
-    4. Only apply global rerank if `_saliency_score` exists (cross-encoder
-       If not, preserve original order.
+    4. Only apply a global rerank if `_saliency_score` exists (cross-encoder
+       active). If not, preserve the original order.
 
     Returns: list of chunks inside the tokens budget.
     """
@@ -251,7 +251,7 @@ async def expand_and_rerank(
         tokens_used += cost
         return True
 
-    # – 1. Original top-final_k preserve (untouched multi-channel order) –
+    # 1. Preserve the original top-final_k (untouched multi-channel order)
     for c in original_chunks:
         _try_add(c)
         if len(selected) >= final_k:
@@ -259,7 +259,7 @@ async def expand_and_rerank(
 
     selected_original = len(selected)
 
-    # “2. Expand siblings/parents ONLY from the original top-N anchors.”
+    # 2. Expand siblings/parents ONLY from the original top-N anchors.
     anchors = original_chunks[:expand_top_n]
     expanded_pool = await expand_top_chunks_with_neighbors(
         anchors,
@@ -269,11 +269,11 @@ async def expand_and_rerank(
         include_parent=include_parent,
     )
 
-    # Filter: We just want the NEW Chunks added by the expansion.
+    # Filter: we only want the NEW chunks added by the expansion.
     original_keys = {_chunk_dedup_key(c) for c in original_chunks}
     expansion_chunks = [c for c in expanded_pool if _chunk_dedup_key(c) not in original_keys]
 
-    # “3. Add up to expansion_extra_k context chunks” –
+    # 3. Add up to expansion_extra_k context chunks
     added_expansions = 0
     for c in expansion_chunks:
         if added_expansions >= expansion_extra_k:
@@ -293,7 +293,7 @@ async def expand_and_rerank(
         f"rerank_mode={'saliency' if has_saliency else 'preserve_original'}"
     )
 
-    # Cleanup: limpa scratch fields
+    # Cleanup: clear scratch fields
     for c in selected:
         c.pop("__content_embedding", None)
         c.pop("_expand_rank_score", None)
@@ -309,10 +309,10 @@ async def rerank_and_truncate_after_expansion(
     final_k: int,
     max_token_budget: int,
 ) -> list[dict]:
-    """DEPRECATED — use expand_and_rerank diretamente.
+    """DEPRECATED — use expand_and_rerank directly.
 
-    Maintained for compatibility, only truncated by token and final_k,
-    without reordering (preserve entry order).
+    Kept for compatibility; only truncates by tokens and final_k,
+    without reordering (preserves input order).
     """
     if not chunks:
         return chunks

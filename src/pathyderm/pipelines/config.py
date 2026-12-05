@@ -1,6 +1,6 @@
-"""PipelineConfig — static knobs solved in the request boot.
+"""PipelineConfig — static knobs resolved at request start.
 
-Unchangeable. Contains setup NOW RESOLVED (settings + user prefs + admin
+Immutable. Contains ALREADY RESOLVED setup (settings + user prefs + admin).
 The pipeline reads from here without going back to the DB.
 
 DO NOT contain:
@@ -8,7 +8,7 @@ DO NOT contain:
 - DB session, dispatcher, etc → PipelineContext
 
 The resolution (DB + settings + overrides) takes place in a builder function in the
-API/middleware layer, BEFORE the pipeline rotates.
+API/middleware layer, BEFORE the pipeline runs.
 """
 
 from __future__ import annotations
@@ -29,9 +29,9 @@ class PipelineConfig:
         top_k_retrieve: raw retrieval candidates
         top_k_rerank: top-N after rerank
         top_k_synthesis: final chunks passed for synthesizer
-        max_tokens_answer: budget de output da synthesis
-        enable_citation_validator: Semantic validator wheel (caro)
-        enable_critic: roda actor-critic L4
+        max_tokens_answer: output budget for synthesis
+        enable_citation_validator: runs the semantic validator (expensive)
+        enable_critic: runs the L4 actor-critic
         max_agent_iterations: iteration limit for the agent loop
         language: output language (defaults to English)
         temperature: default temperature of synthesis

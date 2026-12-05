@@ -102,7 +102,7 @@ def build_real_context(
             start_line_meta = cached_item.get("start_line", 1)
             end_line_meta = cached_item.get("end_line", 1)
             original_id = cached_item.get("id") or cached_item.get("document_id") or doc_id_ref
-            fname = cached_item.get("filename") or source_name or "Documento Extraído Diretamente"
+            fname = cached_item.get("filename") or source_name or "Directly Extracted Document"
         else:
             # DB fallback lookup
             result = _db_fallback_lookup(doc_id_ref, source_name)
@@ -137,10 +137,10 @@ def build_real_context(
 def _db_fallback_lookup(doc_id_ref: str, source_name: str | None) -> tuple | None:
     """Attempt to fetch citation content from DB.
     Returns (fname, content, start_line, end_line, original_id) or None."""
-    fname = source_name or "Documento Extraído Diretamente"
+    fname = source_name or "Directly Extracted Document"
     real_content_text = (
-        f"O Agente utilizou o documento [{doc_id_ref}] como base para esta citação "
-        f"usando ferramentas avançadas."
+        f"The Agent used document [{doc_id_ref}] as the basis for this citation "
+        f"using advanced tools."
     )
     start_line_meta = 1
     end_line_meta = 1
@@ -193,7 +193,7 @@ def _db_fallback_lookup(doc_id_ref: str, source_name: str | None) -> tuple | Non
 
             if not res:
                 stmt_graph = text("""
-                    SELECT COALESCE(data->>'description', data->>'content', 'Tópico do Grafo') as content, 
+                    SELECT COALESCE(data->>'description', data->>'content', 'Graph Topic') as content, 
                            '{}'::jsonb as meta
                     FROM graph_nodes
                     WHERE node_id = :blind_id

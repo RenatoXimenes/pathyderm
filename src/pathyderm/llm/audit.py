@@ -1,10 +1,10 @@
 """
 LLM Audit — persistence of `LLMAuditEvent`.
 
-Issue events for the `llm_audit_events` table (created via Alembic in PR 9).
-Persistence failure**NON**blocks LLM call (absolute rule).
+Writes events to the `llm_audit_events` table (created via Alembic in PR 9).
+Persistence failure does **NOT** block the LLM call (absolute rule).
 
-Row in-memory async so as not to attach call latency to DB.
+Async in-memory queue so as not to tie call latency to the DB.
 """
 
 from __future__ import annotations
@@ -53,12 +53,12 @@ async def start_audit_worker() -> None:
 
 
 async def stop_audit_worker() -> None:
-    """Para worker (drain pendentes antes)."""
+    """Stops the worker (drains pending items first)."""
     global _WORKER_TASK
     if _WORKER_TASK is None:
         return
     queue = _ensure_queue()
-    await queue.join()  # drena pendentes
+    await queue.join()  # drain pending items
     _WORKER_TASK.cancel()
     try:
         await _WORKER_TASK
@@ -77,7 +77,7 @@ async def _audit_worker_loop() -> None:
 
     while True:
         try:
-            # Tenta encher batch com timeout
+            # Try to fill the batch with a timeout
             try:
                 event = await asyncio.wait_for(queue.get(), timeout=MAX_WAIT_S)
                 batch.append(event)

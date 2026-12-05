@@ -445,7 +445,7 @@ async def create_chat(
             thread_id = thread.id
 
         # Search mode: "hybrid" (PathRAG graph+vector+BM25) or "naive" (vector+BM25 only)
-        # Controlled by the "Grafo" toggle in the UI. Same mechanism as benchmark mode="rag".
+        # Controlled by the "Graph" toggle in the UI. Same mechanism as benchmark mode="rag".
         search_mode = "hybrid" if chat.graph_mode else "naive"
 
         # Get PathRAG instance configured with user's API settings
@@ -479,7 +479,7 @@ async def create_chat(
         )
 
         # IMPORTANT: chat.max_tokens = LLM generation limit (e.g. 100 response tokens).
-        # max_token_for_text_unit = context retrieval budget (e.g., 4000 tokens de contexto).
+        # max_token_for_text_unit = context retrieval budget (e.g., 4000 context tokens).
         # These are DIFFERENT concepts and must NOT be mixed.
         max_tokens = chat.max_tokens  # For LLM generation (passed via llm_kwargs)
 
@@ -544,8 +544,8 @@ async def create_chat(
                         sources = ctx.get("sources", [])
                         if sources:
                             # We limit the context size so it doesn't blow up the prompt
-                            mem_str = "\n\n[System Internal Memory - Documentos Recuperados Anteriormente]:\n"
-                            mem_str += "Abaixo estão trechos que você consultou para gerar esta resposta. Use-os internamente para manter continuidade caso o usuário faça perguntas de seguimento:\n"
+                            mem_str = "\n\n[System Internal Memory - Previously Retrieved Documents]:\n"
+                            mem_str += "Below are excerpts you consulted to generate this answer. Use them internally to maintain continuity in case the user asks follow-up questions:\n"
                             for src in sources[:3]:  # Top 3 to avoid token limit overflow
                                 doc_id = src.get("id", "?")
                                 text = src.get("content", "")
@@ -584,7 +584,7 @@ async def create_chat(
                 # Long context = RAG bypass (send all docs as context).
                 # Own pipeline (long_context_query_stream) — not yet migrated
                 # for Pipeline contract; it consumes directly.
-                # Caminho RAG normal vai via pipelines.registry (legacy_bridge).
+                # The normal RAG path goes through pipelines.registry (legacy_bridge).
                 from pathyderm.streaming.stream import long_context_query_stream
 
                 # ---------- LONG CONTEXT MODE ----------
@@ -874,10 +874,10 @@ async def create_chat(
                         {
                             "type": "suggestion",
                             "content": (
-                                "💡 Dica: Para contagens e totais precisos, ative o modo "
-                                "agente (🤖) que pode consultar o banco de dados diretamente "
-                                "via SQL. A busca semântica mostra apenas uma amostra dos "
-                                "documentos e pode não incluir todos os resultados."
+                                "💡 Tip: For precise counts and totals, enable agent "
+                                "mode (🤖), which can query the database directly "
+                                "via SQL. Semantic search shows only a sample of the "
+                                "documents and may not include all results."
                             ),
                         }
                     )
@@ -947,7 +947,7 @@ async def create_chat(
                     )
 
                 # Route via pipelines.registry (official post-Phase 0.6 path).
-                # `legacy_bridge.kg_query_stream_via_registry` envolve o legado
+                # `legacy_bridge.kg_query_stream_via_registry` wraps the legacy
                 # kg_query_stream in Pipeline contract + filter lifecycle events
                 # (Started/Final). Wire NDJSON 100% compat with direct call.
                 # Manually validated in Phase 0.5 (response + OK quotes).

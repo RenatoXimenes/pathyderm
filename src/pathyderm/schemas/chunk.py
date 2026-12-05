@@ -44,7 +44,7 @@ class RetrievedChunk:
     text: str
     document_id: str
     chunk_id: str
-    score: float  # normalizado 0..1
+    score: float  # normalized 0..1
     source: Literal["vector", "graph_local", "graph_global", "lexical_bm25", "rerank"]
     rank: int  # position in source list
     section_path: list[str] = field(default_factory=list)

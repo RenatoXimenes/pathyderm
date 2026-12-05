@@ -1,5 +1,5 @@
 """
-[Arquitetura 2] Fact-Triple retrieval layer — SOTA factoid precision.
+[Architecture 2] Fact-Triple retrieval layer — SOTA factoid precision.
 
 Extracts and indexes three atomic triples (subject, predicate, object) during ingestion,
 allowing direct retrieval in query-time. Thought for factual domains
@@ -11,11 +11,11 @@ Trade-off:
     + time query: ~30s → ~2s in pure factoids
     + LLM calls query-time: 4-8 → 1 in factoids
     - cost intake: +30-50% tokens (one extra LLM call per chunk)
-    - storage: +15-20% (indexar triplas)
+    - storage: +15-20% (indexing triples)
 
 Opt-in at 2 levels (folder > user default, folder none inheriting user):
     1. user_settings.advanced_config["fact_triples_enabled"] (default: False)
-    2. folders.fact_triples_enabled (None=herda, True/False=override)
+    2. folders.fact_triples_enabled (None=inherit, True/False=override)
 
 Public API:
     resolve_fact_triples_enabled(user_settings, folder) -> bool

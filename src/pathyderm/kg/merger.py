@@ -190,7 +190,7 @@ async def _merge_edges_then_upsert(
         )
         description = _sanitize_llm_text(description)
         if not description:
-            description = f"{src_id} relacionado a {tgt_id}."
+            description = f"{src_id} related to {tgt_id}."
         source_ids = set([dp["source_id"] for dp in edges_data] + already_source_ids)
         source_id = GRAPH_FIELD_SEP.join(source_ids)
 

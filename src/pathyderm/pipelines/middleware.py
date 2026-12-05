@@ -8,13 +8,13 @@ inner pipeline. Composition via `with_middleware(p, m1, m2)` applies in order
 
 Design pattern: keep middleware small and single-purpose
 explicit (not magic chain) — if you need 3 different features,
-componha 3 middlewares.
+compose 3 middlewares.
 
 NO function decorator (Python `@`). Pipelines are instances with state
 (e.g. AgentPipeline keeps tool registry), so composition is via wrapping
-de instâncias.
+instances.
 
-Exemplo:
+Example:
     base = NaiveRagPipeline()
     timed = TimeoutMiddleware(base, seconds=30.0)
     metered = MetricsMiddleware(timed)
@@ -44,17 +44,17 @@ class TimeoutMiddleware:
 
     Expected use: wrap pipelines in production to impose SLA.
 
-    Mechanism: sched task arrow `context.cancel_token` after N seconds.
+    Mechanism: scheduled task sets `context.cancel_token` after N seconds.
     Internal pipeline detects via self-checking cancellation. Do not force kill —
     trusts the cooperative behavior of the Pipeline contract.
 
-    Se inner pipeline ignorar cancel_token (bug), middleware ainda gera
+    If the inner pipeline ignores cancel_token (bug), the middleware still emits
     Error (code=TIMEOUT) when detecting that budget passed and there was no Final.
     """
 
     def __init__(self, inner: Pipeline, seconds: float) -> None:
         if seconds <= 0:
-            raise ValueError(f"timeout deve ser > 0, recebi {seconds}")
+            raise ValueError(f"timeout must be > 0, got {seconds}")
         self._inner = inner
         self._seconds = seconds
 
@@ -161,7 +161,7 @@ def with_middleware(pipeline: Pipeline, *middlewares) -> Pipeline:
     applies first Metrics (internal), then Timeout (external)
     Sees events coming now Metrics-wrapped.
 
-    Args podem ser:
+    Args can be:
     - Pure class (installed with `cls(inner)`)
     - Callable returning middleware: `lambda inner: MyMiddleware(inner, foo=1)`
     """

@@ -127,14 +127,14 @@ def _truncate_tool_output(
     truncated = output[:max_chars]
     remaining = len(output) - max_chars
 
-    # Try cutting a line break so you don't break a word
+    # Try cutting at a line break so a word is not split
     last_newline = truncated.rfind("\n", max_chars - 500)
     if last_newline > max_chars // 2:
         truncated = truncated[:last_newline]
         remaining = len(output) - last_newline
 
     hint = (
-        f"\n\n[⚠️ OUTPUT TRUNCADO: {remaining:,} caracteres restantes não exibidos. "
-        f"Use offset_chars={len(truncated)} na próxima chamada para continuar a leitura.]"
+        f"\n\n[⚠️ OUTPUT TRUNCATED: {remaining:,} remaining characters not shown. "
+        f"Use offset_chars={len(truncated)} in the next call to continue reading.]"
     )
     return truncated + hint

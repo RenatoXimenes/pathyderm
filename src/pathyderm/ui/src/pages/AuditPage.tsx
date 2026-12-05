@@ -708,7 +708,7 @@ const AuditPage: React.FC = () => {
                                         <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
                                             <td className="px-6 py-4 text-slate-800 dark:text-slate-200 flex items-center gap-3">
                                                 <MessageSquare className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-                                                <span className={t.title === "Chat Sem Título" ? "italic text-slate-500" : "font-medium"}>{t.title}</span>
+                                                <span className={(t.title === "Untitled Chat" || t.title === "Chat Sem Título") ? "italic text-slate-500" : "font-medium"}>{t.title}</span>
                                             </td>
                                             <td className="px-6 py-4 text-slate-600 dark:text-slate-400 text-xs">{(t.models_used || []).join(', ')}</td>
                                             <td className="px-6 py-4 text-slate-600 dark:text-slate-400 text-right">{t.prompt_tokens?.toLocaleString() || '-'}</td>

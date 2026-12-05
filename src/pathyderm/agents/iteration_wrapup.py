@@ -55,8 +55,8 @@ def maybe_extend_max_iterations(
 ) -> int:
     """Returns new effective_max_iterations (extended or unchanged).
 
-    Extends in 1 when worker ran close to the limit, respecting cap
-    de max_iterations + 1.
+    Extends by 1 when a worker ran close to the limit, respecting the cap
+    of max_iterations + 1.
     """
     if not has_spawn_worker:
         return effective_max_iterations
@@ -65,11 +65,11 @@ def maybe_extend_max_iterations(
     if effective_max_iterations < max_iterations + 1:
         new_max = effective_max_iterations + 1
         agent_logger.info(
-            f"Sub-Agente (worker) retornou dados perto do limite. Ampliando max_iterations para {new_max} para permitir o merge L2 do Orquestrador."
+            f"Sub-Agent (worker) returned data close to the limit. Extending max_iterations to {new_max} to allow the Orchestrator's L2 merge."
         )
         return new_max
     agent_logger.warning(
-        f"Sub-Agente (worker) tentou estender mas atingiu o cap ({effective_max_iterations} >= {max_iterations} + 1). Respeitando limite do usuário."
+        f"Sub-Agent (worker) tried to extend but hit the cap ({effective_max_iterations} >= {max_iterations} + 1). Respecting the user's limit."
     )
     return effective_max_iterations
 
@@ -81,12 +81,12 @@ def try_force_submit(
     messages: list,
     tool_results_list: list,
 ) -> bool:
-    """In the last 2 iterations without submission accepted, submit_answer force.
+    """In the last 2 iterations without an accepted submission, force submit_answer.
 
-    Muta `messages` e `tool_results_list` in-place com prompts agressivos
-    orienting LLM to end now. Returns True when enabled (caller
-    deve `continue` no while para pular o `messages.extend(tool_results_list)`
-    standard — already extended here).
+    Mutates `messages` and `tool_results_list` in-place with aggressive prompts
+    telling the LLM to finish now. Returns True when triggered (the caller
+    must `continue` in the while loop to skip the standard
+    `messages.extend(tool_results_list)` — already extended here).
     """
     if not (iteration >= max_iterations - 1 and not submit_answer_found):
         return False

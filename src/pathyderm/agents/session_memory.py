@@ -15,8 +15,8 @@ class SessionMemory:
     Self-Healing Memory (SHM)
     Implementation inspired by claude code for RAG agents in long sessions.
 
-    Camadas:
-    - L1 (MicroCompact): Trunca large payloads and deduplicates tool results already read in the same session.
+    Layers:
+    - L1 (MicroCompact): Truncates large payloads and deduplicates tool results already read in the same session.
     - L2 (Scratchpad): An updated dictionary every N iterations using LLM, focusing
                      in what we know (facts), current state and errors.
     - L3 (Ground Truth): Before submitting an answer, the agent validates facts based on Chunks.
@@ -25,9 +25,9 @@ class SessionMemory:
     def __init__(self, thread_uuid: str):
         self.thread_uuid = thread_uuid
         self.scratchpad = {
-            "current_state": "Inicializando agente RAG.",
+            "current_state": "Initializing RAG agent.",
             "discovered_facts": [],
-            "files_read": {},  # file/chunk hash -> bool (Para File Read Dedup L1)
+            "files_read": {},  # file/chunk hash -> bool (For File Read Dedup L1)
             "errors_corrections": [],
             "valid_document_ids": [],
         }
@@ -93,46 +93,46 @@ class SessionMemory:
     # Tool limits (chars) — Claude Code maxResultSizeChars + agent MAX_BYTES
     _TOOL_MAX_CHARS = {
         "keyword_search": 3000,  # Textual results — preview is enough
-        "grep_search_db": 2500,  # Matches regex — pontuais
-        "inspect_document": 1200,  # Headings/TOC — muito compacto
-        "list_documents": 3000,  # Listagem de docs
+        "grep_search_db": 2500,  # Regex matches — targeted
+        "inspect_document": 1200,  # Headings/TOC — very compact
+        "list_documents": 3000,  # Doc listing
         "exact_search": 3000,  # Exact Search
         "locate_section": 2000,  # Section Location
         "sql_query": 3000,  # SQL query results
         "manage_todos": 1500,  # Task tracker
-        "web_fetch": 8000,  # Web content — maior
-        "pathrag_search": 32000,  # XML documents — preservar mais (Evidence Pack)
-        "read_document": 32000,  # Leitura integral — threshold alto
-        "read_chunk_detail": 8000,  # Chunk pontual
+        "web_fetch": 8000,  # Web content — larger
+        "pathrag_search": 32000,  # XML documents — preserve more (Evidence Pack)
+        "read_document": 32000,  # Full read — high threshold
+        "read_chunk_detail": 8000,  # Single chunk
         "search_worker": 5000,  # Search with extraction
     }
     _DEFAULT_MAX_CHARS = 12000
 
     # Delegation Hints per tool type (tool-output truncation pattern)
     _TRUNCATION_HINTS = {
-        "keyword_search": "Refine a busca com termos mais específicos ou use 'spawn_worker' para análise detalhada.",
-        "grep_search_db": "Refine o regex ou use 'spawn_worker' para análise detalhada do conteúdo.",
-        "inspect_document": "Use 'read_document' com offset_chars para ler seções específicas.",
-        "pathrag_search": "Faça buscas direcionadas para recuperar documentos específicos.",
-        "read_document": "Use 'read_document' com offset_chars para ler o restante do documento.",
-        "read_chunk_detail": "Os dados mais relevantes foram preservados acima.",
-        "exact_search": "Refine a busca exata com termos mais específicos.",
-        "list_documents": "Use 'inspect_document' nos documentos mais relevantes.",
-        "sql_query": "Refine a query SQL para retornar menos resultados.",
+        "keyword_search": "Refine the search with more specific terms or use 'spawn_worker' for detailed analysis.",
+        "grep_search_db": "Refine the regex or use 'spawn_worker' for detailed content analysis.",
+        "inspect_document": "Use 'read_document' with offset_chars to read specific sections.",
+        "pathrag_search": "Run targeted searches to retrieve specific documents.",
+        "read_document": "Use 'read_document' with offset_chars to read the rest of the document.",
+        "read_chunk_detail": "The most relevant data was preserved above.",
+        "exact_search": "Refine the exact search with more specific terms.",
+        "list_documents": "Use 'inspect_document' on the most relevant documents.",
+        "sql_query": "Refine the SQL query to return fewer results.",
     }
-    _DEFAULT_HINT = "Use ferramentas de busca mais específicas para refinar."
+    _DEFAULT_HINT = "Use more specific search tools to refine."
 
     def micro_compact(self, tool_name: str, tool_result: Any, max_tokens: int = 8000) -> str:
         """
         Apply compression techniques at a tool result level before sending
-        ao LLM (microCompact.ts + tool-output truncation).
+        to the LLM (microCompact.ts + tool-output truncation).
         - Per-tool character limits (Claude Code maxResultSizeChars pattern)
         - Delegation hints per tool type (tool-output truncation pattern)
         - Prevents 'context overflow' by cutting giant arrays
         - Replaces Chunks returns that have already been read entirely by stub
         """
         try:
-            # Serializa
+            # Serialize
             if isinstance(tool_result, str):
                 result_str = tool_result
             else:
@@ -142,7 +142,7 @@ class SessionMemory:
             if tool_name in ["read_document", "read_chunk_detail"]:
                 content_hash = hashlib.md5(result_str.encode()).hexdigest()
                 if content_hash in self.scratchpad["files_read"]:
-                    return "[Conteúdo idêntico já analisado anteriormente — omitido para economizar tokens]"
+                    return "[Identical content already analyzed earlier — omitted to save tokens]"
                 self.scratchpad["files_read"][content_hash] = True
 
             # Per-tool threshold (Claude Code maxResultSizeChars pattern)
@@ -158,7 +158,7 @@ class SessionMemory:
 
             if len(result_str) > max_chars:
                 agent_logger.debug(
-                    f"[SHM L1] Truncando resultado de {tool_name} ({len(result_str)} chars → {max_chars} chars limit)"
+                    f"[SHM L1] Truncating result of {tool_name} ({len(result_str)} chars → {max_chars} chars limit)"
                 )
 
                 # Delegation hint for this tool type (tool-output truncation pattern)
@@ -191,56 +191,56 @@ class SessionMemory:
                             omitted = total_docs - kept_count
                             result_str = (
                                 result_str[:truncation_point]
-                                + f"\n\n[... {omitted} documentos omitidos (posições {kept_count + 1}-{total_docs}). {_hint} ...]"
+                                + f"\n\n[... {omitted} documents omitted (positions {kept_count + 1}-{total_docs}). {_hint} ...]"
                             )
                         else:
-                            # Fallback: If not even the first document fits, cut into the box
+                            # Fallback: If not even the first document fits, cut at the boundary
                             truncation_point = result_str.rfind("</document>", 0, max_chars)
                             if truncation_point > 0:
                                 truncation_point += len("</document>")
                                 result_str = (
                                     result_str[:truncation_point]
-                                    + f"\n\n[... documento truncado. {_hint} ...]"
+                                    + f"\n\n[... document truncated. {_hint} ...]"
                                 )
                             else:
                                 result_str = (
                                     result_str[:max_chars]
-                                    + f"\n\n[... {len(result_str) - max_chars} chars truncados. {_hint}]"
+                                    + f"\n\n[... {len(result_str) - max_chars} chars truncated. {_hint}]"
                                 )
                     else:
-                        # Without structured XML documents, cut into the boldy
+                        # Without structured XML documents, cut at the boundary
                         truncation_point = result_str.rfind("</document>", 0, max_chars)
                         if truncation_point > 0:
                             truncation_point += len("</document>")
                             result_str = (
                                 result_str[:truncation_point]
-                                + f"\n\n[... conteúdo truncado. {_hint} ...]"
+                                + f"\n\n[... content truncated. {_hint} ...]"
                             )
                         else:
                             result_str = (
                                 result_str[:max_chars]
-                                + f"\n\n[... {len(result_str) - max_chars} chars truncados. {_hint}]"
+                                + f"\n\n[... {len(result_str) - max_chars} chars truncated. {_hint}]"
                             )
                 else:
-                    # For other tools: XML boldy if possible, otherwise cut straight
+                    # For other tools: XML boundary if possible, otherwise cut straight
                     truncation_point = result_str.rfind("</document>", 0, max_chars)
                     if truncation_point > 0:
                         truncation_point += len("</document>")
                         result_str = (
                             result_str[:truncation_point]
-                            + f"\n\n[... conteúdo truncado. {_hint} ...]"
+                            + f"\n\n[... content truncated. {_hint} ...]"
                         )
                     else:
                         result_str = (
                             result_str[:max_chars]
-                            + f"\n\n[... {len(result_str) - max_chars} chars truncados. {_hint}]"
+                            + f"\n\n[... {len(result_str) - max_chars} chars truncated. {_hint}]"
                         )
 
                 return result_str
 
             return result_str
         except Exception as e:
-            agent_logger.warning(f"Erro no micro_compact ({tool_name}): {e}", exc_info=True)
+            agent_logger.warning(f"Error in micro_compact ({tool_name}): {e}", exc_info=True)
             return str(tool_result)
 
     # =========================================================================
@@ -253,13 +253,13 @@ class SessionMemory:
         """
         if new_todos and all(t.get("status") == "completed" for t in new_todos):
             agent_logger.info(
-                "[TodoWrite] Todas as tarefas concluídas. Lista zerada (auto-cleanup)."
+                "[TodoWrite] All tasks completed. List cleared (auto-cleanup)."
             )
             self.todos = []
         else:
             self.todos = new_todos
         self.turns_since_todo_write = 0
-        return "Lista de tarefas atualizada com sucesso."
+        return "Task list updated successfully."
 
     def get_todos_summary(self) -> str:
         """
@@ -285,19 +285,19 @@ class SessionMemory:
         facts = (
             "\n- ".join(self.scratchpad["discovered_facts"])
             if self.scratchpad["discovered_facts"]
-            else "Nenhum ainda."
+            else "None yet."
         )
         errors = (
             "\n- ".join(self.scratchpad["errors_corrections"])
             if self.scratchpad["errors_corrections"]
-            else "Nenhum ainda."
+            else "None yet."
         )
 
-        return f"""--- [MEMÓRIA INTERNA DO AGENTE] ---
-* Estado Atual: {self.scratchpad["current_state"]}
-* Fatos Consolidados:
+        return f"""--- [AGENT INTERNAL MEMORY] ---
+* Current State: {self.scratchpad["current_state"]}
+* Consolidated Facts:
 - {facts}
-* Erros e Correções (Não repita!):
+* Errors and Corrections (Do not repeat!):
 - {errors}
 -----------------------------------"""
 
@@ -309,33 +309,33 @@ class SessionMemory:
     ) -> list[dict]:
         """
         L3: Validates facts discovered against the context of citations using quick model.
-        Reactivated with fast model (barato) to catch semantic contradictions without blocking TTFT.
+        Reactivated with fast (cheap) model to catch semantic contradictions without blocking TTFT.
         """
         if not self.scratchpad["discovered_facts"] or not chunks_context:
             return []
 
         facts = "\n".join(f"- {f}" for f in self.scratchpad["discovered_facts"][-5:])
-        prompt = f"""Verifique se os fatos abaixo são CONSISTENTES com as citações fornecidas.
-Se algum fato for contradito diretamente pelas citações, responda APENAS com o fato incorreto.
-Se todos são consistentes, responda APENAS: OK
+        prompt = f"""Check whether the facts below are CONSISTENT with the provided citations.
+If any fact is directly contradicted by the citations, answer ONLY with the incorrect fact.
+If all are consistent, answer ONLY: OK
 
-Fatos descobertos:
+Discovered facts:
 {facts}
 
-Citações declaradas:
+Declared citations:
 {chunks_context[:3000]}"""
 
         try:
             res = await llm_model_func(
                 prompt_text=prompt,
-                system_prompt="Você é um validador de fatos. Responda APENAS 'OK' ou liste os fatos incorretos. Sem explicações.",
+                system_prompt="You are a fact validator. Answer ONLY 'OK' or list the incorrect facts. No explanations.",
             )
             if res and "OK" not in res.strip().upper()[:5]:
-                agent_logger.warning(f"[SHM L3] Ground Truth detectou inconsistência: {res[:200]}")
+                agent_logger.warning(f"[SHM L3] Ground Truth detected inconsistency: {res[:200]}")
                 self.scratchpad["errors_corrections"].append(f"L3 Warning: {res[:150]}")
                 return [{"warning": res[:200]}]
         except Exception as e:
-            agent_logger.warning(f"[SHM L3] Erro na validação (non-fatal): {e}")
+            agent_logger.warning(f"[SHM L3] Validation error (non-fatal): {e}")
         return []
 
     # =========================================================================
@@ -349,46 +349,46 @@ Citações declaradas:
         before accepting the final answer, preventing confirmation bias and shallow exits.
         """
         if not proposed_answer or len(proposed_answer.strip()) < 10:
-            return {"severity": 0, "doubt": "Resposta vazia."}
+            return {"severity": 0, "doubt": "Empty answer."}
 
-        prompt = f"""Você é um Auditor Crítico Pragmático (Devil's Advocate).
-Sua função é avaliar se há CUIDADOS, EXCEÇÕES, VIESES ou PONTOS CEGOS críticos na Resposta Proposta — MAS somente aqueles FUNDAMENTADOS no contexto processual já recuperado.
+        prompt = f"""You are a Pragmatic Critical Auditor (Devil's Advocate).
+Your role is to assess whether there are critical CAVEATS, EXCEPTIONS, BIASES or BLIND SPOTS in the Proposed Answer — BUT only those GROUNDED in the case context already retrieved.
 
-Pergunta Original do Usuário:
+Original User Question:
 "{original_query}"
 
-Resposta Proposta pela IA principal:
+Answer Proposed by the main AI:
 "{proposed_answer}"
 
-AVALIE:
-1. Existe alguma interpretação alternativa EVIDENCIADA nos documentos já recuperados que contradiria isso?
-2. A IA assumiu algo no texto sem considerar cláusulas de exceção PRESENTES nos trechos consultados (ex: 'É proibido, EXCETO se...')?
-3. Há alguma nuance NOS DOCUMENTOS JÁ LIDOS que mudaria bruscamente a decisão (Ponto Cego Crítico)?
+ASSESS:
+1. Is there any alternative interpretation EVIDENCED in the documents already retrieved that would contradict this?
+2. Did the AI assume something in the text without considering exception clauses PRESENT in the consulted excerpts (e.g.: 'It is prohibited, EXCEPT if...')?
+3. Is there any nuance IN THE DOCUMENTS ALREADY READ that would sharply change the decision (Critical Blind Spot)?
 
-REGRA ABSOLUTA DE CALIBRAÇÃO:
-- NÃO penalize por cenários hipotéticos sem base nos documentos (ex: "e se a empresa mudou de nome?", "e se houve reestruturação?"). Hipóteses sem evidência documental NÃO justificam severidade >= 5.
-- Só atribua severidade >= 5 se você identificar uma CONTRADIÇÃO ou EXCEÇÃO CONCRETA que já aparece nos trechos recuperados.
+ABSOLUTE CALIBRATION RULE:
+- DO NOT penalize for hypothetical scenarios with no basis in the documents (e.g.: "what if the company changed its name?", "what if there was a restructuring?"). Hypotheses without documentary evidence DO NOT justify severity >= 5.
+- Only assign severity >= 5 if you identify a CONCRETE CONTRADICTION or EXCEPTION that already appears in the retrieved excerpts.
 
-Com base na sua análise, gere UM ÚNICO BLOCO JSON. NÃO USE TAGS MARKDOWN (```json). RETORNE APENAS O Dicionário JSON:
+Based on your analysis, generate A SINGLE JSON BLOCK. DO NOT USE MARKDOWN TAGS (```json). RETURN ONLY THE JSON Dictionary:
 {{
-  "severity": <numero_inteiro_entre_1_e_10>,
-  "doubt": "<frase curta instigando a investigação do ponto cego. Ex: 'Você não verificou se há cláusulas de exceção no contrato', ou 'vazio' se a resposta for impecável>"
+  "severity": <integer_between_1_and_10>,
+  "doubt": "<short sentence prompting investigation of the blind spot. E.g.: 'You did not check whether there are exception clauses in the contract', or 'empty' if the answer is flawless>"
 }}
 
-DICA DE SEVERIDADE:
-1-3: Resposta óbvia com baixo risco factual (ex: datas exatas, termos diretos) OU especulação sem base documental.
-4-5: Nuance plausível com alguma evidência parcial nos documentos.
-6-7: Contradição real identificada nos trechos — informação concreta foi ignorada.
-8-10: Ponto cego gravíssimo com prova documental direta que arruína toda a análise.
+SEVERITY GUIDE:
+1-3: Obvious answer with low factual risk (e.g.: exact dates, direct terms) OR speculation with no documentary basis.
+4-5: Plausible nuance with some partial evidence in the documents.
+6-7: Real contradiction identified in the excerpts — concrete information was ignored.
+8-10: Very serious blind spot with direct documentary proof that ruins the entire analysis.
 
-RETORNE APENAS JSON VÁLIDO."""
+RETURN ONLY VALID JSON."""
 
         try:
             res = await llm_model_func(
                 prompt_text=prompt,
-                system_prompt="Você é um crítico de lógica. Retorne ESTRITAMENTE um JSON como requerido.",
+                system_prompt="You are a logic critic. Return STRICTLY a JSON as required.",
             )
-            # Extrair JSON (Llama/Gemini safe)
+            # Extract JSON (Llama/Gemini safe)
             json_text = res.strip()
             import re
 
@@ -402,15 +402,15 @@ RETORNE APENAS JSON VÁLIDO."""
             doubt = str(data.get("doubt", ""))
 
             agent_logger.info(
-                f"[SHM L4] Actor-Critic avaliou. Severidade={severity}, Dúvida='{doubt[:100]}'"
+                f"[SHM L4] Actor-Critic evaluated. Severity={severity}, Doubt='{doubt[:100]}'"
             )
             return {"severity": severity, "doubt": doubt}
 
         except Exception as e:
             agent_logger.warning(
-                f"[SHM L4] Erro na validação de hipóteses alternativas (non-fatal): {e}"
+                f"[SHM L4] Error validating alternative hypotheses (non-fatal): {e}"
             )
-            return {"severity": 0, "doubt": "Erro na auditoria."}
+            return {"severity": 0, "doubt": "Audit error."}
 
     # =========================================================================
     # L4b: Overlooked Evidence Check (Cross-Reference)
@@ -430,7 +430,7 @@ RETORNE APENAS JSON VÁLIDO."""
         this method is a factual cross-reference:
         - Extract content_preview from each source in SourceRegistry
         - Ask LLM: "Is there key information in these excerpts that the answer ignored?"
-        - If you detect serious default (e.g. location name, date, value), it returns high severity
+        - If it detects a serious omission (e.g. location name, date, value), it returns high severity
 
         Cost: 1 call LLM fast (~500 tokens input). Zero if there are no sources.
         """
@@ -444,7 +444,7 @@ RETORNE APENAS JSON VÁLIDO."""
             if len(preview) < 20:
                 continue
             source_snippets.append(
-                f"[E{record.evidence_id}] (arquivo: {record.filename or 'N/A'}, pág: {record.page or '?'}):\n{preview[:400]}"
+                f"[E{record.evidence_id}] (file: {record.filename or 'N/A'}, page: {record.page or '?'}):\n{preview[:400]}"
             )
 
         if not source_snippets:
@@ -453,41 +453,41 @@ RETORNE APENAS JSON VÁLIDO."""
         # Limits to 8 sources to not pop context
         sources_text = "\n---\n".join(source_snippets[:8])
 
-        prompt = f"""Você é um Auditor de Completude. Sua ÚNICA tarefa é verificar se a Resposta Proposta IGNOROU informações-chave que estão EXPLICITAMENTE presentes nos Trechos Recuperados.
+        prompt = f"""You are a Completeness Auditor. Your ONLY task is to check whether the Proposed Answer IGNORED key information that is EXPLICITLY present in the Retrieved Excerpts.
 
-Pergunta do Usuário:
+User Question:
 "{original_query}"
 
-Resposta Proposta pela IA:
+Answer Proposed by the AI:
 "{proposed_answer[:1500]}"
 
-Trechos Recuperados (Evidence Pack):
+Retrieved Excerpts (Evidence Pack):
 {sources_text}
 
-INSTRUÇÕES RIGOROSAS:
-1. Leia cada trecho recuperado e identifique NOMES PRÓPRIOS, LOCAIS, DATAS, VALORES, CARGOS ou ENTIDADES concretas que respondem diretamente à pergunta do usuário.
-2. Verifique se a Resposta menciona OU parafraseia essas informações.
-3. Se um fato-chave está nos trechos mas NÃO aparece na resposta, isso é uma OMISSÃO GRAVE.
-4. NÃO penalize por informações secundárias ou detalhes processuais genéricos.
-5. Foque APENAS em informações que mudariam a compreensão do usuário se incluídas.
+STRICT INSTRUCTIONS:
+1. Read each retrieved excerpt and identify concrete PROPER NAMES, PLACES, DATES, AMOUNTS, POSITIONS or ENTITIES that directly answer the user's question.
+2. Check whether the Answer mentions OR paraphrases this information.
+3. If a key fact is in the excerpts but does NOT appear in the answer, that is a SERIOUS OMISSION.
+4. DO NOT penalize for secondary information or generic procedural details.
+5. Focus ONLY on information that would change the user's understanding if included.
 
-Retorne ESTRITAMENTE um JSON (sem markdown, sem explicação):
+Return STRICTLY a JSON (no markdown, no explanation):
 {{
   "severity": <0-10>,
-  "doubt": "<frase curta descrevendo a informação ignorada, ou vazio se nada relevante foi omitido>",
-  "overlooked_entities": ["<lista de nomes/locais/fatos omitidos>"]
+  "doubt": "<short sentence describing the ignored information, or empty if nothing relevant was omitted>",
+  "overlooked_entities": ["<list of omitted names/places/facts>"]
 }}
 
-SEVERIDADE:
-0-2: Resposta cobre todos os pontos-chave dos trechos.
-3-5: Algum detalhe relevante omitido (ex: data específica, cargo exato).
-6-8: Informação CENTRAL ignorada (ex: nome do local de trabalho, empregador).
-9-10: A resposta contradiz ou ignora completamente a evidência mais óbvia."""
+SEVERITY:
+0-2: Answer covers all the key points of the excerpts.
+3-5: Some relevant detail omitted (e.g.: specific date, exact position).
+6-8: CENTRAL information ignored (e.g.: name of the workplace, employer).
+9-10: The answer contradicts or completely ignores the most obvious evidence."""
 
         try:
             res = await llm_model_func(
                 prompt_text=prompt,
-                system_prompt="Você é um auditor de completude factual. Retorne APENAS JSON válido.",
+                system_prompt="You are a factual completeness auditor. Return ONLY valid JSON.",
             )
 
             json_text = res.strip()
@@ -506,7 +506,7 @@ SEVERIDADE:
             return {"severity": severity, "doubt": doubt, "overlooked_entities": overlooked}
 
         except Exception as e:
-            agent_logger.warning(f"[SHM L4b] Erro no check de evidência ignorada (non-fatal): {e}")
+            agent_logger.warning(f"[SHM L4b] Error in overlooked evidence check (non-fatal): {e}")
             return {"severity": 0, "doubt": ""}
 
     # =========================================================================
@@ -521,7 +521,7 @@ SEVERIDADE:
         This prevents the catastrophic growth of the turn token window after turn,
         exchanging 80.000 tokens for a notice [Cross memory consolidated in Scratchpad].
 
-        preserve_tail delimits the amount of unspoken messages from the end of the array
+        preserve_tail delimits the number of untouched messages from the end of the array
         so that the immediately recent tools have their raw response guaranteed for reading.
         """
         if len(messages) <= preserve_tail:
@@ -545,17 +545,17 @@ SEVERIDADE:
                     "[Old tool result content cleared"
                 ):
                     agent_logger.debug(
-                        f"[MicroCompact] Limpando {len(raw_content)} chars da tool '{msg.get('name')}' da memória de curto prazo."
+                        f"[MicroCompact] Clearing {len(raw_content)} chars from tool '{msg.get('name')}' in short-term memory."
                     )
-                    # A tag imita o claude-code: "[Old tool result content cleared]"
+                    # The tag mimics claude-code: "[Old tool result content cleared]"
                     messages[i]["content"] = (
-                        "[Old tool result content cleared - Payload consolidado no Scratchpad do System Prompt para aliviar sobrecarga cognitiva]"
+                        "[Old tool result content cleared - Payload consolidated in the System Prompt Scratchpad to relieve cognitive overload]"
                     )
                     compacted_count += 1
 
         if compacted_count > 0:
             agent_logger.info(
-                f"[MicroCompact] {compacted_count} respostas de ferramentas antigas varridas de 'messages'. Carga térmica da janela aliviada."
+                f"[MicroCompact] {compacted_count} old tool responses swept from 'messages'. Window thermal load relieved."
             )
 
         return messages

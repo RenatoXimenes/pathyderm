@@ -1,9 +1,9 @@
 """
 Typed pipeline events (Pathyderm v6 streaming contract).
 
-Each `PipelineEvent` is a broken frozen dataclass. Pipelines emit
+Each `PipelineEvent` is a frozen dataclass. Pipelines emit
 these types via `AsyncIterator[PipelineEvent]`. Serialization to the wire format
-fica em `pathyderm.streaming.codecs`.
+lives in `pathyderm.streaming.codecs`.
 
 Legacy Inventory (preserved for current frontend compat):
 - `thinking` → `Thinking(step=...)`
@@ -14,11 +14,11 @@ Legacy Inventory (preserved for current frontend compat):
 - `error`    → `Error(message=...)`
 
 New events (not issued today, but reserved for pipelines v2):
-- `Started` — Pipeline Started
-- `Evidence` — evidence pack finished mounted
-- `ToolCallStarted`   — agent iniciou ferramenta
-- `ToolCallFinished`  — agent terminou ferramenta
-- `CitationValidated` — citation validator rodou
+- `Started` — pipeline started
+- `Evidence` — final evidence pack assembled
+- `ToolCallStarted`   — agent started a tool
+- `ToolCallFinished`  — agent finished a tool
+- `CitationValidated` — citation validator ran
 - `Final`             — terminal answer with citations and usage
 
 `RawEvent` is passthrough for legacy_adapter events that have not yet been
@@ -44,7 +44,7 @@ class Started:
 class Status:
     """Intermediate status (retrieval_info, phase, partial latency).
 
-    Map pro legacy `meta` event.
+    Maps to the legacy `meta` event.
     """
 
     retrieval_info: dict[str, Any] = field(default_factory=dict)
@@ -52,9 +52,9 @@ class Status:
 
 @dataclass(frozen=True, slots=True)
 class Thinking:
-    """Observable reasoning step (IU shows how to spinner with text).
+    """Observable reasoning step (UI shows it as a spinner with text).
 
-    Mape pro legacy `thinking` event. `step` preserves current schema:
+    Maps to the legacy `thinking` event. `step` preserves current schema:
     {"id": str, "label": str, "status": "running"|"done"|"error", ...}
     """
 
@@ -65,7 +65,7 @@ class Thinking:
 class Retrieved:
     """Retrieval results ready for UI.
 
-    Mape pro legacy `context` event. `source_items` is the list of chunks
+    Maps to the legacy `context` event. `source_items` is the list of chunks
     with metadata (document_id, page, score, snippet) that the frontend renders
     on the feed panel.
     """
@@ -75,10 +75,10 @@ class Retrieved:
 
 @dataclass(frozen=True, slots=True)
 class Evidence:
-    """Evidence pack final mounted (chunks selected for synthesis).
+    """Final evidence pack assembled (chunks selected for synthesis).
 
-    Pipelines v2 emit this for observation
-    (which chunks were passed on to LLM).
+    Pipelines v2 emit this for observability
+    (which chunks were passed on to the LLM).
     """
 
     chunks: list[dict[str, Any]]
@@ -87,10 +87,10 @@ class Evidence:
 
 @dataclass(frozen=True, slots=True)
 class TokenDelta:
-    """Delta de token streaming.
+    """Streaming token delta.
 
-    Mape pro legacy `token` (resoning=False) and `reasoning` (resoning=True).
-    `reasoning=True` indicates <think> content...</think> of Reasoning models
+    Maps to the legacy `token` (reasoning=False) and `reasoning` (reasoning=True).
+    `reasoning=True` indicates <think>...</think> content from reasoning models
     (o1, qwen3, etc.) — UI renders separately.
     """
 
@@ -119,7 +119,7 @@ class ToolCallFinished:
 
 @dataclass(frozen=True, slots=True)
 class CitationValidated:
-    """Citation validator rodou. `valid_count`/`invalid_count` somam citations."""
+    """Citation validator ran. `valid_count`/`invalid_count` count citations."""
 
     valid_count: int
     invalid_count: int
@@ -128,10 +128,10 @@ class CitationValidated:
 
 @dataclass(frozen=True, slots=True)
 class CitationFix:
-    """Pipeline corrected quotes in reply (replaces displayed text).
+    """Pipeline corrected citations in the reply (replaces the displayed text).
 
-    Mape pro legacy `citation_fix` event of `citefix_pipeline.py`. Contains the
-    text fixed + diff optional. Frontend replaces text streamed.
+    Maps to the legacy `citation_fix` event of `citefix_pipeline.py`. Contains the
+    fixed text + optional diff. The frontend replaces the streamed text.
     """
 
     fixed_text: str
@@ -143,11 +143,11 @@ class CitationFix:
 class Final:
     """Terminal event of success. Pipeline must not emit anything after.
 
-    It does not exist in the legacy (which signals an end by just closing the HTTP stream).
-    Pipelines v2 always emit this — facilitates testes/coleta without inferring EOF.
+    It does not exist in the legacy contract (which signals the end by just closing the HTTP stream).
+    Pipelines v2 always emit this — makes tests/collection easier without inferring EOF.
 
-    `answer` may be empty when `metadata["streamed"] is True` (case
-    typical `LegacyPipelineAdapter` that streamed the content via TokenDelta).
+    `answer` may be empty when `metadata["streamed"] is True` (the
+    typical case of `LegacyPipelineAdapter` that streamed the content via TokenDelta).
     Consumers must treat `answer or "".join(token_deltas)` when it is streamed.
     """
 
@@ -171,9 +171,9 @@ class RawEvent:
     """Passthrough to unlisted legacy events.
 
     Used by `LegacyPipelineAdapter` when receiving a legacy event whose
-    `type` does not match any of the above classes
-    data during migration; when a new type appears here, we create the
-    typed class and mapped in codec.
+    `type` does not match any of the above classes (avoids losing
+    data during migration); when a new type appears here, we create the
+    typed class and map it in the codec.
     """
 
     payload: dict[str, Any]
@@ -194,4 +194,4 @@ PipelineEvent = Union[
     Error,
     RawEvent,
 ]
-"""Discriminated union de todos os eventos que pipelines podem emitir."""
+"""Discriminated union of all events that pipelines can emit."""

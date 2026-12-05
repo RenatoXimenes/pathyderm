@@ -51,13 +51,13 @@ def _build_scope_block(context_data, global_config: dict) -> str:
             doc_ids.add(str(did))
     if not filenames and not doc_ids:
         return ""
-    parts = ["Todos os documentos abaixo pertencem ao MESMO namespace (mesma coleção/caso)."]
+    parts = ["All documents below belong to the SAME namespace (same collection/case)."]
     if filenames:
-        parts.append(f"Arquivos no escopo: {', '.join(sorted(filenames))}.")
+        parts.append(f"Files in scope: {', '.join(sorted(filenames))}.")
     if doc_ids:
-        parts.append(f"IDs de documento: {', '.join(sorted(doc_ids))}.")
+        parts.append(f"Document IDs: {', '.join(sorted(doc_ids))}.")
     parts.append(
-        "NUNCA diga que uma informação está 'em outra coleção' ou 'em outro documento' se ela aparece nos documentos fornecidos abaixo — tudo está no mesmo escopo."
+        "NEVER say that a piece of information is 'in another collection' or 'in another document' if it appears in the documents provided below — everything is in the same scope."
     )
     return "\n".join(parts)
 
@@ -128,11 +128,11 @@ async def kg_query(
     context_data = None
     retrieval_info = None
 
-    # ── Query Decomposition (Semana 2, multi-hop) ──
+    # ── Query Decomposition (Week 2, multi-hop) ──
     # Heuristic detector (free) decides if the question is multi-hop.
-    # If yes and flag opt-in on, +1 LLM call decomposes into sub-questions.
-    # Sub-questions saw expansion_queries from _build_query_context
-    # — only vector + BM25 extra (without replicating heavy grafo/reranker).
+    # If yes and the opt-in flag is on, +1 LLM call decomposes into sub-questions.
+    # Sub-questions become expansion_queries for _build_query_context
+    # — only extra vector + BM25 (without replicating the heavy graph/reranker).
     expansion_queries: list[str] = []
     decomposition_report: dict = {}
     _enable_decomp = bool(
@@ -152,7 +152,7 @@ async def kg_query(
                     (global_config or {}).get("addon_params", {}).get("decomp_max_sub_questions", 3)
                 )
                 _sub_qs = await decompose_query(query, use_model_func, max_sub_questions=_max_subq)
-                # Delete sub-Q identical to the original; keep only additionals
+                # Drop sub-Qs identical to the original; keep only the additional ones
                 _q_norm = query.strip().lower()
                 expansion_queries = [sq for sq in _sub_qs if sq.strip().lower() != _q_norm]
                 decomposition_report["sub_questions"] = _sub_qs
@@ -166,7 +166,7 @@ async def kg_query(
             else:
                 decomposition_report["sub_questions"] = [query]
         except Exception as e:
-            logger.warning(f"[QueryDecomp] falhou (non-fatal): {type(e).__name__}: {e}")
+            logger.warning(f"[QueryDecomp] failed (non-fatal): {type(e).__name__}: {e}")
             decomposition_report["error"] = str(e)
 
     if not should_fallback:
@@ -198,7 +198,7 @@ async def kg_query(
         sys_prompt = usr_prompts.get("general_chat_response") or PROMPTS["general_chat_response"]
         # Clear context data for fallback to avoid confusion
         context_data = []
-        retrieval_info = {"fallback": True, "context": "Nenhum contexto recuperado."}
+        retrieval_info = {"fallback": True, "context": "No context retrieved."}
     elif query_param.system_prompt:
         if "{context_data}" in query_param.system_prompt:
             sys_prompt = query_param.system_prompt.format(context_data=context)
@@ -224,8 +224,8 @@ async def kg_query(
                 scope_block=scope_block,
             )
         except KeyError:
-            # synthesis_v2 does not use response_type; format() fails to template
-            # It's only {context_data} and {scope_block}.
+            # synthesis_v2 does not use response_type; format() would fail since the
+            # template only has {context_data} and {scope_block}.
             sys_prompt = sys_prompt_temp.format(
                 context_data=context,
                 scope_block=scope_block,
@@ -241,7 +241,7 @@ async def kg_query(
     retrieval_info["system_prompt"] = sys_prompt
     retrieval_info["user_query"] = query
     retrieval_info["history_messages"] = query_param.history_messages
-    retrieval_info["context"] = context if context else "Nenhum contexto recuperado."
+    retrieval_info["context"] = context if context else "No context retrieved."
 
     response = await use_model_func(
         query,
@@ -257,8 +257,8 @@ async def kg_query(
             f"Retrying with continuation prompt."
         )
         continuation_prompt = (
-            f"Sua resposta anterior foi cortada. CONTINUE EXATAMENTE de onde parou, "
-            f"sem repetir o que já disse. Últimas palavras da resposta anterior: "
+            f"Your previous answer was cut off. CONTINUE EXACTLY from where you stopped, "
+            f"without repeating what you already said. Last words of the previous answer: "
             f'"{response[-80:]}"\n\nContinue:'
         )
         continuation = await use_model_func(
@@ -271,14 +271,14 @@ async def kg_query(
             response = response + " " + continuation.strip()
             logger.info("[TruncationGuard] Continuation appended successfully.")
 
-    # ── Citation Span Matching (Semana 1, fix P6) ──
-    # When rag_response_synthesis_v2 is active, LLM generates [N:"span"].
-    # The solve validates (fuzzy 90%) that span is on chunk N and converts
-    # for [id_doc:X . . . . . ln:L . . ID:textual_se_houver].
-    # If span doesn't marry, it marks as [NON-CRYED CITATION].
+    # ── Citation Span Matching (Week 1, fix P6) ──
+    # When rag_response_synthesis_v2 is active, the LLM generates [N:"span"].
+    # The resolver validates (fuzzy 90%) that the span is in chunk N and converts
+    # it to [id_doc:X|pag:P|ln:L] (ref: textual_id_if_any).
+    # If the span doesn't match, it still emits a valid citation and logs an issue.
     #
-    # context_data is the list of Chunks that went to LLM in the same order
-    # XML <documents>. Indexing 1-based on prompt.
+    # context_data is the list of chunks that went to the LLM in the same order
+    # as the XML <documents>. 1-based indexing in the prompt.
     if (
         isinstance(response, str)
         and bool((global_config or {}).get("addon_params", {}).get("use_synthesis_v2", False))
@@ -300,7 +300,7 @@ async def kg_query(
                 retrieval_info = {}
             retrieval_info["citation_report"] = citation_report
         except Exception as e:
-            logger.warning(f"[CitationResolver] falhou (non-fatal): {type(e).__name__}: {e}")
+            logger.warning(f"[CitationResolver] failed (non-fatal): {type(e).__name__}: {e}")
 
     # Clean response if it echoes system prompt (sanity check)
     if isinstance(response, str) and len(response) > len(sys_prompt) and sys_prompt in response:

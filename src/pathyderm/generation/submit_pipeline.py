@@ -1,32 +1,32 @@
 """
 [Slice 24] Submit Answer Pipeline — Extracted from agent_engine.py (Strangler Fig)
 
-Linear post-submit_answer validation pipeline (before break that would close the
-action loop). 5 phases, each can reinject the turn to retry, apply
-Abstention or approval
+Linear post-submit_answer validation pipeline (before the break that would close the
+action loop). 5 phases; each can reinject the turn to retry, apply
+abstention, or approve.
 
-    Phase 0 — Devil's Advocate (Programmed Devil's Lawyer)
-        Intercepta submit premature and force review. Passes on only
-        If memory hasn't fired the flag.
+    Phase 0 — Devil's Advocate (programmatic)
+        Intercepts a premature submit and forces review. Only fires
+        if memory hasn't already set the flag.
 
-    Fase 1 — Ground Truth Validation + L3 Re-routing
-        It detects contradictions with facts already discovered
-        reinjects correction message (L3 re-route).
+    Phase 1 — Ground Truth Validation + L3 Re-routing
+        Detects contradictions with facts already discovered and
+        reinjects a correction message (L3 re-route).
 
-    Fase 2 — Sanitize + Validate Citations
-        Solve evidence tokens in source_registry, detects hallucinated IDs.
+    Phase 2 — Sanitize + Validate Citations
+        Resolves evidence tokens in source_registry, detects hallucinated IDs.
 
-    Fase 3 — Violations branching:
+    Phase 3 — Violations branching:
         • iteration < max_iterations - 1 → Active Rejection (retry with reinjected error)
         • iteration==max_iterations - 1 → Active Abstention (strip tags + mark paragraphs)
         • when validation passes, set submit_answer_found = True
 
-    Fase 4 — L4 Actor-Critic + Confidence Gate
-        If critical model blocks or confidence < threshold, reverts to retry.
+    Phase 4 — L4 Actor-Critic + Confidence Gate
+        If the critic model blocks or confidence < threshold, reverts to retry.
 
-    Stage 5 — synchronize inline citations and emit the final-answer event.
+    Phase 5 — synchronize inline citations and emit the final-answer event.
 
-Contrato async generator com out-dict:
+Async generator contract with out-dict:
     out["final_answer"]: str (possibly mutated)
     out["final_citations"]: list
     out["final_confidence"]: float
@@ -79,12 +79,12 @@ async def run_submit_pipeline(
     final_confidence: float = 0.5
     submit_answer_found = False
 
-    # --- Fase 0: Devil's Advocate ---
-    # Skip to small models — turns hallucination amplifier in <2B
+    # --- Phase 0: Devil's Advocate ---
+    # Skipped for small models — it becomes a hallucination amplifier at <2B
     _est_params_b = float(global_config.get("_est_params_b", 0) or 0)
     if should_trigger_devils_advocate(memory, iteration, t_args, _est_params_b):
         agent_logger.warning(
-            f"Iteração {iteration}: Interceptando submit_answer p/ forçar revisão (Advogado do Diabo)."
+            f"Iteration {iteration}: Intercepting submit_answer to force review (Devil's Advocate)."
         )
         memory.scratchpad["_devil_advocate_triggered"] = True
         _da_result, _da_trace = build_devils_advocate_response(tc.id, iteration)
@@ -98,7 +98,7 @@ async def run_submit_pipeline(
         out["transition_reason"] = transition_reason
         return
 
-    # --- Fase 1: Ground Truth + L3 Re-routing ---
+    # --- Phase 1: Ground Truth + L3 Re-routing ---
     _l3_warnings = await run_ground_truth_validation(
         memory,
         t_args,
@@ -112,12 +112,12 @@ async def run_submit_pipeline(
     ):
         memory.scratchpad["_l3_rerouted"] = True
         _l3_result, _l3_trace = build_l3_reroute_response(tc.id, iteration, _l3_warnings)
-        agent_logger.warning("[L3 Re-routing] Contradições detectadas. Reinjetando para correção.")
+        agent_logger.warning("[L3 Re-routing] Contradictions detected. Reinjecting for correction.")
         tool_results_list.append(_l3_result)
         yield _l3_trace
         transition_reason = "l3_reroute_contradiction"
-        # Returns immediately — doesn't make sense sanitizar/validar quotes
-        # of an answer that has just been rejected by contradiction L3.
+        # Return immediately — it makes no sense to sanitize/validate citations
+        # of an answer that was just rejected for an L3 contradiction.
         out["final_answer"] = final_answer
         out["final_citations"] = final_citations
         out["final_confidence"] = final_confidence
@@ -125,7 +125,7 @@ async def run_submit_pipeline(
         out["transition_reason"] = transition_reason
         return
 
-    # --- Fase 2: Sanitize + Validate ---
+    # --- Phase 2: Sanitize + Validate ---
     final_answer = t_args.get("final_answer", t_args.get("answer", ""))
     valid_ids = collect_valid_ids(memory, messages)
 
@@ -153,12 +153,12 @@ async def run_submit_pipeline(
         iteration,
     )
 
-    # --- Fase 3: Violations branching ---
+    # --- Phase 3: Violations branching ---
     if violations:
         if iteration < max_iterations - 1:
             # Active Rejection: retry with re-injected error message
             agent_logger.warning(
-                f"Interceptado: LLM alucinou as citações: {violations}. Forçando re-tentativa."
+                f"Intercepted: LLM hallucinated citations: {violations}. Forcing retry."
             )
             log_citation_event(
                 "submit_answer_rejected_invalid_ids",
@@ -171,7 +171,7 @@ async def run_submit_pipeline(
                 "role": "tool",
                 "tool_call_id": tc.id,
                 "name": "submit_answer",
-                "content": f"<ERRO> Citação Inexistente. Você usou [E...] com IDs que NÃO EXISTEM no contexto: {violations}. Liste APENAS IDs de `<document id='X'>` exibidos nas buscas. Corrija suas marcações.",
+                "content": f"<ERROR> Nonexistent Citation. You used [E...] with IDs that DO NOT EXIST in the context: {violations}. List ONLY IDs from `<document id='X'>` shown in the searches. Fix your markers.",
             }
             tool_results_list.append(error_msg)
             yield (
@@ -181,9 +181,9 @@ async def run_submit_pipeline(
                         "step": {
                             "id": f"tool_exec_{tc.id}",
                             "type": "tool_finish",
-                            "title": f"Submissão Rejeitada (IDs inválidos: {violations})",
+                            "title": f"Submission Rejected (invalid IDs: {violations})",
                             "status": "error",
-                            "output": "O Agente está corrigindo as fontes inventadas...",
+                            "output": "The Agent is correcting the invented sources...",
                             "items": [],
                         },
                     },
@@ -193,9 +193,9 @@ async def run_submit_pipeline(
             )
             submit_answer_found = False
         else:
-            # Active Abstention: strip tags + brand affected paragraphs
+            # Active Abstention: strip tags + mark affected paragraphs
             agent_logger.warning(
-                f"Abstenção Ativa: Citações alucinadas {violations} — marcando como não verificadas."
+                f"Active Abstention: hallucinated citations {violations} — marking as unverified."
             )
             log_citation_event(
                 "submit_answer_abstained_invalid_ids",
@@ -213,10 +213,10 @@ async def run_submit_pipeline(
     else:
         submit_answer_found = True
 
-    # --- Fase 4: L4 Actor-Critic + Confidence Gate ---
-    # Cost guard: jumps L4 for quick solved queries (≤2 iters)
-    # with concrete quotes and high confidence. In this scenario the agent found
-    # direct response — 2 extra LLM calls audit would be
+    # --- Phase 4: L4 Actor-Critic + Confidence Gate ---
+    # Cost guard: skip L4 for quickly solved queries (≤2 iters)
+    # with concrete citations and high confidence. In this scenario the agent found
+    # a direct answer — 2 extra audit LLM calls would be a
     # disproportionate cost (latency + tokens) without practical gain.
     _has_inline_cites = bool(re.search(r"\[E\d+", final_answer))
     _skip_l4_trivial = (
@@ -226,8 +226,8 @@ async def run_submit_pipeline(
     )
     if _skip_l4_trivial:
         agent_logger.info(
-            f"[L4 Skip] Query resolvida em {iteration} iter(s) com citações e "
-            f"confidence >= 0.80 — pulando Actor-Critic (custo desproporcional)."
+            f"[L4 Skip] Query solved in {iteration} iter(s) with citations and "
+            f"confidence >= 0.80 — skipping Actor-Critic (disproportionate cost)."
         )
 
     if submit_answer_found and not _skip_l4_trivial:
@@ -262,7 +262,7 @@ async def run_submit_pipeline(
                 tool_results_list.append(_conf_result)
                 submit_answer_found = False
 
-    # --- Fase 5: Aprovado — sync inline citations + yield final trace ---
+    # --- Phase 5: Approved — sync inline citations + yield final trace ---
     if submit_answer_found:
         final_citations, final_confidence = sync_inline_citations(
             final_answer,
@@ -289,7 +289,7 @@ async def run_submit_pipeline(
                     "step": {
                         "id": f"tool_exec_{tc.id}",
                         "type": "tool_finish",
-                        "title": f"Resposta final encontrada (Confiança: {final_confidence})",
+                        "title": f"Final answer found (Confidence: {final_confidence})",
                         "status": "completed",
                         "items": [],
                     },

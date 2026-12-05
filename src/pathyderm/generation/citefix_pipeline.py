@@ -1,27 +1,27 @@
 """
 [Slice 35] CiteFix Pipeline — Extracted from post_loop.py (Strangler Fig)
 
-Complete validation and injection of citations in the final response,
-executed after agent action loop. Three layers cascade:
+Complete validation and injection of citations in the final answer,
+executed after the agent action loop. Three layers in cascade:
 
     1. CiteFix v2 (validate_and_fix_citations)
        - Normalize grouped citations (expand [id_doc:A,B,C])
        - Inject [id_doc:X] in bare Table IDs when possible
-       - Rodar validator principal (corrections + metrics)
-       - Emit NDJSON citation_fix com diff
-       - Avaliar recall e abstention_count
+       - Run the main validator (corrections + metrics)
+       - Emit NDJSON citation_fix with diff
+       - Evaluate recall and abstention_count
 
-    2. RAGFlow Deterministic Injection (quando recall < 0.5)
-       - Detect citation abuse (multiple citations → even id_doc)
-       - Rodar insert_citations_by_similarity (token similarity, zero LLM)
-       - If acceptable, dispense LLM fallback
+    2. RAGFlow Deterministic Injection (when recall < 0.5)
+       - Detect citation abuse (multiple citations → same id_doc)
+       - Run insert_citations_by_similarity (token similarity, zero LLM)
+       - If acceptable, skip the LLM fallback
 
-    3. LLM Fallback (when RAGFlow didn't solve either)
-       - Mount prompt with sources + answer without quotes
-       - Chama ctx.client com timeout=20s
+    3. LLM Fallback (when RAGFlow didn't solve it either)
+       - Build a prompt with sources + the answer without citations
+       - Call ctx.client with timeout=20s
        - If successful, run validate_and_fix_citations again (post-inject)
 
-O caller (post_loop.execute_post_loop) recebe via out-dict:
+The caller (post_loop.execute_post_loop) receives via the out-dict:
     out["final_answer"]: str (possibly rewritten)
     out["corrections"]: bool (True when some layer issued citation_fix)
 """
@@ -44,13 +44,13 @@ async def run_citefix_pipeline(
     corrections: bool,
     out: dict,
 ) -> AsyncGenerator[str, None]:
-    """Executa CiteFix v2 + RAGFlow + LLM fallback. Yields NDJSON traces.
+    """Run CiteFix v2 + RAGFlow + LLM fallback. Yields NDJSON traces.
 
     Returns via `out`: {"final_answer": str, "corrections": bool}
     """
     try:
         from pathyderm.generation.citation_validator import (
-            apply_abstention,  # noqa: F401  # Preservado para paridade com legado
+            apply_abstention,  # noqa: F401  # Kept for parity with legacy
             validate_and_fix_citations,
         )
 
@@ -61,9 +61,9 @@ async def run_citefix_pipeline(
                     "step": {
                         "id": "citefix_start",
                         "type": "reasoning",
-                        "title": "Validando integridade das fontes...",
+                        "title": "Validating source integrity...",
                         "status": "in_progress",
-                        "items": ["Auditando citações para garantir ausência de alucinações."],
+                        "items": ["Auditing citations to ensure there are no hallucinations."],
                     },
                 },
                 ensure_ascii=False,
@@ -98,14 +98,14 @@ async def run_citefix_pipeline(
 
             final_answer = re.sub(r"\|\s*(\d{2,6})\s*\|", _inject_table_citations, final_answer)
             agent_logger.info(
-                f"[TableCite] Post-processing de IDs bare em tabelas concluído "
-                f"({len(_known_ids)} IDs conhecidos) ANTES da validação"
+                f"[TableCite] Post-processing of bare IDs in tables completed "
+                f"({len(_known_ids)} known IDs) BEFORE validation"
             )
 
         _citefix_t = ctx._ae_time.time()
         _sp_citefix = ctx._prof_start(
             "CiteFix Validation",
-            "Pós-Processamento",
+            "Post-Processing",
             "citefix",
             f"answer_len={len(final_answer)}, sources={len(real_context)}",
         )
@@ -133,11 +133,11 @@ async def run_citefix_pipeline(
 
         if cf_corrections or text_was_changed:
             agent_logger.info(
-                f"[⏱ CiteFix] {len(cf_corrections)} correções em {ctx._ae_time.time() - _citefix_t:.2f}s, recall={metrics.get('recall', 'N/A')}"
+                f"[⏱ CiteFix] {len(cf_corrections)} corrections in {ctx._ae_time.time() - _citefix_t:.2f}s, recall={metrics.get('recall', 'N/A')}"
             )
         else:
             agent_logger.info(
-                f"[⏱ CiteFix] 0 correções em {ctx._ae_time.time() - _citefix_t:.2f}s, recall={metrics.get('recall', 'N/A')}"
+                f"[⏱ CiteFix] 0 corrections in {ctx._ae_time.time() - _citefix_t:.2f}s, recall={metrics.get('recall', 'N/A')}"
             )
 
         yield (
@@ -147,9 +147,9 @@ async def run_citefix_pipeline(
                     "step": {
                         "id": "citefix_start",
                         "type": "reasoning",
-                        "title": "Citações validadas com sucesso"
+                        "title": "Citations validated successfully"
                         if not cf_corrections
-                        else f"Aplicadas {len(cf_corrections)} correções vitais",
+                        else f"Applied {len(cf_corrections)} vital corrections",
                         "status": "completed",
                         "items": [],
                     },
@@ -175,7 +175,7 @@ async def run_citefix_pipeline(
 
         if metrics.get("abstention_count", 0) > 0:
             agent_logger.warning(
-                f"CiteFix Abstention: {metrics.get('abstention_count')} parágrafos sem suporte de citação"
+                f"CiteFix Abstention: {metrics.get('abstention_count')} paragraphs without citation support"
             )
 
         if metrics.get("recall", 1.0) < 0.5:
@@ -210,9 +210,9 @@ async def run_citefix_pipeline(
                         )
                         if _monotonic_abuse:
                             agent_logger.warning(
-                                f"[Citation Abuse] Todas as {len(_all_cited_ids)} citações apontam "
-                                f"para o mesmo id_doc:{_unique_cited.pop()}. "
-                                f"Forçando re-injection com {len(memory.source_registry)} sources."
+                                f"[Citation Abuse] All {len(_all_cited_ids)} citations point "
+                                f"to the same id_doc:{_unique_cited.pop()}. "
+                                f"Forcing re-injection with {len(memory.source_registry)} sources."
                             )
                             if ctx.log_citation_event:
                                 ctx.log_citation_event(
@@ -234,7 +234,7 @@ async def run_citefix_pipeline(
                         )
                         if not memory.source_registry:
                             agent_logger.warning(
-                                "[RAGFlow Injection] source_registry vazio. Não é possível injetar citações."
+                                "[RAGFlow Injection] source_registry empty. Cannot inject citations."
                             )
                             _ragflow_skipped_llm = False
                         elif _ragflow_recall < 0.5 or _monotonic_abuse:
@@ -245,10 +245,10 @@ async def run_citefix_pipeline(
                                         "step": {
                                             "id": "citation_injection",
                                             "type": "reasoning",
-                                            "title": "Inserindo referências na resposta...",
+                                            "title": "Inserting references into the answer...",
                                             "status": "in_progress",
                                             "items": [
-                                                "O agente esqueceu de citar as fontes. Corrigindo automaticamente..."
+                                                "The agent forgot to cite the sources. Correcting automatically..."
                                             ],
                                         },
                                     },
@@ -258,7 +258,7 @@ async def run_citefix_pipeline(
                             )
                             agent_logger.info(
                                 f"[RAGFlow Injection] recall={_ragflow_recall:.2f}, "
-                                f"tentando injection determinística com {len(memory.source_registry)} sources..."
+                                f"attempting deterministic injection with {len(memory.source_registry)} sources..."
                             )
                             _injected_answer, _inject_count = insert_citations_by_similarity(
                                 final_answer, memory.source_registry
@@ -266,15 +266,15 @@ async def run_citefix_pipeline(
                             if _inject_count > 0:
                                 final_answer = _injected_answer
                                 agent_logger.info(
-                                    f"[RAGFlow Injection] Sucesso: {_inject_count} citações "
-                                    f"injetadas deterministicamente (zero custo LLM)."
+                                    f"[RAGFlow Injection] Success: {_inject_count} citations "
+                                    f"injected deterministically (zero LLM cost)."
                                 )
                                 _new_recall = compute_citation_recall(
                                     final_answer, memory.source_registry
                                 )
                                 agent_logger.info(
                                     f"[RAGFlow Injection] recall={_new_recall:.2f} — "
-                                    f"dispensando fallback LLM (RAGFlow é suficiente)."
+                                    f"skipping LLM fallback (RAGFlow is sufficient)."
                                 )
                                 _ragflow_skipped_llm = True
                                 corrections = True
@@ -302,10 +302,10 @@ async def run_citefix_pipeline(
                                             "step": {
                                                 "id": "citation_injection",
                                                 "type": "reasoning",
-                                                "title": f"Referências inseridas ({_inject_count} citações)",
+                                                "title": f"References inserted ({_inject_count} citations)",
                                                 "status": "completed",
                                                 "items": [
-                                                    "Citações inseridas deterministicamente (RAGFlow)."
+                                                    "Citations inserted deterministically (RAGFlow)."
                                                 ],
                                             },
                                         },
@@ -315,8 +315,8 @@ async def run_citefix_pipeline(
                                 )
                         else:
                             agent_logger.info(
-                                f"[RAGFlow Injection] sentence recall já é {_ragflow_recall:.2f} (>= 0.5). "
-                                f"Dispensando fallback LLM."
+                                f"[RAGFlow Injection] sentence recall is already {_ragflow_recall:.2f} (>= 0.5). "
+                                f"Skipping LLM fallback."
                             )
                             _ragflow_skipped_llm = True
                             yield (
@@ -340,17 +340,17 @@ async def run_citefix_pipeline(
                         agent_logger.debug(f"[RAGFlow Injection] Fallback failed: {_ragflow_err}")
 
                     if _ragflow_skipped_llm:
-                        agent_logger.info("[RAGFlow Injection] Dispensou fallback LLM.")
+                        agent_logger.info("[RAGFlow Injection] Skipped LLM fallback.")
                     else:
                         agent_logger.info(
-                            "[⏱ CitationInjection] RAGFlow insuficiente, iniciando fallback LLM..."
+                            "[⏱ CitationInjection] RAGFlow insufficient, starting LLM fallback..."
                         )
 
-                    # Small-model guard: LLM quote injection is expensive for models
-                    # ≤2B (20s of timeout typically bursts — the model or responds
-                    # in <3s or never). Better accept unquoted response
-                    # than delay the final stream in 20s
-                    # Fallback is still useful.
+                    # Small-model guard: LLM citation injection is expensive for models
+                    # ≤2B (the 20s timeout is typically blown — the model either responds
+                    # in <3s or never). Better to accept an uncited answer
+                    # than delay the final stream by 20s.
+                    # For larger models the fallback is still useful.
                     _est_params_b = float(
                         (ctx.global_config.get("advanced_config") or {}).get("_est_params_b")
                         or ctx.global_config.get("_est_params_b", 0)
@@ -358,8 +358,8 @@ async def run_citefix_pipeline(
                     )
                     if not _ragflow_skipped_llm and 0 < _est_params_b < 2:
                         agent_logger.info(
-                            f"[CitationInjection] Skipping LLM fallback (modelo pequeno: "
-                            f"~{_est_params_b}B, timeout de 20s seria desperdício)."
+                            f"[CitationInjection] Skipping LLM fallback (small model: "
+                            f"~{_est_params_b}B, a 20s timeout would be wasted)."
                         )
                         _ragflow_skipped_llm = True
 
@@ -379,30 +379,30 @@ async def run_citefix_pipeline(
                             )
                         sources_block = "\n".join(sources_summary_parts)
 
-                        citation_prompt = f"""Você recebeu uma resposta que foi gerada sem citações. Sua tarefa é REESCREVER essa resposta adicionando as marcações de citação [E...] nos locais corretos do texto.
+                        citation_prompt = f"""You received an answer that was generated without citations. Your task is to REWRITE this answer adding the citation markers [E...] in the correct places in the text.
 
-REGRAS:
-1. NÃO altere o conteúdo ou significado da resposta. Apenas ADICIONE as marcações.
-2. Coloque a citação no formato [EX], onde X é o ID, etc. no final de cada frase ou parágrafo que corresponda a informações de uma fonte.
-3. Se a tag <source> tem id="0", você escreve [E0]. Se tem id="12", você escreve [E12].
-4. Se uma afirmação não corresponder a nenhuma fonte, deixe-a sem citação.
-5. Retorne APENAS o texto reescrito com as citações, sem explicações.
+RULES:
+1. DO NOT change the content or meaning of the answer. Only ADD the markers.
+2. Place the citation in the format [EX], where X is the ID, etc. at the end of each sentence or paragraph that corresponds to information from a source.
+3. If the <source> tag has id="0", you write [E0]. If it has id="12", you write [E12].
+4. If a statement does not correspond to any source, leave it without a citation.
+5. Return ONLY the rewritten text with the citations, without explanations.
 
-## Resposta original (sem citações):
+## Original answer (without citations):
 {final_answer}
 
-## Fontes disponíveis:
+## Available sources:
 {sources_block}
 
-## Resposta reescrita (com citações [EX], onde X é o ID):"""
+## Rewritten answer (with citations [EX], where X is the ID):"""
 
                         _sp_inject = ctx._prof_start(
                             "Citation Injection LLM",
-                            "Pós-Processamento",
+                            "Post-Processing",
                             "citation_inject_llm",
                             f"answer_len={len(final_answer)}",
                         )
-                        _sp_inject["system_prompt"] = "Auditor de citações (adicionar [E0])"[:200]
+                        _sp_inject["system_prompt"] = "Citation auditor (add [E0])"[:200]
                         _sp_inject["user_prompt"] = citation_prompt[:500]
 
                         try:
@@ -411,7 +411,7 @@ REGRAS:
                                     messages=[
                                         {
                                             "role": "system",
-                                            "content": "Você é um auditor de citações. Sua única função é adicionar marcações [EX], onde X é o ID no texto recebido, baseando-se nas fontes fornecidas. Nunca altere o conteúdo.",
+                                            "content": "You are a citation auditor. Your only job is to add [EX] markers, where X is the ID, to the received text, based on the provided sources. Never change the content.",
                                         },
                                         {
                                             "role": "user",
@@ -424,7 +424,7 @@ REGRAS:
                             )
                         except TimeoutError:
                             agent_logger.warning(
-                                "[CitationInjection] LLM TIMEOUT após 20s — mantendo resposta como está."
+                                "[CitationInjection] LLM TIMEOUT after 20s — keeping the answer as is."
                             )
                             inject_response = None
 
@@ -444,7 +444,7 @@ REGRAS:
                                 )
                             fallback_corrections = [{"status": "injected"}]
                             agent_logger.info(
-                                f"[⏱ CitationInjection] Sucesso em {ctx._ae_time.time() - _cite_inject_t:.2f}s! Resposta reescrita com referências."
+                                f"[⏱ CitationInjection] Success in {ctx._ae_time.time() - _cite_inject_t:.2f}s! Answer rewritten with references."
                             )
                             (
                                 fixed_answer2,
@@ -454,12 +454,12 @@ REGRAS:
                             final_answer = fixed_answer2
                             if corrections2:
                                 agent_logger.info(
-                                    f"CiteFix (pós-inject): {len(corrections2)} correções adicionais."
+                                    f"CiteFix (post-inject): {len(corrections2)} additional corrections."
                                 )
                                 fallback_corrections = corrections2
                         else:
                             agent_logger.warning(
-                                "Fallback LLM não inseriu citações. Mantendo resposta sem footer mecânico."
+                                "LLM fallback did not insert citations. Keeping answer without mechanical footer."
                             )
                             fallback_corrections = [{"status": "inject_failed_no_footer"}]
 
@@ -483,9 +483,9 @@ REGRAS:
                                     "step": {
                                         "id": "citation_injection",
                                         "type": "reasoning",
-                                        "title": "Referências inseridas com sucesso",
+                                        "title": "References inserted successfully",
                                         "status": "completed",
-                                        "items": ["Citações adicionadas à resposta."],
+                                        "items": ["Citations added to the answer."],
                                     },
                                 },
                                 ensure_ascii=False,
@@ -495,11 +495,11 @@ REGRAS:
 
                 except Exception as inject_err:
                     agent_logger.warning(
-                        f"Fallback LLM de citações falhou: {inject_err}. Mantendo resposta sem footer mecânico."
+                        f"Citation LLM fallback failed: {inject_err}. Keeping answer without mechanical footer."
                     )
 
     except Exception as e:
-        agent_logger.warning(f"Erro no CiteFix (Agent Mode): {e}")
+        agent_logger.warning(f"CiteFix error (Agent Mode): {e}")
 
     out["final_answer"] = final_answer
     out["corrections"] = corrections

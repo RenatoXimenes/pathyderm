@@ -71,10 +71,10 @@ async def resolve(request: LLMRequest) -> tuple[str, str, Any]:
         return provider, model, client
 
     raise ValueError(
-        f"Não consegui resolver model para role={request.role!r}. "
-        f"Setting esperada: {request.setting_used!r}. "
-        f"Verifique user_settings, advanced_config ou env {env_key}. "
-        f"PathPath: SEM fallback silencioso (decision in docs/architecture.md)."
+        f"Could not resolve model for role={request.role!r}. "
+        f"Expected setting: {request.setting_used!r}. "
+        f"Check user_settings, advanced_config or env {env_key}. "
+        f"PathPath: NO silent fallback (decision in docs/architecture.md)."
     )
 
 
@@ -82,7 +82,7 @@ def _parse_provider_model(raw: str) -> tuple[str, str]:
     """Parse 'provider:model' (ex: 'openai:gpt-4o-mini')."""
     if ":" not in raw:
         raise ValueError(
-            f"Formato esperado 'provider:model', recebi {raw!r}. "
+            f"Expected format 'provider:model', got {raw!r}. "
             "Ex: 'openai:gpt-4o-mini', 'gemini:gemini-2.5-flash'."
         )
     provider, model = raw.split(":", 1)
@@ -112,4 +112,4 @@ async def _get_client(provider: str) -> Any:
 
         return get_client()
     else:
-        raise ValueError(f"Provider desconhecido: {provider!r}")
+        raise ValueError(f"Unknown provider: {provider!r}")

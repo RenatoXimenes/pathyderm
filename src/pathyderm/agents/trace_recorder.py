@@ -4,11 +4,11 @@
 Context: the legacy (legacy_v1/query/agent_engine.py:7265-7447) used a wrapper
 `agent_query_stream` that intercepted each NDJSON chunk, enriched with timing
 and tokens, accumulated in `execution_trace`, and finally inserted a `AgentTrace`
-in the bank (in separate thread). Slices extracted the loop but this wrapper
+in the database (in a separate thread). Slices extracted the loop but this wrapper
 trace was NOT migrated — result: table `agent_traces` was empty.
 
-This module restores behavior as enveloping layer over
-`agent_query_stream` — the caller (stream.py) involves the original stream:
+This module restores the behavior as a wrapping layer over
+`agent_query_stream` — the caller (stream.py) wraps the original stream:
 
     async for chunk in record_agent_trace(
         agent_query_stream(...),
@@ -55,7 +55,7 @@ def _get_lgit_commit() -> str | None:
         )
         return res.stdout.strip()
     except Exception as _e:
-        logger.debug(f"[_get_lgit_commit] Falha ao ler .git_llm: {_e}")
+        logger.debug(f"[_get_lgit_commit] Failed to read .git_llm: {_e}")
         return None
 
 
@@ -74,7 +74,7 @@ def _build_token_summary_entry(
         "title": (
             f"Total: {total} tokens "
             f"(in:{total_prompt} out:{total_completion}) "
-            f"em {llm_calls} chamada(s) LLM"
+            f"in {llm_calls} LLM call(s)"
         ),
         "tokens_prompt": total_prompt,
         "tokens_completion": total_completion,
@@ -94,7 +94,7 @@ def _save_trace_to_db(
     final_answer: str,
     total_duration_ms: int,
 ) -> None:
-    """Insert no AgentTrace + prune lazy de traces antigos. Best-effort."""
+    """Insert into AgentTrace + lazy prune of old traces. Best-effort."""
     try:
         from pathyderm.db.orm import AgentTrace, SessionLocal, prune_agent_traces
 
@@ -238,7 +238,7 @@ async def record_agent_trace(
                 continue
             execution_trace.append(enriched)
 
-            # Acumula tokens por chamada LLM (loop principal + workers).
+            # Accumulate tokens per LLM call (main loop + workers).
             if enriched.get("step_type") == "llm_call":
                 _p = enriched.get("tokens_prompt") or 0
                 _c = enriched.get("tokens_completion") or 0
@@ -249,8 +249,8 @@ async def record_agent_trace(
 
             # Final_answer update:
             # - citation_fix → replaces (is full re-written version)
-            # - token (ANTES de citation_fix) → concat delta
-            # - token (APOS citation_fix) → ignore (already definitive text)
+            # - token (BEFORE citation_fix) → concat delta
+            # - token (AFTER citation_fix) → ignore (already definitive text)
             if enriched.get("type") == "citation_fix":
                 try:
                     event = json.loads(chunk.strip())

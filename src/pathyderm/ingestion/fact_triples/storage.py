@@ -1,8 +1,8 @@
 """
-Insert + search de fact-triples no Postgres (pgvector).
+Insert + search of fact-triples in Postgres (pgvector).
 
 Follows the same pattern as chunk_embeddings / node_embeddings (embedding: vector
-without fixed dim, model_name: text to unambiguate between models).
+without fixed dim, model_name: text to disambiguate between models).
 
 Functions:
     index_fact_triples(triples, namespace, source_id, doc_id, embedding_func)
@@ -115,12 +115,12 @@ async def search_fact_triples(
     top_k: int = 5,
     min_score: float = 0.45,
 ) -> list[dict]:
-    """Triple search for vector similarity + fast-path by subject_norm.
+    """Triple search by vector similarity + fast-path by subject_norm.
 
-    Duas camadas combinadas:
+    Two combined layers:
     1. FAST-PATH: if the query contains a "possible name" (token capitalised ≥3
        chars), makes direct lookup by subject_norm. Hits count as score=1.0.
-    2. VECTOR: top-K por cosine similarity.
+    2. VECTOR: top-K by cosine similarity.
 
     Dedup by (subject, predicate, object). Return list[dict] with:
         { subject, predicate, object, source_id, doc_id, score, match_type }
@@ -161,7 +161,7 @@ async def search_fact_triples(
                         }
                     )
 
-    # ── Camada 2: vector similarity ──
+    # ── Layer 2: vector similarity ──
     vector_results: list[dict] = []
     try:
         q_emb = await embedding_func([query])
@@ -203,7 +203,7 @@ async def search_fact_triples(
     except Exception as e:
         logger.warning(f"[FactTriples] vector search failed: {e}")
 
-    # Merge + dedup por (subject, predicate, object)
+    # Merge + dedup by (subject, predicate, object)
     seen: set[tuple[str, str, str]] = set()
     merged: list[dict] = []
     for r in fast_results + vector_results:

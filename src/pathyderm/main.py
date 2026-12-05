@@ -52,7 +52,7 @@ from pathyderm.api.features.prompts.routes import router as prompts_router
 from pathyderm.api.features.users.routes import router as users_router
 from pathyderm.api.middleware import TraceIdMiddleware
 
-# === Pathyderm v5: nova arquitetura LLM audit + observability ===
+# === Pathyderm v5: new LLM audit + observability architecture ===
 from pathyderm.api.routers.audit import router as llm_calls_audit_router
 from pathyderm.db.session import SessionLocal, get_engine
 from pathyderm.llm.audit import start_audit_worker, stop_audit_worker

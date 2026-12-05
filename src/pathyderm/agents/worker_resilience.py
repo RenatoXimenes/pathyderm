@@ -28,12 +28,12 @@ from typing import Any
 agent_logger = logging.getLogger("PathRAG_Agent")
 
 
-# Threshold agnostic to language: outputs <80 chars are treated as "without
-# The list of previous PT-BR phrases ("no document",
-# "do not encounter") was blind to "no results found" in EN and other languages.
+# Language-agnostic threshold: outputs <80 chars are treated as "no
+# result". The previous list of PT-BR phrases ("nenhum documento",
+# "não encontrei") was blind to "no results found" in EN and other languages.
 # 80 chars is enough to capture any "empty-ish" response
 # (short error messages, `[]` replies, "no matches" etc.) without
-# need to enumerate sentences per language.
+# needing to enumerate phrases per language.
 _EMPTY_RESULT_THRESHOLD_CHARS = 80
 
 
@@ -57,8 +57,8 @@ def detect_and_block_doom_loop(
         fp = hashlib.md5(f"{tc.function.name}:{tc.function.arguments}".encode()).hexdigest()
         if fp in tool_call_fingerprints:
             agent_logger.warning(
-                f"[Doom Loop] Chamada IDÊNTICA detectada: {tc.function.name}"
-                f"({tc.function.arguments[:80]}) — bloqueando"
+                f"[Doom Loop] IDENTICAL call detected: {tc.function.name}"
+                f"({tc.function.arguments[:80]}) — blocking"
             )
             doom_blocked_ids.add(tc.id)
         tool_call_fingerprints.append(fp)
@@ -74,8 +74,8 @@ def detect_and_block_doom_loop(
                     "tool_call_id": tc.id,
                     "name": tc.function.name,
                     "content": (
-                        f"⛔ BLOQUEADO: Você já chamou {tc.function.name} com estes mesmos "
-                        f"argumentos antes. Use uma ferramenta DIFERENTE ou argumentos DIFERENTES."
+                        f"⛔ BLOCKED: You already called {tc.function.name} with these same "
+                        f"arguments before. Use a DIFFERENT tool or DIFFERENT arguments."
                     ),
                 }
             )
@@ -85,7 +85,7 @@ def detect_and_block_doom_loop(
     if msg_w.tool_calls:
         return False  # some survived; follow normal execution
 
-    agent_logger.info("[Doom Loop] Todas as tool calls bloqueadas — injetando nudge")
+    agent_logger.info("[Doom Loop] All tool calls blocked — injecting nudge")
     alt_tools = [
         t["function"]["name"] for t in worker_schema if t["function"]["name"] != "submit_worker"
     ]
@@ -93,9 +93,9 @@ def detect_and_block_doom_loop(
         {
             "role": "user",
             "content": (
-                f"⚠️ SISTEMA: Todas as suas chamadas foram bloqueadas por REPETIÇÃO EXATA. "
-                f"Mude de ferramenta ou argumentos. Disponíveis: {', '.join(alt_tools)}. "
-                f"Se já tem dados suficientes, chame submit_worker."
+                f"⚠️ SYSTEM: All your calls were blocked for EXACT REPETITION. "
+                f"Change tool or arguments. Available: {', '.join(alt_tools)}. "
+                f"If you already have enough data, call submit_worker."
             ),
         }
     )
@@ -110,16 +110,16 @@ def apply_recovery_nudge(
     pruned_tools: set,
     tool_findings: list,
 ) -> None:
-    """After gather, adjust schema/nudges based on the sucesso/falha of each tool.
+    """After gather, adjust schema/nudges based on the success/failure of each tool.
 
-    - ≥2 empty consecutivos: injeta Recovery Nudge.
-    - ≥3 empty: removes the `worker_schema` (prune) tool.
-    - Non-empty: reset counter and store in `tool_findings` (used at the end hint).
+    - ≥2 consecutive empty: injects Recovery Nudge.
+    - ≥3 empty: removes the tool from `worker_schema` (prune).
+    - Non-empty: reset counter and store in `tool_findings` (used in the final hint).
     """
-    # Status structured by tool: updated counter and running when
-    # required. Final Nudge Just REPORTs the objective state (counters,
-    # removed tools, tools still available) — the worker decides what
-    # Do not prescribe "Change tool" in English.
+    # Structured status per tool: counter updated and pruning when
+    # required. The final Nudge just REPORTS the objective state (counters,
+    # removed tools, tools still available) — the worker decides what to do.
+    # Do not prescribe "Change tool" in a specific language.
     pruned_now: list[str] = []
 
     for tc, fn, out in gathered:
@@ -135,8 +135,8 @@ def apply_recovery_nudge(
                 pruned_tools.add(fn)
                 pruned_now.append(fn)
                 agent_logger.info(
-                    f"[Worker Prune] {fn} removido após "
-                    f"{tool_empty_counts[fn]} outputs vazios consecutivos"
+                    f"[Worker Prune] {fn} removed after "
+                    f"{tool_empty_counts[fn]} consecutive empty outputs"
                 )
         else:
             tool_empty_counts[fn] = 0

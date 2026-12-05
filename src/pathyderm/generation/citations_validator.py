@@ -1,13 +1,13 @@
 """
-Citation validator v2 — valid [E0]/[E1] vs evidence pack via dispatcher.
+Citation validator v2 — validates [E0]/[E1] vs the evidence pack via the dispatcher.
 
-Substitui `pathrag.core.engine.query.citation_validator` (legado, 376 linhas)
-e `pathrag.core.engine.orchestrator.citefix_pipeline` (legado, 484 linhas).
+Replaces `pathrag.core.engine.query.citation_validator` (legacy, 376 lines)
+and `pathrag.core.engine.orchestrator.citefix_pipeline` (legacy, 484 lines).
 
-Ensures that all [Hey] in the text of the answer:
+Ensures that every [Ei] in the answer text:
 1. Exists in the evidence pack
-2. Font content actually supports quoted snippet (LLM-as-judge)
-3. No hallucination of quote or number out of range
+2. The source content actually supports the cited snippet (LLM-as-judge)
+3. No hallucinated citation or out-of-range number
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def extract_citation_labels(text: str) -> list[str]:
 def validate_citation_existence(
     text: str, evidence_pack: list[SourceSpan]
 ) -> tuple[list[str], list[str]]:
-    """Syntactic Validation: Each [Hey] points to the valid pack index?
+    """Syntactic validation: does each [Ei] point to a valid pack index?
 
     Returns:
         (valid_labels, invalid_labels) — labels present in the text.
@@ -87,8 +87,8 @@ Answer text:
 
 Return JSON:
 {{
-  "supported": ["E0", "E1"],     // labels que SÃO sustentadas pelo evidence
-  "unsupported": ["E2"],         // labels que aparecem mas não são sustentadas
+  "supported": ["E0", "E1"],     // labels that ARE supported by the evidence
+  "unsupported": ["E2"],         // labels that appear but are not supported
   "issues": ["short reason for E2 if applicable"]
 }}
 """
@@ -109,13 +109,13 @@ async def validate_citations(
     trace_id: str | None = None,
     use_llm_judge: bool = True,
 ) -> ValidationResult:
-    """Validate quotes [Ei] in answer_text against evidence_pack.
+    """Validate citations [Ei] in answer_text against evidence_pack.
 
     Args:
         answer_text: response text generated
         evidence_pack: list of SourceSpan (in the order [E0], [E1], ...)
-        trace_id: rastreabilidade
-        use_llm_judge: if True, validates semantically via LLM (caro);
+        trace_id: traceability
+        use_llm_judge: if True, validates semantically via LLM (expensive);
                        if False, only syntactic validation (range index)
 
     Returns:
@@ -126,7 +126,7 @@ async def validate_citations(
     issues: list[str] = []
     for label in invalid_labels:
         issues.append(
-            f"{label}: índice fora do evidence pack (pack tem {len(evidence_pack)} itens)"
+            f"{label}: index out of the evidence pack (pack has {len(evidence_pack)} items)"
         )
 
     # Resolve Citation objects for valid labels

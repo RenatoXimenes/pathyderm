@@ -1,16 +1,16 @@
 # Adapted from BUPT-GAMMA/PathRAG (MIT License).
 # See THIRD_PARTY_NOTICES.md for the upstream copyright and permission notice.
 """
-NaiveRagPipeline — RAG simple vector (no KG, no agent, no rerank).
+NaiveRagPipeline — simple vector RAG (no KG, no agent, no rerank).
 
 Simplest pipeline possible to demonstrate Pipeline end-to-end contract:
-1. Recupera top-K chunks via retriever injetado
+1. Retrieves top-K chunks via the injected retriever
 2. Synthesize the answer with `pathyderm.generation.synthesis.synthesize_answer`
    (which internally passes through `pathyderm.llm.dispatch`)
 3. Issue events in sequence according to contract
 
-DO NOT rerank, query decomposition, agent, semantic validation
-Cost-effective, etc. Use PathRagPipeline or ExtractivePipeline for this.
+DOES NOT do rerank, query decomposition, agent, semantic validation,
+etc. Use PathRagPipeline or ExtractivePipeline for this.
 
 ## Retriever injection
 
@@ -26,7 +26,7 @@ context.resources["retriever"] = my_retriever
 
 Reasons:
 - Testability (mock retriever without DB)
-- Decoupling do storage backend (vector_search atual vs futuro)
+- Decoupling from the storage backend (current vector_search vs future)
 - Can plug reranker between retriever and synthesis without changing pipeline
 
 In production, API builds the retriever from the `rag` LightRAG instance
@@ -72,9 +72,9 @@ class Retriever(Protocol):
 # Pipeline
 # ---------------------------------------------------------------------------
 class NaiveRagPipeline:
-    """RAG minimum vector, no KG, no rerank, no agent.
+    """Minimal vector RAG, no KG, no rerank, no agent.
 
-    Fluxo:
+    Flow:
         Started → Thinking(retrieve) → Retrieved → Thinking(synth) →
         Evidence → Final (or Error at any point)
     """
@@ -97,7 +97,7 @@ class NaiveRagPipeline:
         if retriever is None:
             yield Error(
                 message=(
-                    "NaiveRagPipeline: contexto sem retriever. Inject via "
+                    "NaiveRagPipeline: context has no retriever. Inject via "
                     "context.resources['retriever'] = async (query, top_k) -> "
                     "list[RetrievedChunk]."
                 ),
@@ -110,7 +110,7 @@ class NaiveRagPipeline:
             step={
                 "id": "naive_retrieve",
                 "type": "reasoning",
-                "title": "Recuperando documentos",
+                "title": "Retrieving documents",
                 "status": "in_progress",
                 "items": [f"top_k={config.top_k_retrieve}"],
             }
@@ -129,7 +129,7 @@ class NaiveRagPipeline:
 
         if not chunks:
             yield Error(
-                message="Nenhum chunk relevante encontrado pra responder a query.",
+                message="No relevant chunk found to answer the query.",
                 code=err_codes.VALIDATION_NO_EVIDENCE,
             )
             return
@@ -139,7 +139,7 @@ class NaiveRagPipeline:
             step={
                 "id": "naive_retrieve",
                 "type": "reasoning",
-                "title": "Recuperando documentos",
+                "title": "Retrieving documents",
                 "status": "completed",
                 "items": [f"{len(chunks)} chunks"],
             }
@@ -156,9 +156,9 @@ class NaiveRagPipeline:
             step={
                 "id": "naive_synth",
                 "type": "reasoning",
-                "title": "Sintetizando resposta",
+                "title": "Synthesizing answer",
                 "status": "in_progress",
-                "items": [f"{len(synthesis_chunks)} chunks no evidence pack"],
+                "items": [f"{len(synthesis_chunks)} chunks in evidence pack"],
             }
         )
 
@@ -194,7 +194,7 @@ class NaiveRagPipeline:
             step={
                 "id": "naive_synth",
                 "type": "reasoning",
-                "title": "Sintetizando resposta",
+                "title": "Synthesizing answer",
                 "status": "completed",
                 "items": [
                     f"{len(answer.text)} chars",

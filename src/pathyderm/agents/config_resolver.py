@@ -180,8 +180,8 @@ class ConfigResolver:
 
         if not self.api_key_val:
             self.agent_logger.warning(
-                f"[ProviderSetup] API key não encontrada nas Settings para provider '{self.provider}'. "
-                f"Configure em http://localhost:3000/settings"
+                f"[ProviderSetup] API key not found in Settings for provider '{self.provider}'. "
+                f"Configure it at http://localhost:3000/settings"
             )
 
         if not self.base_url_val:
@@ -242,8 +242,8 @@ class ConfigResolver:
 
         if not _ak:
             self.agent_logger.warning(
-                f"[WorkerConfig] API key não encontrada nas Settings para provider '{pvd}'. "
-                f"Configure em http://localhost:3000/settings"
+                f"[WorkerConfig] API key not found in Settings for provider '{pvd}'. "
+                f"Configure it at http://localhost:3000/settings"
             )
 
         _provider_base_urls = {
@@ -263,8 +263,8 @@ class ConfigResolver:
             if mdl in ("custom-model", "custom"):
                 mdl = self.model_name
                 # Deduplicate log: first resolution only (model_str, mdl, _base)
-                # by solution instance. Reduces noise — before log
-                # once by LLM call (~20x/sessão identical).
+                # per resolver instance. Reduces noise — previously it logged
+                # once per LLM call (~20x/session identical).
                 if not hasattr(self, "_logged_custom_resolutions"):
                     self._logged_custom_resolutions = set()
                 _key = (model_str, mdl, _base)
@@ -305,7 +305,7 @@ class ConfigResolver:
         if _prof_start:
             _sp_fast = _prof_start(
                 f"LLM Fast ({fast_model})",
-                "Camada 3 (Tiro Único)",
+                "Layer 3 (Single Shot)",
                 "fast_llm_call",
                 prompt_text[:200],
             )

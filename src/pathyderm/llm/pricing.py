@@ -4,7 +4,7 @@ LLM Pricing — cost calculation (Decimal, NEVER float).
 Price table per (provider, model) loaded with YAML (to be created in PR 9).
 Manual upgrade when providing changes price.
 
-Uso:
+Usage:
     from pathyderm.llm.pricing import compute_cost
     cost: Decimal = compute_cost("openai", "gpt-4o-mini", input_tokens=100, output_tokens=50)
 """
@@ -59,7 +59,7 @@ def compute_cost(
     key = (provider, model)
     prices = _PRICES_PER_1M.get(key)
     if prices is None:
-        logger.warning("Preço desconhecido para %s/%s; cost_usd=None", provider, model)
+        logger.warning("Unknown price for %s/%s; cost_usd=None", provider, model)
         return None
 
     input_cost = (Decimal(input_tokens) / Decimal(1_000_000)) * prices["input"]

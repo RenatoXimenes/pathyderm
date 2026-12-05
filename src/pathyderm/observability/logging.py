@@ -1,7 +1,7 @@
 """
 Structured logging with automatic trace_id.
 
-Uso:
+Usage:
     from pathyderm.observability import configure_logging, get_logger
     configure_logging(level="INFO")
     log = get_logger(__name__)

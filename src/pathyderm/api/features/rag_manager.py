@@ -799,10 +799,10 @@ def get_user_rag_instance(
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    "Provider 'custom' selecionado mas `custom_api_base_url` está vazio. "
-                    "Configure o endpoint OpenAI-compatible em Settings → Advanced, "
-                    "ou escolha outro provider (openrouter, openai, gemini, deepinfra, ...). "
-                    "Sem base_url, as chamadas caem em api.openai.com e falham silenciosamente."
+                    "Provider 'custom' selected but `custom_api_base_url` is empty. "
+                    "Configure the OpenAI-compatible endpoint in Settings → Advanced, "
+                    "or choose another provider (openrouter, openai, gemini, deepinfra, ...). "
+                    "Without base_url, calls fall through to api.openai.com and fail silently."
                 ),
             )
     elif provider == "mimo":
@@ -851,8 +851,8 @@ def get_user_rag_instance(
             raise HTTPException(
                 status_code=400,
                 detail=(
-                    "Embedding provider 'custom' selecionado mas `custom_api_base_url` está vazio. "
-                    "Configure o endpoint em Settings → Advanced ou escolha outro embedding provider."
+                    "Embedding provider 'custom' selected but `custom_api_base_url` is empty. "
+                    "Configure the endpoint in Settings → Advanced or choose another embedding provider."
                 ),
             )
     elif embedding_provider == "deepinfra":
@@ -941,8 +941,8 @@ def get_user_rag_instance(
         addon_params["secondary_chat_model"] = settings.secondary_chat_model
         addon_params["secondary_prompt_model"] = settings.secondary_prompt_model
 
-        # --- [Arquitetura 2] Fact-Triples: resolve setting (folder > user) ---
-        # Default off. Admin calls user_settings or override by folder.
+        # --- [Architecture 2] Fact-Triples: resolve setting (folder > user) ---
+        # Default off. Admin enables it in user_settings or overrides per folder.
         if fact_triples_override in ("on", "off"):
             addon_params["fact_triples_enabled"] = fact_triples_override == "on"
         else:
@@ -1018,17 +1018,17 @@ def get_user_rag_instance(
         _use_focused_qa = bool(_explicit_focused) if _explicit_focused is not None else True
         addon_params["use_focused_qa"] = _use_focused_qa
 
-        # extractive_mode: True = prompt FACTOID curto (1-3 frases, 1 tag no fim),
-        # house with template of benchmark/teste. False = prompt RICH (multi-quotation
-        # Inline, proportional size), chat behavior. Default False.
+        # extractive_mode: True = short FACTOID prompt (1-3 sentences, 1 tag at the end),
+        # matches the benchmark/test template. False = RICH prompt (multiple inline
+        # citations, proportional size), chat behavior. Default False.
         # Test harness override via in-memory advanced_config["extractive_mode"]=True.
         addon_params["extractive_mode"] = bool(_advanced_config.get("extractive_mode", False))
 
         # Settings-drive with auto-resolve for missing K's.
-        #   - default_chat_chunks: Light recovery roof (K base)
-        #   - rerank_pool_k: pool de rerank
+        #   - default_chat_chunks: base retrieval ceiling (K base)
+        #   - rerank_pool_k: rerank pool
         #   - final_context_k: top-N final to LLM
-        #   - max_chars_per_chunk: clamp por chunk
+        #   - max_chars_per_chunk: per-chunk clamp
         _k_base_raw = getattr(settings, "default_chat_chunks", None) or 20
         _pool_raw = _advanced_config.get("rerank_pool_k")
         _topn_raw = _advanced_config.get("final_context_k")
@@ -1036,7 +1036,7 @@ def get_user_rag_instance(
 
         _k_base = int(_k_base_raw)
         if _k_base < 1:
-            raise ValueError(f"default_chat_chunks deve ser >= 1. Recebido: {_k_base}.")
+            raise ValueError(f"default_chat_chunks must be >= 1. Got: {_k_base}.")
         # Auto-resolve when absent: pool=k_base, top_n=min(8, pool_k).
         # Cap per pool_k (not by k_base) avoids configs where user set pool
         # low but top_n auto would stay up → ValueError in the validator.
@@ -1044,19 +1044,19 @@ def get_user_rag_instance(
         _top_n = int(_topn_raw) if _topn_raw is not None else min(8, _pool_k)
 
         if _pool_k < 1 or _top_n < 1:
-            raise ValueError(f"K's devem ser >= 1. Recebido: pool={_pool_k}, top_n={_top_n}.")
+            raise ValueError(f"K's must be >= 1. Got: pool={_pool_k}, top_n={_top_n}.")
         if _pool_k > _k_base:
             # Pool larger than k_base is valid: retrieval_multiplier (6x)
             # It generates hundreds of candidates to maximize recall
             # the SaliencyFilter cap before the rerank, not later.
             logger.warning(
                 f"rerank_pool_k ({_pool_k}) > default_chat_chunks ({_k_base}). "
-                "Pool de rerank maior que k_base — o retrieval_multiplier compensará."
+                "Rerank pool larger than k_base — the retrieval_multiplier will compensate."
             )
         if _top_n > _pool_k:
             raise ValueError(
                 f"final_context_k ({_top_n}) > rerank_pool_k ({_pool_k}). "
-                "Top-N final não pode superar o pool rerankeado. Ajuste no UI."
+                "Final top-N cannot exceed the reranked pool. Adjust it in the UI."
             )
         addon_params["rerank_pool_k"] = _pool_k
         addon_params["final_context_k"] = _top_n
@@ -1092,10 +1092,10 @@ def get_user_rag_instance(
             _eval_temp = 0.0
         addon_params["eval_temperature"] = max(0.0, min(2.0, _eval_temp))
         # For focused_qa with local server (provider=custom): displays URL
-        # and model name pro engine make direct non-stream calls, bypassing
-        # o wrapper de streaming (que perde thinking content em llama.cpp).
+        # and model name so the engine makes direct non-stream calls, bypassing
+        # the streaming wrapper (which loses thinking content on llama.cpp).
         # CRITICAL: Only activates local_url when:
-        #   1. default_chat_model also points to custom (global case), E
+        #   1. default_chat_model also points to custom (global case), AND
         #   2. NO `llm_override` pointing to another provider (per-chat case).
         # Bug 1 (already fixed): default_chat_model=openrouter:* +provider=customer
         #   He always used local Qwen instead of the chosen model.
@@ -1124,10 +1124,10 @@ def get_user_rag_instance(
             addon_params["small_model_local_model"] = ""
             addon_params["small_model_local_api_key"] = ""
 
-        # --- Reranker UNIFICADO ---
+        # --- UNIFIED Reranker ---
         # Settings-driven with 1 single field `advanced_config.reranker_model`.
         # The catalog (reranker_catalog.CROSS_ENCODER_MODELS) knows if each model is
-        # `kind="local"` (HF transformers) ou `kind="api"` (DeepInfra/etc).
+        # `kind="local"` (HF transformers) or `kind="api"` (DeepInfra/etc).
         # Backend holds the 2 fields (api_reranker_*, cross_encoder_model) by
         # compat — the solution below POPULA ONLY ONE, based on the kind of model
         # chosen. The other is zeroed.
@@ -1156,7 +1156,7 @@ def get_user_rag_instance(
             )
 
             if not _reranker_master:
-                # Master OFF: pula reranking whole
+                # Master OFF: skip reranking entirely
                 addon_params["rerank_chunks_enabled"] = False
                 addon_params["rerank_entity_seeds"] = False
                 addon_params["rerank_fact_triples"] = False
@@ -1173,9 +1173,9 @@ def get_user_rag_instance(
 
             if _unified_model:
                 # 1 unified model for ALL 3 rerank routes:
-                # - chunks (focused_qa_engine: usa api_reranker_* OU cross_encoder_model)
-                # - entity_seeds (local_search consulta cross_encoder_model + rerank_entity_seeds)
-                # - fact_triples (context_builder/search_tools consultam cross_encoder_model + rerank_fact_triples)
+                # - chunks (focused_qa_engine: uses api_reranker_* OR cross_encoder_model)
+                # - entity_seeds (local_search reads cross_encoder_model + rerank_entity_seeds)
+                # - fact_triples (context_builder/search_tools read cross_encoder_model + rerank_fact_triples)
                 # Everything points to the same model. Each route has its own toggle.
                 _is_custom_profile = str(_unified_model).startswith("custom:")
                 _info = get_reranker_info(_unified_model)
@@ -1187,7 +1187,7 @@ def get_user_rag_instance(
                 else:
                     _kind = "local"
                 # Chunk toggle: if off, force api_reranker_enabled=False
-                # and zera api_reranker_model (focused_qa_engine respects that).
+                # and clear api_reranker_model (focused_qa_engine respects that).
                 # cross_encoder_model is still set (extras can use).
                 if not addon_params["rerank_chunks_enabled"] or _kind == "local":
                     addon_params["api_reranker_enabled"] = False
@@ -1216,8 +1216,8 @@ def get_user_rag_instance(
                         _custom_base_url = str(_reranker_profile.get("base_url") or "").strip()
                         if not _custom_base_url or not _custom_model:
                             raise ValueError(
-                                "Reranker custom selecionado, mas o perfil escolhido em "
-                                "Custom Protocol não tem Base URL e Model Name configurados."
+                                "Custom reranker selected, but the profile chosen in "
+                                "Custom Protocol does not have Base URL and Model Name configured."
                             )
                         addon_params["api_reranker_model"] = _custom_model
                         addon_params["api_reranker_base_url"] = _custom_base_url

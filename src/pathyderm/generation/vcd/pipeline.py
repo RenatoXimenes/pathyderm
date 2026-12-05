@@ -4,7 +4,7 @@ VCD Pipeline — VeritasGate: Verified Claim Decoding
 Proof-Gated Generation over Claim-Bound Evidence.
 
 The pipeline runs in 5 steps:
-  Phase 1: Adversarial Claim Planning → LLM decomposes want into verifiable plans
+  Phase 1: Adversarial Claim Planning → LLM decomposes the query into verifiable claims
   Phase 2: Evidence Retrieval          → Directed search per claim (support + falsification)
   Phase 3: Sufficiency Verification    → LLM-as-Judge scores each claim
   Phase 4: Repair Search (optional)    → One retry for required but insufficient claims
@@ -136,7 +136,7 @@ def _build_evidence_text(context_data: list, max_items: int = 20) -> str:
             if hit_str:
                 meta_str = f" [{hit_str}]"
 
-        parts.append(f"[id_doc:{doc_id}]{meta_str} (arquivo: {filename}{page_str})\n{content}\n")
+        parts.append(f"[id_doc:{doc_id}]{meta_str} (file: {filename}{page_str})\n{content}\n")
     return "\n---\n".join(parts)
 
 
@@ -191,7 +191,7 @@ async def _verify_single_claim(
         response = await _call_llm(
             use_model_func,
             prompt,
-            "Você é um verificador de suficiência documental. Seja rigoroso. Responda apenas em JSON.",
+            "You are a documentary sufficiency verifier. Be rigorous. Respond only in JSON.",
         )
     except Exception as e:
         logger.error(f"[VCD-Worker] Verification failed for {claim.get('id')}: {e}")
@@ -212,10 +212,10 @@ def _fallback_single_claim(claim: dict) -> dict:
         "supporting_evidence": [],
         "contradicting_evidence": [],
         "exception_evidence": [],
-        "missing_conditions": ["Verificação automática falhou"],
+        "missing_conditions": ["Automatic verification failed"],
         "repair_queries": [],
         "confidence": 0.0,
-        "verifier_summary": "Verificação falhou — tratando como insuficiente.",
+        "verifier_summary": "Verification failed — treating as insufficient.",
     }
 
 
@@ -225,7 +225,7 @@ def _normalize_single_claim(vc: dict, claim: dict) -> dict:
         vc["status"] = "insufficient"
     if vc["status"] == "supported" and not vc.get("supporting_evidence"):
         vc["status"] = "insufficient"
-        vc.setdefault("missing_conditions", []).append("Sem supporting_evidence direta")
+        vc.setdefault("missing_conditions", []).append("No direct supporting_evidence")
     vc["claim_id"] = claim["id"]
     return vc
 
@@ -406,10 +406,10 @@ async def vcd_query_stream(
     # ═══════════════════════════════════════════════════════════════════
     yield _vcd_thinking(
         "phase1",
-        "⏳ Decompondo pergunta em claims verificáveis...",
+        "⏳ Decomposing the question into verifiable claims...",
         "in_progress",
         items=[
-            "Analisando quais alegações precisam ser provadas, refutadas ou tratadas como ausentes"
+            "Analyzing which claims need to be proven, refuted or treated as absent"
         ],
     )
 
@@ -420,12 +420,12 @@ async def vcd_query_stream(
         claim_response = await _call_llm(
             use_model_func,
             claim_prompt,
-            "Você é um planejador adversarial de prova documental. Responda apenas em JSON.",
+            "You are an adversarial planner of documentary proof. Respond only in JSON.",
         )
     except Exception as e:
         logger.error(f"[VCD] Phase 1 failed: {e}")
         yield _vcd_thinking(
-            "phase1", "⏳ Decomposição de claims", "error", items=[f"Erro: {str(e)[:200]}"]
+            "phase1", "⏳ Claim decomposition", "error", items=[f"Error: {str(e)[:200]}"]
         )
         yield _as_event({"type": "error", "content": f"VCD Phase 1 failed: {e}"})
         return
@@ -451,15 +451,15 @@ async def vcd_query_stream(
 
     claim_items = []
     for c in claims:
-        req = "🔴 obrigatória" if c.get("required_to_answer", True) else "🟡 auxiliar"
+        req = "🔴 required" if c.get("required_to_answer", True) else "🟡 auxiliary"
         etype = c.get("expected_evidence_type", "other")
         claim_items.append(f"{c['id']} [{etype}] ({req}): {c['description'][:90]}")
 
     yield _vcd_thinking(
         "phase1",
-        "⏳ Decompondo pergunta em claims verificáveis...",
+        "⏳ Decomposing the question into verifiable claims...",
         "completed",
-        items=[f"{len(claims)} claim(s) identificada(s) em {phase1_time}s"] + claim_items,
+        items=[f"{len(claims)} claim(s) identified in {phase1_time}s"] + claim_items,
         metadata={"duration_s": phase1_time, "claim_count": len(claims)},
     )
 
@@ -468,9 +468,9 @@ async def vcd_query_stream(
     # ═══════════════════════════════════════════════════════════════════
     yield _vcd_thinking(
         "phase2",
-        "🔍 Recuperando evidências primárias do grafo...",
+        "🔍 Retrieving primary evidence from the graph...",
         "in_progress",
-        items=[f"Buscando contexto base para {len(claims)} claims"],
+        items=[f"Fetching base context for {len(claims)} claims"],
     )
 
     phase2_start = time.time()
@@ -526,9 +526,9 @@ async def vcd_query_stream(
 
     yield _vcd_thinking(
         "phase2",
-        "🔍 Recuperando evidências primárias do grafo...",
+        "🔍 Retrieving primary evidence from the graph...",
         "completed",
-        items=[f"{len(all_context_data)} evidências primárias em {phase2_time}s"],
+        items=[f"{len(all_context_data)} primary evidence items in {phase2_time}s"],
         metadata={"duration_s": phase2_time, "evidence_count": len(all_context_data)},
     )
 
@@ -538,11 +538,11 @@ async def vcd_query_stream(
     n_workers = min(len(claims), MAX_PARALLEL_WORKERS)
     yield _vcd_thinking(
         "phase3_parallel",
-        f"⚡ Verificando {len(claims)} claims em paralelo ({n_workers} workers)...",
+        f"⚡ Verifying {len(claims)} claims in parallel ({n_workers} workers)...",
         "in_progress",
         items=[
-            f"{len(claims)} claim(s) → busca dirigida + verificação + reparo",
-            f"Até {n_workers} workers concorrentes",
+            f"{len(claims)} claim(s) → directed search + verification + repair",
+            f"Up to {n_workers} concurrent workers",
         ],
     )
 
@@ -578,15 +578,15 @@ async def vcd_query_stream(
 
     yield _vcd_thinking(
         "phase3_parallel",
-        f"⚡ Verificando {len(claims)} claims em paralelo ({n_workers} workers)...",
+        f"⚡ Verifying {len(claims)} claims in parallel ({n_workers} workers)...",
         "completed",
         items=[
-            f"Fan-out concluído em {fanout_time}s (vs ~{fanout_time * len(claims):.0f}s sequencial)",
-            f"✅ Suportadas: {status_counts['supported']} | "
-            f"🔶 Condicionais: {status_counts['conditionally_supported']} | "
-            f"⚠️ Insuficientes: {status_counts['insufficient']} | "
-            f"❌ Contraditas: {status_counts['contradicted']}",
-            f"{len(all_context_data)} evidências totais recuperadas",
+            f"Fan-out completed in {fanout_time}s (vs ~{fanout_time * len(claims):.0f}s sequential)",
+            f"✅ Supported: {status_counts['supported']} | "
+            f"🔶 Conditional: {status_counts['conditionally_supported']} | "
+            f"⚠️ Insufficient: {status_counts['insufficient']} | "
+            f"❌ Contradicted: {status_counts['contradicted']}",
+            f"{len(all_context_data)} total evidence items retrieved",
         ]
         + verification_items
         + worker_summary,
@@ -604,9 +604,9 @@ async def vcd_query_stream(
     # ═══════════════════════════════════════════════════════════════════
     yield _vcd_thinking(
         "phase5",
-        "🧾 Montando certificado de prova e gerando resposta...",
+        "🧾 Building proof certificate and generating answer...",
         "in_progress",
-        items=["Gerando resposta bloqueada por prova — apenas claims verificadas serão afirmadas"],
+        items=["Generating proof-gated answer — only verified claims will be asserted"],
     )
 
     phase5_start = time.time()
@@ -664,7 +664,7 @@ async def vcd_query_stream(
             _reasoning_emitted = False
             _has_content = False
 
-            system_prompt_static = "Você é um gerador de respostas verificadas. Obedeça estritamente ao certificado e use APENAS as informações aprovadas para responder."
+            system_prompt_static = "You are a verified-answer generator. Strictly obey the certificate and use ONLY the approved information to answer."
             async for token in stream_func(
                 generation_prompt,
                 system_prompt=system_prompt_static,
@@ -676,7 +676,7 @@ async def vcd_query_stream(
                     if not _reasoning_emitted:
                         yield _vcd_thinking(
                             "phase5_reasoning",
-                            "🧾 Aplicando regras do certificado...",
+                            "🧾 Applying certificate rules...",
                             "in_progress",
                         )
                         _reasoning_emitted = True
@@ -687,7 +687,7 @@ async def vcd_query_stream(
                         _in_reasoning = False
                         yield _vcd_thinking(
                             "phase5_reasoning",
-                            "✍️ Redigindo resposta verificada...",
+                            "✍️ Drafting verified answer...",
                             "completed",
                         )
                         after = token.split("</think>", 1)[1]
@@ -709,9 +709,9 @@ async def vcd_query_stream(
 
     yield _vcd_thinking(
         "phase5",
-        "🧾 Montando certificado de prova e gerando resposta...",
+        "🧾 Building proof certificate and generating answer...",
         "completed",
-        items=[f"Resposta gerada em {phase5_time}s (total ProofRAG: {total_time}s)"],
+        items=[f"Answer generated in {phase5_time}s (ProofRAG total: {total_time}s)"],
         metadata={"duration_s": phase5_time},
     )
 
@@ -782,7 +782,7 @@ async def _run_verification(
         response = await _call_llm(
             use_model_func,
             verification_prompt,
-            "Você é um verificador de suficiência documental. Seja rigoroso. Responda apenas em JSON.",
+            "You are a documentary sufficiency verifier. Be rigorous. Respond only in JSON.",
         )
     except Exception as e:
         logger.error(f"[VCD] Verification failed: {e}")
@@ -810,9 +810,9 @@ def _normalize_verification(data: dict, claims: list) -> dict:
                     "supporting_evidence": [],
                     "contradicting_evidence": [],
                     "exception_evidence": [],
-                    "missing_conditions": ["Claim não foi verificada pelo modelo"],
+                    "missing_conditions": ["Claim was not verified by the model"],
                     "confidence": 0.0,
-                    "verifier_summary": "Ausente na resposta do verificador.",
+                    "verifier_summary": "Missing from the verifier response.",
                 }
             )
             continue
@@ -820,7 +820,7 @@ def _normalize_verification(data: dict, claims: list) -> dict:
             vc["status"] = "insufficient"
         if vc["status"] == "supported" and not vc.get("supporting_evidence"):
             vc["status"] = "insufficient"
-            vc.setdefault("missing_conditions", []).append("Sem supporting_evidence direta")
+            vc.setdefault("missing_conditions", []).append("No direct supporting_evidence")
         normalized.append(vc)
     return {"verified_claims": normalized}
 
@@ -834,9 +834,9 @@ def _fallback_verification(claims: list) -> dict:
                 "supporting_evidence": [],
                 "contradicting_evidence": [],
                 "exception_evidence": [],
-                "missing_conditions": ["Verificação automática falhou"],
+                "missing_conditions": ["Automatic verification failed"],
                 "confidence": 0.0,
-                "verifier_summary": "Verificação falhou — tratando como insuficiente.",
+                "verifier_summary": "Verification failed — treating as insufficient.",
             }
             for c in claims
         ]

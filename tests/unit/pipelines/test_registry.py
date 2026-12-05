@@ -55,12 +55,12 @@ def test_register_and_get(monkeypatch):
 
 
 def test_get_unregistered_raises_with_helpful_message():
-    with pytest.raises(ValueError, match="não registrado"):
+    with pytest.raises(ValueError, match="not registered"):
         get_pipeline("nonexistent_mode")
 
 
 def test_get_auto_raises_without_resolution():
-    with pytest.raises(ValueError, match="precisa ser resolvido"):
+    with pytest.raises(ValueError, match="must be resolved"):
         get_pipeline(MODE_AUTO)
 
 

@@ -8,18 +8,18 @@ from collections import OrderedDict
 agent_logger = logging.getLogger("PathRAG_Agent")
 
 # TTL PreflightTOC cache — keyed by (namespace, query_normalized, top_k, detail_level).
-# In reruns of the same harness or similar questions in the same namespace, avoid
-# the cost of 0.9-1.2s to generate the OCD again. TTL short (60s) avoids
-# staleness if documents are adicionados/removidos between calls.
+# On reruns of the same harness or similar questions in the same namespace, avoids
+# the 0.9-1.2s cost of generating the TOC again. Short TTL (60s) avoids
+# staleness if documents are added/removed between calls.
 _TOC_CACHE_TTL = 60.0
 _TOC_CACHE_MAX = 64
 _toc_cache: "OrderedDict[tuple, tuple[float, str]]" = OrderedDict()
 
 
 def _toc_cache_get(key: tuple) -> str | None:
-    """Returns cached TOC if not expired, or None. Evict expired upon passing."""
+    """Returns the cached TOC if not expired, or None. Evicts expired entries along the way."""
     now = time.time()
-    # Evict expirados (lazy)
+    # Evict expired entries (lazy)
     _stale = [k for k, (ts, _) in _toc_cache.items() if now - ts > _TOC_CACHE_TTL]
     for k in _stale:
         _toc_cache.pop(k, None)
@@ -27,13 +27,13 @@ def _toc_cache_get(key: tuple) -> str | None:
     if hit is None:
         return None
     ts, value = hit
-    # Move pro fim (LRU)
+    # Move to the end (LRU)
     _toc_cache.move_to_end(key)
     return value
 
 
 def _toc_cache_put(key: tuple, value: str) -> None:
-    """Grava no cache com eviction LRU."""
+    """Store in the cache with LRU eviction."""
     _toc_cache[key] = (time.time(), value)
     _toc_cache.move_to_end(key)
     while len(_toc_cache) > _TOC_CACHE_MAX:
@@ -43,8 +43,8 @@ def _toc_cache_put(key: tuple, value: str) -> None:
 def estimate_model_capability(provider: str, model_name: str, global_config: dict = None) -> dict:
     """Estimates the capacity of the model based on the name, provider and data of LiteLLM.
 
-    For custom/locais (llama.cpp, vLLM, Ollama) models, probe no endpoint
-    /v1/models for real data: n_ctx_train, n_params, size.
+    For custom/local models (llama.cpp, vLLM, Ollama), probes the
+    /v1/models endpoint for real data: n_ctx_train, n_params, size.
 
     Inspired by Claude-Code (SKILL_BUDGET_CONTEXT_PERCENT) and Qwen-Agent (max_ref_token).
     Empirically calibrated with scientific test (test_model_capability.py).
@@ -58,9 +58,9 @@ def estimate_model_capability(provider: str, model_name: str, global_config: dic
     _cfg = global_config or {}
     model_lower = str(model_name or "").lower()
 
-    # --- 0. For custom models: prove on server for REAL data ---
+    # --- 0. For custom models: probe the server for REAL data ---
     _server_meta = {}
-    _server_model_ids: list[str] = []  # IDs for all listed templates (vLLM/Ollama)
+    _server_model_ids: list[str] = []  # IDs of all listed models (vLLM/Ollama)
     if provider == "custom":
         try:
             import requests as _req
@@ -74,7 +74,7 @@ def estimate_model_capability(provider: str, model_name: str, global_config: dic
                 )
                 if _r.status_code == 200:
                     _data = _r.json().get("data", [])
-                    # Collect IDs from ALL templates (vLLM multiple list)
+                    # Collect IDs from ALL models (vLLM lists several)
                     for _m in _data:
                         if isinstance(_m, dict) and _m.get("id"):
                             _server_model_ids.append(str(_m["id"]))
@@ -91,12 +91,12 @@ def estimate_model_capability(provider: str, model_name: str, global_config: dic
     # --- 1. Get context window ---
     context_window = int(os.getenv("MAX_TOKENS", 0))
 
-    # Most reliable source: server probe (n_ctx_train is real given from GGUF).
-    # Precedence on `llm_model_max_token_size` — that default legacy of 8192
-    # limited the actual use of the model to 16k when the actual measurement was 262k (e.g
-    # Qwen3.5 with extended RoPE). Cap at 131k maintains predictable latency without
-    # strangulate wide context models. Explicit override via MAX_TOKENS
-    # continua vencendo tudo.
+    # Most reliable source: server probe (n_ctx_train is real data from the GGUF).
+    # Takes precedence over `llm_model_max_token_size` — that legacy default of 8192
+    # limited actual use of the model to 16k when the real measurement was 262k (e.g.
+    # Qwen3.5 with extended RoPE). Cap at 131k keeps latency predictable without
+    # strangling wide-context models. Explicit override via MAX_TOKENS
+    # still wins over everything.
     if context_window <= 0 and _server_meta.get("n_ctx_train"):
         _train_ctx = int(_server_meta["n_ctx_train"])
         context_window = min(_train_ctx, 131_072)
@@ -123,8 +123,8 @@ def estimate_model_capability(provider: str, model_name: str, global_config: dic
 
     # --- 2. Extract model parameters ---
     est_params_b = 0.0
-    # Server Probe takes absolute precedence — it is real GGUF measurement
-    # loaded (n_params of llama.cpp).
+    # Server probe takes absolute precedence — it is the real measurement of the
+    # loaded GGUF (n_params from llama.cpp).
     if _server_meta.get("n_params"):
         est_params_b = round(int(_server_meta["n_params"]) / 1e9, 2)
 
@@ -145,8 +145,8 @@ def estimate_model_capability(provider: str, model_name: str, global_config: dic
                     est_params_b = _candidate
         if est_params_b > 0:
             agent_logger.info(
-                f"[ModelCapability] Params extraídos de model_ids do servidor: "
-                f"{est_params_b}B (modelo '{model_name}' não tinha indicação)"
+                f"[ModelCapability] Params extracted from server model_ids: "
+                f"{est_params_b}B (model '{model_name}' had no size indication)"
             )
 
     if est_params_b == 0.0 and _server_meta.get("size"):
@@ -170,7 +170,7 @@ def estimate_model_capability(provider: str, model_name: str, global_config: dic
         else:
             est_params_b = 30.0
 
-    # --- 3. Calcular TOC Budget ---
+    # --- 3. Compute TOC budget ---
     if est_params_b <= 1.5:
         toc_pct = 0.03
     elif est_params_b <= 8:
@@ -186,7 +186,7 @@ def estimate_model_capability(provider: str, model_name: str, global_config: dic
     toc_budget_tokens = max(toc_budget_tokens, 0)
     toc_budget_tokens = min(toc_budget_tokens, 8000)
 
-    # --- 4. Rate OCD detail level ---
+    # --- 4. Determine TOC detail level ---
     if toc_budget_tokens < 50:
         detail_level = "skip"
     elif toc_budget_tokens < 200:
@@ -215,7 +215,7 @@ async def generate_preflight_toc(
     toc_budget_tokens: int = 8000,
     toc_detail_level: str = "full",
 ) -> str:
-    """Extracts a staggered TOC/Índice from the documents."""
+    """Extracts a tiered TOC/index from the documents."""
     import asyncio
 
     from sqlalchemy import text
@@ -310,12 +310,12 @@ async def generate_preflight_toc(
 
                 if toc_detail_level == "nano":
                     _add_line(
-                        f"Workspace com {total_docs} documentos disponíveis. Use suas ferramentas de busca para investigar."
+                        f"Workspace with {total_docs} documents available. Use your search tools to investigate."
                     )
                     return "\\n".join(toc_lines)
 
                 _add_line(
-                    f"[ MAPA DE RECONHECIMENTO: {len(unique_doc_ids)} Arquivos Relevantes | {total_docs} Total ]"
+                    f"[ RECONNAISSANCE MAP: {len(unique_doc_ids)} Relevant Files | {total_docs} Total ]"
                 )
 
                 for idx, doc_id in enumerate(unique_doc_ids):
@@ -348,7 +348,7 @@ async def generate_preflight_toc(
                         except Exception:
                             meta = {}
 
-                    filename = meta.get("filename") or f"Documento_{doc_id}"
+                    filename = meta.get("filename") or f"Document_{doc_id}"
 
                     if not _add_line(f"[{doc_id}] {filename}"):
                         break
@@ -386,7 +386,7 @@ async def generate_preflight_toc(
                             if show_bold and "**" in ln and not ln.startswith("#"):
                                 bolds = re.findall(r"\\*\\*([^*]+)\\*\\*", ln)
                                 if bolds:
-                                    if not _add_line(f"  * Destaques: {', '.join(bolds[:3])}"):
+                                    if not _add_line(f"  * Highlights: {', '.join(bolds[:3])}"):
                                         break
                                     h_count += 1
 
@@ -401,16 +401,16 @@ async def generate_preflight_toc(
                     )
                     res_all = conn.execute(stmt_all, {"ns": ns_val}).fetchall()
                     if res_all:
-                        _add_line(f"\\n[ INVENTÁRIO: {len(res_all)} Arquivos Totais ]")
+                        _add_line(f"\\n[ INVENTORY: {len(res_all)} Total Files ]")
                         for r in res_all:
-                            nm = r.fname or "Desconhecido"
+                            nm = r.fname or "Unknown"
                             if str(r.id) not in unique_doc_ids:
                                 if not _add_line(f"  - [{r.id}] {nm}"):
                                     break
 
             return "\\n".join(toc_lines)
         except Exception as e:
-            agent_logger.error(f"Erro em DB TOC: {e}")
+            agent_logger.error(f"Error in DB TOC: {e}")
             return ""
 
     _result = await asyncio.to_thread(_build_adaptive_toc)

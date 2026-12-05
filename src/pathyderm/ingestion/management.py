@@ -72,15 +72,15 @@ class PathRAGManagementMixin:
         return loop.run_until_complete(self.adelete_document(doc_content))
 
     async def _cleanup_fact_triples_for_docs(self, doc_ids: list[str]) -> None:
-        """Cleanup defensivo de `rag_fact_triples`.
+        """Defensive cleanup of `rag_fact_triples`.
 
-        The primary guarantee of NOC comes from FK CASCADE (namespace, doc_id)
+        The primary guarantee against orphans comes from FK CASCADE (namespace, doc_id)
         → rag_documents(namespace, id). When rag_documents is deleted, the
-        Postgres remove triples automaticamente.
+        Postgres removes triples automatically.
 
         This helper exists as a defense-in-depth for the (rarely) case of FK
-        having been desabilitada/removida in a migration. In normal operation, does
-        0-line DELETE — negligent cost.
+        having been disabled/removed in a migration. In normal operation, it does a
+        0-row DELETE — negligible cost.
         """
         if not doc_ids:
             return

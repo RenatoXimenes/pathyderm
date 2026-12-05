@@ -1,35 +1,35 @@
 """
 [Slice 37] Auto-Fact Extractor — restored from legacy_v1:5995-6049.
 
-"Latent Intelligence" pattern: `tool_results_list` string scan O(n)
-and promotes for `discovered_facts` lines that intersect with terms of the query.
-Zero custo de LLM.
+"Latent Intelligence" pattern: O(n) string scan of `tool_results_list`
+that promotes to `discovered_facts` the lines that intersect with terms of the query.
+Zero LLM cost.
 
-## Because that's critical
+## Why this is critical
 
 Without this pattern, `discovered_facts` is only populated when LLM calls
-`record_findings` or when L2 Merge processes a `spawn_worker`. Templates
-small (0.5B-2B) often forget to call record_findings even
+`record_findings` or when L2 Merge processes a `spawn_worker`. Small
+models (0.5B-2B) often forget to call record_findings even
 when the tool result contains the answer — result: scratchpad shows
-"No fact yet" and OverflowGuard discards the tool result before the
-Next shift, missing the information.
+"None yet" and OverflowGuard discards the tool result before the
+next turn, losing the information.
 
 In trace 9d471f10, iter 3's `read_document` returned 12072 chars including
 "Maj. J. EXAMPLE, Reg. 00000-0." With AutoFact active,
 this line would have been promoted to `discovered_facts` immediately,
 surviving the compaction. The agent would have seen the fact via L2 Merge in scratchpad
-in iter 4 and submitted to the right answer.
+in iter 4 and submitted the right answer.
 
 ## Heuristics
 
-1. Extracts tokens ≥3 chars from the kery (NFKD standard).
+1. Extracts tokens ≥3 chars from the query (NFKD normalization).
 2. For each tool result (except submit_answer/manage_todos/list_documents):
-   - Split em linhas.
+   - Split into lines.
    - Skip short lines (<15) or long lines (>300 — probably paragraphs).
    - Skip structural lines ([ln:1], `<!--`, Quick Map, ---, headers).
    - Match: ≥2 tokens of the query present on the line.
-3. Attacha tag [EX] closest when the line does not have one.
-4. Cap of 5 new facts by iteration (evita inflate scratchpad).
+3. Attaches the closest [EX] tag when the line does not have one.
+4. Cap of 5 new facts per iteration (avoids inflating the scratchpad).
 """
 
 import logging
@@ -109,7 +109,7 @@ def extract_auto_facts_from_tool_results(
     if new_facts:
         memory.scratchpad.setdefault("discovered_facts", []).extend(new_facts)
         agent_logger.info(
-            f"[AutoFact] Extraídos {len(new_facts)} fatos de tool results: "
+            f"[AutoFact] Extracted {len(new_facts)} facts from tool results: "
             f"{[f[:60] for f in new_facts]}"
         )
 

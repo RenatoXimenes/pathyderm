@@ -1,7 +1,7 @@
 """
 Pathyderm CLI — entrypoint typer.
 
-Uso:
+Usage:
     pathyderm --help
     pathyderm db upgrade
     pathyderm api start

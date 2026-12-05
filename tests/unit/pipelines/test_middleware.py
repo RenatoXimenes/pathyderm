@@ -85,7 +85,7 @@ async def test_timeout_does_not_fire_when_pipeline_fast():
 
 @pytest.mark.asyncio
 async def test_timeout_cancels_slow_pipeline():
-    base = _SlowPipeline(sleep_per_token=0.1)  # 20 tokens × 0.1s = 2s theoretical
+    base = _SlowPipeline(sleep_per_token=0.1)  # 20 tokens x 0.1s = 2s theoretical
     timed = TimeoutMiddleware(base, seconds=0.3)
     ctx = PipelineContext(trace_id="t")
     events = await collect_pipeline(timed, PipelineRequest(query="x"), PipelineConfig(), ctx)
@@ -97,9 +97,9 @@ async def test_timeout_cancels_slow_pipeline():
 
 @pytest.mark.asyncio
 async def test_timeout_invalid_seconds_raises():
-    with pytest.raises(ValueError, match="timeout deve ser > 0"):
+    with pytest.raises(ValueError, match="timeout must be > 0"):
         TimeoutMiddleware(_FastPipeline(), seconds=0)
-    with pytest.raises(ValueError, match="timeout deve ser > 0"):
+    with pytest.raises(ValueError, match="timeout must be > 0"):
         TimeoutMiddleware(_FastPipeline(), seconds=-1)
 
 

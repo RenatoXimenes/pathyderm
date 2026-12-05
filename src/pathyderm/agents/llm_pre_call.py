@@ -3,12 +3,12 @@
 
 Executed immediately before `execute_llm_inference`. Responsible for:
 
-1. Emitir NDJSON thinking step `llm_call_{iteration}` com status=in_progress
+1. Emit NDJSON thinking step `llm_call_{iteration}` with status=in_progress
    (UI uses this event to show indicator "model thinking...").
-2. Start `LLM Call (Iteração N)` span profiler with user/system prompt cropped.
-3. Mount completion_args (default temperature 0.2) via build_completion_args_fn.
+2. Start `LLM Call (Iteration N)` span profiler with user/system prompt cropped.
+3. Build completion_args (default temperature 0.2) via build_completion_args_fn.
 
-Async generator: yields o trace NDJSON, returns via `return` o tuple
+Async generator: yields the NDJSON trace, returns via `return` the tuple
 (profiler_span, completion_args, llm_start_time). To consume:
 
     gen = emit_llm_pre_call(...)
@@ -16,8 +16,8 @@ Async generator: yields o trace NDJSON, returns via `return` o tuple
         yield chunk
     sp_llm, completion_args, llm_start_time = gen.value  # from StopAsyncIteration
 
-Async generators do not support `return value`, we use a container
-changeable (dict) that the caller inspects after draining the yelds.
+Async generators do not support `return value`, so we use a mutable
+container (dict) that the caller inspects after draining the yields.
 """
 
 import json
@@ -52,7 +52,7 @@ async def emit_llm_pre_call(
                     "id": f"llm_call_{iteration}",
                     "type": "llm_call",
                     "tool": "llm_call",
-                    "title": f"Chamada LLM → {model_name.split('/')[-1]}",
+                    "title": f"LLM Call → {model_name.split('/')[-1]}",
                     "status": "in_progress",
                     "input": {
                         "system_prompt": system_prompt[:2000] if system_prompt else "",
@@ -63,13 +63,13 @@ async def emit_llm_pre_call(
                         "iteration": iteration,
                         "messages_count": len(messages),
                         "tool_choice": str(tool_choice),
-                        "agent": "Orquestrador",
+                        "agent": "Orchestrator",
                     },
                     "items": [
-                        f"🧠 Modelo: {model_name}",
-                        f"📨 {len(messages)} mensagens no contexto",
+                        f"🧠 Model: {model_name}",
+                        f"📨 {len(messages)} messages in context",
                         f"🔧 Tool choice: {tool_choice}",
-                        f"🔄 Iteração: {iteration + 1}/{max_iterations}",
+                        f"🔄 Iteration: {iteration + 1}/{max_iterations}",
                     ],
                 },
             },
@@ -79,8 +79,8 @@ async def emit_llm_pre_call(
     )
 
     sp_llm = prof_start(
-        f"LLM Call (Iteração {iteration})",
-        "Orquestrador",
+        f"LLM Call (Iteration {iteration})",
+        "Orchestrator",
         "llm_call",
         f"model={model_name}, msgs={len(messages)}",
     )

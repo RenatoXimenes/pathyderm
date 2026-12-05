@@ -13,11 +13,11 @@ async def _tool_sql_query(kwargs, namespace: str) -> str:
     lower_q = query.lower().strip()
 
     if not lower_q.startswith("select"):
-        return "PERMISSÃO NEGADA: Somente queries de leitura (SELECT) são permitidas."
+        return "PERMISSION DENIED: Only read queries (SELECT) are allowed."
 
     forbidden_tables = ["pg_shadow", "pg_roles", "pg_authid", "users", "api_keys"]
     if any(ft in lower_q for ft in forbidden_tables):
-        return "PERMISSÃO NEGADA: Você não pode acessar tabelas de sistema ou dados críticos de autenticação."
+        return "PERMISSION DENIED: You cannot access system tables or critical authentication data."
 
     tenant_tables = ["rag_documents", "graph_nodes", "graph_edges", "chunk_embeddings"]
     if any(tt in lower_q for tt in tenant_tables):
@@ -25,9 +25,9 @@ async def _tool_sql_query(kwargs, namespace: str) -> str:
         ns_clean = namespace[:-1] + "%" if namespace.endswith("_*") else namespace
         if ns_clean not in query and namespace not in query:
             return (
-                f"ERRO MULTITENANT: Segurança bloqueou a query pois expõe dados inter-tenant. "
-                f"Você DEVE explicitamente filtrar adicionando: WHERE namespace = '{namespace}' "
-                f"(ou LIKE '{ns_clean}' se terminar com estrela). Reescreva a query."
+                f"MULTITENANT ERROR: Security blocked the query because it exposes inter-tenant data. "
+                f"You MUST explicitly filter by adding: WHERE namespace = '{namespace}' "
+                f"(or LIKE '{ns_clean}' if it ends with a star). Rewrite the query."
             )
 
     import asyncio
@@ -42,14 +42,14 @@ async def _tool_sql_query(kwargs, namespace: str) -> str:
                 res = conn.execute(text(query))
                 rows = [dict(r._mapping) for r in res.fetchmany(50)]  # Hard cap on rows
                 agent_logger.info(
-                    f"Executando query SQL isolada. Linhas restritas a 50: {len(rows)}"
+                    f"Running isolated SQL query. Rows capped at 50: {len(rows)}"
                 )
                 import json
 
                 return json.dumps(rows, default=str)
         except Exception as e:
-            agent_logger.error(f"Erro executando query SQL: {e!s}", exc_info=True)
-            return f"Erro de sintaxe ou banco: {e!s}"
+            agent_logger.error(f"Error running SQL query: {e!s}", exc_info=True)
+            return f"Syntax or database error: {e!s}"
 
     return await asyncio.to_thread(_run_sql)
 
@@ -78,17 +78,17 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
     document_ids = kwargs.get("document_ids", [])
 
     if not code or not code.strip():
-        return "Erro: nenhum código fornecido."
+        return "Error: no code provided."
 
     agent_logger.info(
-        f"[run_python] Executando código ({len(code)} chars, {len(document_ids)} docs)"
+        f"[run_python] Executing code ({len(code)} chars, {len(document_ids)} docs)"
     )
 
     # --- Pre-load documents from DB ---
     documents: dict[str, str] = {}
 
     if document_ids:
-        # Read up to 150 documents to avoid timeout/memória, solving the limitation of 10.
+        # Read up to 150 documents to avoid timeout/memory issues, lifting the limit of 10.
         target_ids = document_ids[:150]
     elif memory and memory.source_registry:
         # Auto-load recent documents from SourceRegistry
@@ -97,7 +97,7 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
         target_ids = []
 
     if target_ids:
-        # Asynchronous batches reading so as not to burst the pool SQL
+        # Read in asynchronous batches so as not to exhaust the SQL pool
         batch_size = 20
         for i in range(0, len(target_ids), batch_size):
             batch = target_ids[i : i + batch_size]
@@ -115,7 +115,7 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
 
             for doc_id, res in zip(batch, results):
                 if isinstance(res, Exception):
-                    agent_logger.warning(f"[run_python] Falha ao carregar doc {doc_id}: {res}")
+                    agent_logger.warning(f"[run_python] Failed to load doc {doc_id}: {res}")
                 elif res and not res.startswith("Erro"):
                     documents[_normalize_doc_id(str(doc_id))] = res
 
@@ -135,7 +135,7 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
                 )
                 return result
             except Exception as e:
-                return f"[Erro sub_query: {e!s}]"
+                return f"[sub_query error: {e!s}]"
 
         # Hack to _tool_distill_context accept raw text instead of reading from DB:
         # We just need to simulate a document
@@ -198,11 +198,11 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
             messages = [
                 {
                     "role": "system",
-                    "content": "Você é um sub-agente analítico. Responda rapidamente e diretamente à pergunta baseando-se EXCLUSIVAMENTE no contexto fornecido.",
+                    "content": "You are an analytical sub-agent. Answer the question quickly and directly based EXCLUSIVELY on the provided context.",
                 },
                 {
                     "role": "user",
-                    "content": f"Contexto:\n{context}\n\nPergunta/Comando: {prompt}",
+                    "content": f"Context:\n{context}\n\nQuestion/Command: {prompt}",
                 },
             ]
             resp = await client.chat.completions.create(
@@ -239,30 +239,30 @@ async def _tool_run_python(kwargs, rag_instance, global_config, memory=None) -> 
 
     formatted = format_sandbox_result(result)
     agent_logger.info(
-        f"[run_python] Resultado: {result.get('status')} em {result.get('duration_s', 0):.2f}s"
+        f"[run_python] Result: {result.get('status')} in {result.get('duration_s', 0):.2f}s"
     )
 
     # "Claude Code Style" Semantic Augmentation to prevent empty sandbox loops
     if len(documents) == 0:
         formatted += (
-            "\n\n[SYSTEM NOTE: docs_loaded=0. ERRO CRÍTICO: Você chamou run_python SEM carregar documentos! "
-            "A variável `docs` ficou vazia `{}` e o script não processou nada.\n"
-            "AÇÃO OBRIGATÓRIA: Chame run_python NOVAMENTE, desta vez passando document_ids explícitos. "
-            "Você deve obter os IDs dos documentos relevantes usando outras ferramentas de busca ANTES, "
-            "e então passá-los no parâmetro `document_ids`. "
-            "NÃO abandone o run_python — CORRIJA a chamada e tente novamente.]"
+            "\n\n[SYSTEM NOTE: docs_loaded=0. CRITICAL ERROR: You called run_python WITHOUT loading documents! "
+            "The `docs` variable was left empty `{}` and the script processed nothing.\n"
+            "MANDATORY ACTION: Call run_python AGAIN, this time passing explicit document_ids. "
+            "You must obtain the IDs of the relevant documents using other search tools FIRST, "
+            "and then pass them in the `document_ids` parameter. "
+            "DO NOT abandon run_python — FIX the call and try again.]"
         )
-        agent_logger.warning("[run_python] System Note anexada: docs_loaded=0.")
+        agent_logger.warning("[run_python] System Note appended: docs_loaded=0.")
 
     # When the code gave execution error, encourage retry with correction
     if result.get("status") == "error":
         formatted += (
-            "\n\n[SYSTEM NOTE: O código Python falhou com erro. "
-            "AÇÃO OBRIGATÓRIA: Leia a mensagem de erro acima, CORRIJA o código, e chame run_python NOVAMENTE. "
-            "Erros comuns: NameError (variável não definida), SyntaxError (aspas/parênteses), "
-            "KeyError (chave inexistente em docs). "
-            "NÃO abandone o run_python após erro — CORRIJA o código e tente novamente.]"
+            "\n\n[SYSTEM NOTE: The Python code failed with an error. "
+            "MANDATORY ACTION: Read the error message above, FIX the code, and call run_python AGAIN. "
+            "Common errors: NameError (undefined variable), SyntaxError (quotes/parentheses), "
+            "KeyError (nonexistent key in docs). "
+            "DO NOT abandon run_python after an error — FIX the code and try again.]"
         )
-        agent_logger.warning("[run_python] System Note anexada: código com erro.")
+        agent_logger.warning("[run_python] System Note appended: code with error.")
 
     return formatted

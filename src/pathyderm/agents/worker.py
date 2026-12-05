@@ -17,7 +17,7 @@ async def run_worker_agent(
     role: str = "extractor",
     prefetch_doc_ids: list | None = None,
     recursion_depth: int = 1,
-    # --- Injetados ---
+    # --- Injected ---
     global_config: dict = None,
     memory=None,
     rag_instance=None,
@@ -30,14 +30,14 @@ async def run_worker_agent(
     query: str = "",
 ):
     """
-    Run an agency mini-loop focused on the task using a cheap model.
-    The Worker only wins the authorized tools and does at most N iterations.
+    Run an agentic mini-loop focused on the task using a cheap model.
+    The Worker only gets the authorized tools and does at most N iterations.
     """
-    # [Aleph Pattern] max_depth constraint. Avoids the Worker generate infinite Workers.
+    # [Aleph Pattern] max_depth constraint. Prevents the Worker from spawning infinite Workers.
     if recursion_depth >= 2 and "spawn_worker" in allowed_tools:
         allowed_tools.remove("spawn_worker")
         agent_logger.info(
-            f"[RLM] spawn_worker removido do Worker secundário (Depth: {recursion_depth}) para impedir recursão infinita."
+            f"[RLM] spawn_worker removed from secondary Worker (Depth: {recursion_depth}) to prevent infinite recursion."
         )
 
     worker_client, worker_model = _resolve_worker_config("worker")
@@ -88,13 +88,13 @@ async def run_worker_agent(
     # Mount task message (with or without built-in prefetch)
     if _prefetch_ctx:
         task_content = (
-            f"TASK PARA EXECUTAR:\n{task}\n\n"
-            f"DOCUMENTOS PRÉ-CARREGADOS (já lidos do banco para você — NÃO precisa chamar read_document):\n\n"
+            f"TASK TO EXECUTE:\n{task}\n\n"
+            f"PRE-LOADED DOCUMENTS (already read from the database for you — you do NOT need to call read_document):\n\n"
             f"{_prefetch_ctx}\n\n"
-            f"Analise o conteúdo acima e submeta o resultado via submit_worker."
+            f"Analyze the content above and submit the result via submit_worker."
         )
     else:
-        task_content = f"TASK PARA EXECUTAR:\n{task}"
+        task_content = f"TASK TO EXECUTE:\n{task}"
 
     w_messages = [
         {"role": "system", "content": worker_sys},
@@ -109,13 +109,13 @@ async def run_worker_agent(
             "type": "function",
             "function": {
                 "name": "submit_worker",
-                "description": "Finalize seu loop e entregue O RESULTADO MAIS COMPLETO que achou ou uma FALHA clara para o Orquestrador Pai.",
+                "description": "Finish your loop and deliver THE MOST COMPLETE RESULT you found or a clear FAILURE to the Parent Orchestrator.",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "final_summary": {
                             "type": "string",
-                            "description": "Um relatório textual em tópicos (uso de bullets) com todos os fatos importantes descobertos. Apenas relate os fatos com marcações de citação OBRIGATÓRIAS no formato [EX], onde X é o ID lido no contexto. Não justifique seus passos.",
+                            "description": "A textual report in topics (using bullets) with all the important facts discovered. Only report the facts with MANDATORY citation markers in the format [EX], where X is the ID read in the context. Do not justify your steps.",
                         }
                     },
                     "required": [],
@@ -124,7 +124,7 @@ async def run_worker_agent(
         }
     )
 
-    agent_logger.info(f"Sub-Agente Ativado ({worker_model}). Focando em '{task[:80]}'...")
+    agent_logger.info(f"Sub-Agent Activated ({worker_model}). Focusing on '{task[:80]}'...")
     import uuid as _uid
 
     _w_spawn_id = f"worker_spawn_{_uid.uuid4().hex[:6]}"
@@ -137,16 +137,16 @@ async def run_worker_agent(
                     "step": {
                         "id": _w_spawn_id,
                         "type": "reasoning",
-                        "title": f"Sub-Agente focando em: {short_task}",
+                        "title": f"Sub-Agent focusing on: {short_task}",
                         "status": "in_progress",
-                        "agent": "Sub-Agente",
+                        "agent": "Sub-Agent",
                         "depth": 1,
                         "input": {
                             "task": task,
                             "prefetched_documents": prefetch_doc_ids if prefetch_doc_ids else [],
                             "context": _prefetch_ctx[:80000]
                             if _prefetch_ctx
-                            else "Nenhum documento pré-carregado.",
+                            else "No pre-loaded documents.",
                         },
                         "items": [],
                     },
@@ -156,7 +156,7 @@ async def run_worker_agent(
             + "\n"
         )
 
-    w_res_summary = "FALHA: Nenhuma conclusão enviada."
+    w_res_summary = "FAILURE: No conclusion submitted."
     _worker_t0 = time.time()
 
     # --- ADAPTIVE RESILIENCE (Claude Code + tool-call agent patterns) ---
@@ -172,11 +172,11 @@ async def run_worker_agent(
         try:
             _w_iter_t = time.time()
             agent_logger.info(
-                f"[Worker] === Iteração {w_it + 1}/{max_iterations} === (role={role}, model={worker_model})"
+                f"[Worker] === Iteration {w_it + 1}/{max_iterations} === (role={role}, model={worker_model})"
             )
             _sp_wllm = _prof_start(
                 f"Worker LLM Call (iter {w_it + 1})",
-                f"Sub-Agente ({worker_model})",
+                f"Sub-Agent ({worker_model})",
                 "worker_llm_call",
                 f"task={task[:100]}",
             )
@@ -193,8 +193,8 @@ async def run_worker_agent(
             _effective_schema = worker_schema
             if w_it == max_iterations - 1:
                 agent_logger.info(
-                    f"[Worker] ÚLTIMA ITERAÇÃO ({w_it + 1}/{max_iterations}) — "
-                    f"forçando schema submit_worker-only"
+                    f"[Worker] LAST ITERATION ({w_it + 1}/{max_iterations}) — "
+                    f"forcing submit_worker-only schema"
                 )
                 _effective_schema = [
                     t for t in worker_schema if t["function"]["name"] == "submit_worker"
@@ -203,11 +203,11 @@ async def run_worker_agent(
                 _findings_hint = ""
                 if _tool_findings:
                     _findings_preview = "\n".join(_tool_findings[-5:])
-                    _findings_hint = f"\n\nRESULTADOS QUE VOCÊ JÁ ENCONTROU:\n{_findings_preview}\n\nSubmeta esses achados agora."
+                    _findings_hint = f"\n\nRESULTS YOU HAVE ALREADY FOUND:\n{_findings_preview}\n\nSubmit these findings now."
                 w_messages.append(
                     {
                         "role": "user",
-                        "content": f"⚠️ ÚLTIMA ITERAÇÃO: Você DEVE chamar submit_worker AGORA com todos os fatos que encontrou. Não chame outras ferramentas.{_findings_hint}",
+                        "content": f"⚠️ LAST ITERATION: You MUST call submit_worker NOW with all the facts you found. Do not call other tools.{_findings_hint}",
                     }
                 )
 
@@ -223,9 +223,9 @@ async def run_worker_agent(
                                 "id": _w_llm_id,
                                 "type": "llm_call",
                                 "tool": "worker_llm_call",
-                                "title": f"Processamento Sub-Agente ({worker_model})",
+                                "title": f"Sub-Agent Processing ({worker_model})",
                                 "status": "in_progress",
-                                "agent": "Sub-Agente",
+                                "agent": "Sub-Agent",
                                 "depth": 2,
                                 "input": {
                                     "system_prompt": worker_sys[:2000],
@@ -256,7 +256,7 @@ async def run_worker_agent(
                 )
             except Exception as w_err:
                 agent_logger.error(
-                    f"[Worker] API Request falhou criticamente: {w_err}",
+                    f"[Worker] API Request failed critically: {w_err}",
                     exc_info=True,
                 )
 
@@ -270,8 +270,8 @@ async def run_worker_agent(
                                     "type": "llm_call",
                                     "tool": "worker_llm_call",
                                     "status": "completed",
-                                    "agent": "Sub-Agente",
-                                    "title": f"Falha na API: {str(w_err)[:40]}",
+                                    "agent": "Sub-Agent",
+                                    "title": f"API failure: {str(w_err)[:40]}",
                                     "items": [],
                                 },
                             },
@@ -287,8 +287,8 @@ async def run_worker_agent(
                     or "413" in err_msg
                     or "timeout" in err_msg.lower()
                 ):
-                    return f"WORKER_FALHOU: A API do modelo Worker recusou a requisição (provável Payload/Contexto grande demais ou Timeout). Tente delegar menos documentos por vez ou fazer buscas textuais precisas. Erro: {err_msg[:200]}"
-                return f"WORKER_FALHOU: Erro na chamada da API LLM: {err_msg[:400]}"
+                    return f"WORKER_FALHOU: The Worker model API rejected the request (likely Payload/Context too large or Timeout). Try delegating fewer documents at a time or running precise text searches. Error: {err_msg[:200]}"
+                return f"WORKER_FALHOU: Error calling the LLM API: {err_msg[:400]}"
 
             _w_llm_elapsed = time.time() - _w_llm_t
 
@@ -318,9 +318,9 @@ async def run_worker_agent(
                                 "id": _w_llm_id,
                                 "type": "llm_call",
                                 "tool": "worker_llm_call",
-                                "title": f"Sub-Agente respondeu em {_w_llm_elapsed:.1f}s{_w_tok_label}",
+                                "title": f"Sub-Agent responded in {_w_llm_elapsed:.1f}s{_w_tok_label}",
                                 "status": "completed",
-                                "agent": "Sub-Agente",
+                                "agent": "Sub-Agent",
                                 "depth": 2,
                                 "metadata": {
                                     "iteration": w_it,
@@ -343,7 +343,7 @@ async def run_worker_agent(
             # Guard: some providers return choices=None on content filter or payload overflow
             if not res_w.choices:
                 agent_logger.warning(
-                    f"[Worker] iter {w_it + 1}: LLM retornou choices vazio/None — tentando submeter resultado parcial"
+                    f"[Worker] iter {w_it + 1}: LLM returned empty/None choices — trying to submit partial result"
                 )
                 # If we already have tool results from previous iterations, use them as summary
                 tool_outputs = [
@@ -354,11 +354,11 @@ async def run_worker_agent(
                 if tool_outputs:
                     w_res_summary = "\n\n".join(str(t)[:2000] for t in tool_outputs[:5])
                     agent_logger.info(
-                        f"[Worker] Recuperado {len(tool_outputs)} resultados de tools como fallback ({len(w_res_summary)} chars)"
+                        f"[Worker] Recovered {len(tool_outputs)} tool results as fallback ({len(w_res_summary)} chars)"
                     )
                 else:
                     w_res_summary = (
-                        f"FALHA: Worker LLM retornou resposta vazia na iteração {w_it + 1}"
+                        f"FAILURE: Worker LLM returned an empty response at iteration {w_it + 1}"
                     )
                 break
 
@@ -366,8 +366,8 @@ async def run_worker_agent(
             tc_count = len(msg_w.tool_calls or [])
             tool_names = ", ".join([tc.function.name for tc in msg_w.tool_calls or []])
             agent_logger.info(
-                f"[⏱ Worker LLM] iter {w_it + 1} em {_w_llm_elapsed:.2f}s → "
-                f"{tc_count} tool_calls ({tool_names or 'nenhuma'})"
+                f"[⏱ Worker LLM] iter {w_it + 1} in {_w_llm_elapsed:.2f}s → "
+                f"{tc_count} tool_calls ({tool_names or 'none'})"
                 f"{', content=' + str(msg_w.content)[:80] if msg_w.content else ''}"
             )
             _prof_end(
@@ -381,25 +381,25 @@ async def run_worker_agent(
 
             if not msg_w.tool_calls:
                 # Worker generated content but forgot to call submit_worker.
-                # Capture the content directly as a final result if you are rich.
+                # Capture the content directly as the final result if it is rich.
                 raw_content = str(msg_w.content or "").strip()
                 if raw_content and len(raw_content) > 50:
                     agent_logger.info(
-                        f"[Worker] iter {w_it + 1}: Sem tool_calls mas com content rico ({len(raw_content)}c) — usando como resultado"
+                        f"[Worker] iter {w_it + 1}: No tool_calls but rich content ({len(raw_content)}c) — using it as the result"
                     )
                     w_res_summary = raw_content
                     break
                 else:
-                    # Content vazio/None — Remove msg_w from history to avoid
+                    # Empty/None content — Remove msg_w from history to avoid
                     # invalid payload (Gemini rejects assistant messages without content)
                     w_messages.pop()
                     agent_logger.warning(
-                        f"[Worker] iter {w_it + 1}: Sem tool_calls e sem content útil — forçando submit"
+                        f"[Worker] iter {w_it + 1}: No tool_calls and no useful content — forcing submit"
                     )
                     w_messages.append(
                         {
                             "role": "user",
-                            "content": "Você parou de chamar ferramentas. Analise o conteúdo disponível e mande o resultado via 'submit_worker'.",
+                            "content": "You stopped calling tools. Analyze the available content and send the result via 'submit_worker'.",
                         }
                     )
                     continue
@@ -431,8 +431,8 @@ async def run_worker_agent(
                 )
 
             _sp_wgather = _prof_start(
-                f"Sub-Agente Execution (parallel, {tc_count} tools)",
-                f"Sub-Agente ({worker_model})",
+                f"Sub-Agent Execution (parallel, {tc_count} tools)",
+                f"Sub-Agent ({worker_model})",
                 "worker_tool_gather",
                 " | ".join(
                     [f"{tc.function.name}({tc.function.arguments[:60]})" for tc in msg_w.tool_calls]
@@ -444,7 +444,7 @@ async def run_worker_agent(
 
             w_results_preview = " | ".join([f"{fn}: {len(str(out))}c" for _, fn, out in gathered])
             agent_logger.info(
-                f"[⏱ Worker Gather] {len(gathered)} tools em {_w_gather_elapsed:.3f}s → {w_results_preview[:200]}"
+                f"[⏱ Worker Gather] {len(gathered)} tools in {_w_gather_elapsed:.3f}s → {w_results_preview[:200]}"
             )
             _prof_end(_sp_wgather, f"{len(gathered)} results: {w_results_preview}")
 
@@ -466,7 +466,7 @@ async def run_worker_agent(
 
             if has_submitted:
                 agent_logger.info(
-                    f"[⏱ Worker iter {w_it + 1}] concluída em {time.time() - _w_iter_t:.2f}s (submitted)"
+                    f"[⏱ Worker iter {w_it + 1}] completed in {time.time() - _w_iter_t:.2f}s (submitted)"
                 )
                 break
 
@@ -483,16 +483,16 @@ async def run_worker_agent(
             )
 
             agent_logger.info(
-                f"[⏱ Worker iter {w_it + 1}] concluída em {time.time() - _w_iter_t:.2f}s (continuando)"
+                f"[⏱ Worker iter {w_it + 1}] completed in {time.time() - _w_iter_t:.2f}s (continuing)"
             )
 
         except Exception as w_e:
-            w_res_summary = f"FALHA do Worker na iteração {w_it}: {w_e!s}"
-            agent_logger.error(f"[Worker] FALHA iter {w_it + 1}: {w_e}")
+            w_res_summary = f"Worker FAILURE at iteration {w_it}: {w_e!s}"
+            agent_logger.error(f"[Worker] FAILURE iter {w_it + 1}: {w_e}")
             break
 
     # POST-LOOP RECOVERY: If worker never called submit_worker, recovery from tool results
-    # This preventions the "FALL: No conclusion sent." (33 chars) → WORKER_FALHOU shell
+    # This prevents the "FAILURE: No conclusion submitted." (33 chars) → WORKER_FALHOU shell
     _lower_sum = w_res_summary.lower()
     _is_failure_phrase = any(
         phrase in _lower_sum
@@ -504,7 +504,7 @@ async def run_worker_agent(
             "nenhuma evidência",
         ]
     )
-    if _is_failure_phrase or "FALHA:" in w_res_summary or len(w_res_summary) < 100:
+    if _is_failure_phrase or "FAILURE:" in w_res_summary or len(w_res_summary) < 100:
         _recovered_parts = []
         for m in w_messages:
             if isinstance(m, dict):
@@ -520,17 +520,17 @@ async def run_worker_agent(
         if _recovered_parts:
             w_res_summary = "\n\n".join(_recovered_parts[:5])
             agent_logger.info(
-                f"[Worker Recovery] Worker não chamou submit_worker, mas recuperou "
-                f"{len(_recovered_parts)} blocos de tool results ({len(w_res_summary)} chars total)"
+                f"[Worker Recovery] Worker did not call submit_worker, but recovered "
+                f"{len(_recovered_parts)} blocks of tool results ({len(w_res_summary)} chars total)"
             )
         else:
             agent_logger.warning(
-                "[Worker Recovery] Nenhum conteúdo útil encontrado nas mensagens do worker"
+                "[Worker Recovery] No useful content found in the worker messages"
             )
 
     agent_logger.info(
         f"[⏱ Worker TOTAL] {time.time() - _worker_t0:.2f}s, "
-        f"{w_it + 1} iterações, resultado={len(w_res_summary)} chars"
+        f"{w_it + 1} iterations, result={len(w_res_summary)} chars"
     )
     if stream_callback:
         await stream_callback(

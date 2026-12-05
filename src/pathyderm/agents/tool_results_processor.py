@@ -4,16 +4,16 @@
 Process `gathered_results` after the parallel asyncio.gather returns.
 Responsible for:
 
-1. Bookkeeping de scratchpad:
+1. Scratchpad bookkeeping:
    - `_has_used_tools = True` → lets you relax tool_choice in the next iteration
    - `_search_tools_used` → used to block leaked-answer downstream
 
 2. Consecutive error tracking (RLM pattern):
-   - Accounts errors "Performance error", "WORKER_FALHOU", "Error:" in the first 50 chars
-   - Signal `should_break=True` while accumulating 3 consecutive errors
-   - Reset to any iteration without error
+   - Counts errors "Error executing", "WORKER_FALHOU", "Error:" in the first 50 chars
+   - Signals `should_break=True` when 3 consecutive errors accumulate
+   - Resets on any iteration without error
 
-3. Append in tool_results_list + NDJSON tool_finish as a result.
+3. Append to tool_results_list + NDJSON tool_finish per result.
 4. `todo_update` NDJSON when tool is `manage_todos`.
 5. Code-Managed Step Advancement (OpenManus PlanningFlow pattern):
    - Step 0 → Step 1: search tools (pathrag_search, rag_search, keyword_search, list_documents)
@@ -22,7 +22,7 @@ Responsible for:
    - Step 3 → submit_answer is advanced by the submission logic itself (not here)
 
 Contract: async generator that returns via out-dict:
-    out["has_spawn_worker"]: bool — a worker rolled? (for extend max_iterations)
+    out["has_spawn_worker"]: bool — did a worker run? (to extend max_iterations)
     out["should_break"]: bool — 3 consecutive errors → quit the action loop
     out["current_step_index"]: int — new plan index (may have advanced)
 """
@@ -45,8 +45,9 @@ _STEP_ADVANCE_MAP = {
 def _has_error_in_results(gathered_results: list) -> bool:
     for _, _, comp_res in gathered_results:
         if isinstance(comp_res, str) and (
-            comp_res.startswith("Erro ao executar")
+            comp_res.startswith(("Error executing", "Erro ao executar"))
             or comp_res.startswith("WORKER_FALHOU")
+            or "Error:" in comp_res[:50]
             or "Erro:" in comp_res[:50]
         ):
             return True
@@ -80,11 +81,11 @@ async def process_tool_results(
             consec = memory.scratchpad.get("_consecutive_errors", 0) + 1
             memory.scratchpad["_consecutive_errors"] = consec
             agent_logger.warning(
-                f"[ErrorThreshold] Erro consecutivo #{consec} (iteração {iteration})"
+                f"[ErrorThreshold] Consecutive error #{consec} (iteration {iteration})"
             )
             if consec >= 3:
                 agent_logger.error(
-                    f"[ErrorThreshold] {consec} erros consecutivos — forçando saída do loop (RLM pattern)."
+                    f"[ErrorThreshold] {consec} consecutive errors — forcing loop exit (RLM pattern)."
                 )
                 should_break = True
         else:
@@ -116,10 +117,10 @@ async def process_tool_results(
                     "step": {
                         "id": f"tool_exec_{tc_res.id}",
                         "type": "tool_finish",
-                        "title": f"{friendly(t_name_res)} concluída",
+                        "title": f"{friendly(t_name_res)} completed",
                         "tool": t_name_res,
                         "status": "completed",
-                        "agent": "Orquestrador",
+                        "agent": "Orchestrator",
                         "depth": 1,
                         "output": compacted_result[:2000] if compacted_result else "",
                         "items": [],

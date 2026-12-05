@@ -42,8 +42,8 @@ def set_logger(log_file: str):
     # Do not propagate to root logger so do not pollute stderr when root
     # has been silenced by other tools (e.g. test_qa_accuracy.py makes
     # basicConfig(level=ERROR)).With propagate=False, PathRAG logs go
-    # ONLY for the file_handler below — exactly what we want for
-    # auditoria de benchmarks.
+    # ONLY to the file_handler below — exactly what we want for
+    # benchmark auditing.
     logger.propagate = False
 
     file_handler = logging.FileHandler(log_file)
@@ -576,7 +576,7 @@ async def save_to_cache(hashing_kv, cache_data: CacheData):
     await hashing_kv.upsert({cache_data.mode: mode_cache})
 
 
-def inject_line_numbers(content: str, start_line: int, filename: str = "Desconhecido") -> str:
+def inject_line_numbers(content: str, start_line: int, filename: str = "Unknown") -> str:
     """Extracted not to repeat in routes.py and context_builder.py."""
     if start_line is None:
         return content
@@ -630,7 +630,7 @@ def inject_line_numbers(content: str, start_line: int, filename: str = "Desconhe
                 in_context_block = True
                 # Maintain "<!-- Context from Page" prefix to ensure compatibility with UI parsers
                 numbered_content.append(
-                    f"<!-- Context from Page {ctx_page_match.group(1)} | Documento Oculto: {filename or 'Desconhecido'} -->"
+                    f"<!-- Context from Page {ctx_page_match.group(1)} | Hidden Document: {filename or 'Unknown'} -->"
                 )
                 continue
             if "<!-- End Context -->" in line:

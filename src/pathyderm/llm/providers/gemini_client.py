@@ -4,9 +4,9 @@ Gemini provider adapter.
 WARNING: Gemini has two paths:
 1. API traditional key (genai.Client) — implemented here
 2. OAuth Code Assist (free tier Gemini Code) — is in
-   `pathrag.core.llm.gemini` legado (672 linhas, OAuth complexo).
+   legacy `pathrag.core.llm.gemini` (672 lines, complex OAuth).
 
-This adapter covers the path 1. Migration of the OAuth becomes as TODO PR 10b.
+This adapter covers path 1. Migrating the OAuth path is a TODO for PR 10b.
 
 Supported models: gemini-2.5-flash, gemini-2.5-pro, gemini-3-*-preview.
 """
@@ -31,11 +31,11 @@ def get_client():
     try:
         from google import genai
     except ImportError as exc:
-        raise RuntimeError("google-genai package não instalado. `uv add google-genai`") from exc
+        raise RuntimeError("google-genai package not installed. `uv add google-genai`") from exc
 
     settings = get_settings()
     if not settings.gemini_api_key:
-        raise RuntimeError("GEMINI_API_KEY não setado.")
+        raise RuntimeError("GEMINI_API_KEY not set.")
     return genai.Client(api_key=settings.gemini_api_key)
 
 

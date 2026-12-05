@@ -4,7 +4,7 @@ PipelineResult — buffered collection of a pipeline execution.
 `Pipeline.run()` is streaming-first (`AsyncIterator[PipelineEvent]`), but
 in tests / scripts / non-streaming clients it is useful to have the full result
 aggregate. `collect_pipeline()` in `protocol.py` does the collection and returns this
-classe.
+class.
 
 DO NOT use in production request handler — loses streaming, holds everything in
 memory, delay the response until the pipeline is finished.
@@ -30,8 +30,8 @@ from pathyderm.streaming.events import (
 class PipelineResult:
     """Aggregated result of a complete pipeline execution.
 
-    Built by `collect_pipeline()`. Unchangeable — makes it easy to use in tests
-    No wolfy on side-effects.
+    Built by `collect_pipeline()`. Immutable — makes it easy to use in tests
+    without worrying about side-effects.
 
     Attributes:
         events: chronological list of ALL events issued.
@@ -39,13 +39,13 @@ class PipelineResult:
             is the concatenation of the tokens; when it issued non-empty Final.answer,
             Use that value.
         quotes: list of citations of the Final event (if any).
-        usage: dict de usage do Final event (tokens, cost) se houver.
+        usage: usage dict from the Final event (tokens, cost), if any.
         error: present if the last event was Error; otherwise None.
-        completed: True finished with Final, False if Error/cancelado.
-        pipeline_name: name of the pipeline that rotated (Started).
+        completed: True if finished with Final, False if Error/cancelled.
+        pipeline_name: name of the pipeline that ran (Started).
         trace_id: Propagated trace ID.
         token_count: number of TokenDelta events issued.
-        methadata: combined dict of Started/Final methadata.
+        metadata: combined dict of Started/Final metadata.
     """
 
     events: list[PipelineEvent]

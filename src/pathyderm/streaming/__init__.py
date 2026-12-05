@@ -1,11 +1,11 @@
 """Streaming layer — typed pipeline events + codecs (legacy/SSE).
 
-Pipelines emitem `PipelineEvent` (frozen dataclasses, discriminated union).
-API (chats/routes.py) layer uses `codecs` to serialize to the wire format
-(NDJSON of the current frontend, or other futures).
+Pipelines emit `PipelineEvent` (frozen dataclasses, discriminated union).
+The API layer (chats/routes.py) uses `codecs` to serialize to the wire format
+(NDJSON for the current frontend, or future others).
 
-NEVER let a pipeline emit direct string JSON. Pipeline issues Event;
-serializer faz wire format.
+NEVER let a pipeline emit a JSON string directly. The pipeline emits an Event;
+the serializer produces the wire format.
 """
 
 from .events import (

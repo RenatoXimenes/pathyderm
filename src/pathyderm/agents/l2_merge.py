@@ -2,11 +2,11 @@
 [Slice 15] L2 Scratchpad Merge — Extracted from agent_engine.py (Strangler Fig)
 
 Replaces the old L2 (LLM-based scratchpad distill) with a deterministic merge
-of the workers summaries produced by spawn_worker. Executed at the beginning of each
-iteration (iteration > 1) before the main call LLM.
+of the worker summaries produced by spawn_worker. Executed at the beginning of each
+iteration (iteration > 1) before the main LLM call.
 
 Responsible for:
-- Detect worker summaries in recent shift messages
+- Detect worker summaries in recent turn messages
 - Extract facts (lists, quotations [E.], sentences with [id_doc...]) without LLM
 - Deduplicate and maintain window of 100 facts in memory.scratchpad["discovered_facts"]
 - Issue NDJSON thinking steps (tool_use/tool_finish) to Agent Trace
@@ -35,8 +35,8 @@ async def execute_l2_merge(
 ) -> AsyncGenerator[str, None]:
     """L2 Scratchpad deterministic Merge (without LLM).
 
-    Yields NDJSON thinking steps quando houver worker summaries para processar.
-    Muta memory.scratchpad (discovered_facts, current_state) in-place.
+    Yields NDJSON thinking steps when there are worker summaries to process.
+    Mutates memory.scratchpad (discovered_facts, current_state) in-place.
     """
     if iteration <= 1:
         return
@@ -57,6 +57,7 @@ async def execute_l2_merge(
                     or "📋 RESUMO" in content
                     or "📌 FATOS" in content
                     or "FALHA" in content
+                    or "FAILURE" in content
                 ):
                     if "--- RESULTADO DO DOCUMENTO" in content:
                         # MAP-REDUCE: split mega string to prevent massive truncation
@@ -68,7 +69,7 @@ async def execute_l2_merge(
                         worker_summaries.append(content[:4000])
 
         if not worker_summaries:
-            memory.scratchpad["current_state"] = f"Turno {iteration}."
+            memory.scratchpad["current_state"] = f"Turn {iteration}."
             return
 
         log_citation_event(
@@ -79,9 +80,9 @@ async def execute_l2_merge(
         )
         _sp_l2 = prof_start(
             "Merge Worker Summaries (L2)",
-            "Orquestrador",
+            "Orchestrator",
             "worker_summary_merge",
-            f"iteração {iteration}",
+            f"iteration {iteration}",
         )
 
         _merge_id = f"l2_merge_{uuid.uuid4().hex[:6]}"
@@ -92,7 +93,7 @@ async def execute_l2_merge(
                     "step": {
                         "id": _merge_id,
                         "type": "tool_use",
-                        "title": "↳ Sistema: Extraindo Fatos Relevantes (L2)",
+                        "title": "↳ System: Extracting Relevant Facts (L2)",
                         "tool": "merge_worker_summaries",
                         "input": {
                             "worker_summaries_detected": len(worker_summaries),
@@ -122,6 +123,14 @@ async def execute_l2_merge(
                     "erro ao",
                     "não encontrado",
                     "falhou:",
+                    "failure:",
+                    "insufficient result",
+                    "no conclusion",
+                    "error reading",
+                    "error calling",
+                    "error executing",
+                    "not found",
+                    "failed:",
                 )
             ):
                 agent_logger.info(
@@ -144,7 +153,7 @@ async def execute_l2_merge(
                 ]
                 facts = [f"{s}." for s in sentences[:5] if "[E" in s or "[id_doc" in s]
 
-            new_facts.extend(facts[:10])  # Max 10 por summary
+            new_facts.extend(facts[:10])  # Max 10 per summary
 
             for f in new_facts:
                 if f not in memory.scratchpad.get("discovered_facts", []):
@@ -155,8 +164,8 @@ async def execute_l2_merge(
                 memory.scratchpad["discovered_facts"] = memory.scratchpad["discovered_facts"][-100:]
 
             memory.scratchpad["current_state"] = (
-                f"Turno {iteration}: {len(worker_summaries)} worker summaries processados, "
-                f"{len(new_facts)} novos fatos extraídos."
+                f"Turn {iteration}: {len(worker_summaries)} worker summaries processed, "
+                f"{len(new_facts)} new facts extracted."
             )
 
         prof_end(
@@ -200,10 +209,10 @@ async def execute_l2_merge(
         )
     elif had_tool_results and not should_update_l2:
         agent_logger.debug(
-            f"[SHM L2] Iteração {iteration}: L2 desativado (iteration < 2 e scratchpad não saturado). "
-            f"Fatos atuais: {len(memory.scratchpad.get('discovered_facts', []))}"
+            f"[SHM L2] Iteration {iteration}: L2 disabled (iteration < 2 and scratchpad not saturated). "
+            f"Current facts: {len(memory.scratchpad.get('discovered_facts', []))}"
         )
     else:
         agent_logger.debug(
-            f"[SHM L2] Iteração {iteration}: Sem tool results, pulando atualização de Scratchpad."
+            f"[SHM L2] Iteration {iteration}: No tool results, skipping Scratchpad update."
         )

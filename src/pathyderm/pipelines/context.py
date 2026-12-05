@@ -7,8 +7,8 @@ Contains:
 - DB session / namespaces (storage)
 - dispatcher (LLM calls — `dispatch(LLMRequest)`)
 - trace_id (request scope)
-- cancel_token (asyncio.Event que dispara em HTTP cancel/timeout)
-- logger / metrics (observabilidade)
+- cancel_token (asyncio.Event that fires on HTTP cancel/timeout)
+- logger / metrics (observability)
 - clock (testable — `time.monotonic` injected)
 
 DO NOT contain:
@@ -46,7 +46,7 @@ class PipelineContext:
     Attributes:
         trace_id: Trace ID for this request (comes from middleware)
         request_id: Request HTTP ID
-        dispatcher: callable async (LLMRequest) → LLMResponse. Tipicamente
+        dispatcher: async callable (LLMRequest) → LLMResponse. Typically
             `pathyderm.llm.dispatch`. Inject this dependency for testing.
         db_session: SQLAlchemy or None session (only-read pipelines).
             Use `with db_session.begin():` if it is to mutate.
@@ -57,11 +57,11 @@ class PipelineContext:
             getLogger in pipeline scope).
         metrics: callable optional to emit metrics (latency, count, etc).
             None = no-op.
-        clock: callable retornando float (monotonic seconds). Default
+        clock: callable returning float (monotonic seconds). Default
             `time.monotonic`. Inject the clock for tests.
         resources: type-by-convention bag for non-request resources
             fit in the fields above. Ex: `resources["legacy"] = LegacyResources(
-            rag, global_config, query_param_kwargs)` pro adapter legacy.
+            rag, global_config, query_param_kwargs)` for the legacy adapter.
             New pipelines should NOT use `resources` — use typed fields.
     """
 

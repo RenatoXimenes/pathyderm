@@ -212,9 +212,9 @@ async def long_context_query_stream(
             "step": {
                 "id": "long_context_prep",
                 "type": "reasoning",
-                "title": "Preparando contexto longo (todos os documentos)",
+                "title": "Preparing long context (all documents)",
                 "status": "in_progress",
-                "items": [f"{len(documents)} documento(s) carregado(s)"],
+                "items": [f"{len(documents)} document(s) loaded"],
             },
         }
     )
@@ -223,7 +223,7 @@ async def long_context_query_stream(
     doc_parts: list[str] = []
     source_items: list[dict] = []
     for idx, doc in enumerate(documents):
-        filename = doc.get("filename", f"documento_{idx + 1}")
+        filename = doc.get("filename", f"document_{idx + 1}")
         content = doc.get("content", "")
         if not content:
             continue
@@ -243,7 +243,7 @@ async def long_context_query_stream(
         )
 
     full_context = "<documents>\n" + "\n\n".join(doc_parts) + "\n</documents>"
-    step_timings["Preparação de Contexto"] = round(time.time() - total_start_time, 2)
+    step_timings["Context Preparation"] = round(time.time() - total_start_time, 2)
 
     # 3. Complete the thinking step
     yield _as_event(
@@ -252,13 +252,13 @@ async def long_context_query_stream(
             "step": {
                 "id": "long_context_prep",
                 "type": "reasoning",
-                "title": "Preparando contexto longo (todos os documentos)",
+                "title": "Preparing long context (all documents)",
                 "status": "completed",
                 "items": [
-                    f"{len(documents)} documento(s) carregado(s)",
-                    f"Tamanho total do contexto: ~{len(full_context):,} caracteres",
+                    f"{len(documents)} document(s) loaded",
+                    f"Total context size: ~{len(full_context):,} characters",
                 ],
-                "metadata": {"duration_s": step_timings.get("Preparação de Contexto", 0.0)},
+                "metadata": {"duration_s": step_timings.get("Context Preparation", 0.0)},
             },
         }
     )
@@ -271,21 +271,21 @@ async def long_context_query_stream(
         rag_base = usr_prompts.get("rag_response") or PROMPTS["rag_response"]
         system_prompt = rag_base.format(
             context_data="{context_data}",
-            response_type="um resumo detalhado das informações",
+            response_type="a detailed summary of the information",
             scope_block="",
         )
 
     system_prompt += (
-        "\n\n---AVISO IMPORTANTE SOBRE MODO LONG CONTEXT---\n"
-        "Você está processando o(s) documento(s) em sua TOTALIDADE. "
-        "Você DEVE citar os documentos usando o id_doc fornecido nas tags <document> para "
-        "comprovar suas afirmações.\n"
-        "REGRAS OBRIGATÓRIAS:\n"
-        "1. Descreva SOMENTE fatos, tópicos ou seções que aparecem EXPLICITAMENTE "
-        "nos documentos fornecidos.\n"
-        "2. NÃO invente, infira ou 'complete' partes que não estejam no texto.\n"
-        "3. Cada seção ou fato mencionado DEVE ter uma citação [id_doc:X] válida.\n"
-        "4. NUNCA cite um [id_doc] que não esteja explícito nas tags <document>."
+        "\n\n---IMPORTANT NOTICE ABOUT LONG CONTEXT MODE---\n"
+        "You are processing the document(s) in their ENTIRETY. "
+        "You MUST cite the documents using the id_doc provided in the <document> tags to "
+        "support your claims.\n"
+        "MANDATORY RULES:\n"
+        "1. Describe ONLY facts, topics or sections that appear EXPLICITLY "
+        "in the provided documents.\n"
+        "2. DO NOT invent, infer or 'complete' parts that are not in the text.\n"
+        "3. Every section or fact mentioned MUST have a valid [id_doc:X] citation.\n"
+        "4. NEVER cite an [id_doc] that is not explicit in the <document> tags."
     )
 
     if "{context_data}" in system_prompt:
@@ -299,7 +299,7 @@ async def long_context_query_stream(
         "context_chars": len(full_context),
         "user_query": query,
         "system_prompt": final_system_prompt[:2500]
-        + "\n... [Restante do contexto truncado para não travar a interface] ..."
+        + "\n... [Rest of the context truncated to avoid freezing the interface] ..."
         if len(final_system_prompt) > 2500
         else final_system_prompt,
         "history_messages": history_messages or [],
@@ -371,7 +371,7 @@ async def long_context_query_stream(
                                 "step": {
                                     "id": "llm_reasoning",
                                     "type": "reasoning",
-                                    "title": "Raciocínio do modelo",
+                                    "title": "Model reasoning",
                                     "status": "in_progress",
                                     "items": [],
                                 },
@@ -392,7 +392,7 @@ async def long_context_query_stream(
                                 "step": {
                                     "id": "llm_reasoning",
                                     "type": "reasoning",
-                                    "title": "Raciocínio do modelo",
+                                    "title": "Model reasoning",
                                     "status": "completed",
                                     "items": [summary] if summary else [],
                                 },
@@ -422,8 +422,8 @@ async def long_context_query_stream(
                     )
                     yield _as_event({"type": "token", "content": clean})
 
-        step_timings["Geração de Resposta"] = round(time.time() - generation_start_time, 2)
-        step_timings["Tempo Total"] = round(time.time() - total_start_time, 2)
+        step_timings["Response Generation"] = round(time.time() - generation_start_time, 2)
+        step_timings["Total Time"] = round(time.time() - total_start_time, 2)
         retrieval_info["step_timings"] = step_timings
         yield _as_event({"type": "meta", "data": retrieval_info})
 
@@ -493,7 +493,7 @@ async def kg_query_stream(
         f"DEBUG STREAM: llm_provider={llm_provider}, agent_mode={is_agent_mode}, vcd_mode={is_vcd_mode}"
     )
 
-    # “SOTA 2026 cools — active flag telemetry” “audit”
+    # SOTA 2026 knobs — active flag telemetry (audit)
     _sota_addon = (global_config or {}).get("addon_params", {}) or {}
     _sota_flags = {
         k: _sota_addon.get(k)
@@ -508,7 +508,7 @@ async def kg_query_stream(
         if _sota_addon.get(k) is not None
     }
     if _sota_flags:
-        logger.info(f"[SOTA-2026] flags ativas: {_sota_flags}")
+        logger.info(f"[SOTA-2026] active flags: {_sota_flags}")
 
     # ── VCD Mode: VeritasGate Proof-Gated Generation ──
     if is_vcd_mode:
@@ -529,13 +529,13 @@ async def kg_query_stream(
             yield event_str
         return
 
-    # “Guard: models <3B do not support tool-calling agency ““
-    # Small models (1-2B) do not follow the tool calls protocol: try
-    # respond directly, are blocked by leaked_answer_blocked, and enter into
+    # Guard: models <3B do not support tool-calling agency.
+    # Small models (1-2B) do not follow the tool-call protocol: they try to
+    # answer directly, get blocked by leaked_answer_blocked, and enter a
     # max_output_recovery loop without ever calling a tool. Result:
-    # 5+ minutes of latency with 0 facts discovered
-    # for direct RAG (FocusedQA) pipeline, which works perfectly with
-    # Small models.
+    # 5+ minutes of latency with 0 facts discovered. Downgrade to the
+    # direct RAG (FocusedQA) pipeline, which works perfectly with
+    # small models.
     if is_agent_mode:
         _MIN_AGENT_PARAMS_B = 3.0
         try:
@@ -545,9 +545,9 @@ async def kg_query_stream(
             _est_b = _cap.get("est_params_b", 0.0)
             if 0 < _est_b < _MIN_AGENT_PARAMS_B:
                 logger.warning(
-                    f"[AgentGuard] Modelo ~{_est_b}B (<{_MIN_AGENT_PARAMS_B}B) — "
-                    f"degradando agent_mode para RAG direto (FocusedQA). "
-                    f"Modelos <3B não suportam tool-calling de forma confiável."
+                    f"[AgentGuard] Model ~{_est_b}B (<{_MIN_AGENT_PARAMS_B}B) — "
+                    f"downgrading agent_mode to direct RAG (FocusedQA). "
+                    f"Models <3B do not support tool-calling reliably."
                 )
                 is_agent_mode = False
                 yield _as_event(
@@ -556,17 +556,17 @@ async def kg_query_stream(
                         "step": {
                             "id": "agent_guard_downgrade",
                             "type": "reasoning",
-                            "title": f"⚠️ Modelo muito pequeno (~{_est_b}B) — modo agente desativado",
+                            "title": f"⚠️ Model too small (~{_est_b}B) — agent mode disabled",
                             "status": "completed",
                             "items": [
-                                f"Modelos com menos de {_MIN_AGENT_PARAMS_B}B parâmetros não suportam "
-                                f"tool-calling de forma confiável. Usando busca RAG direta.",
+                                f"Models with fewer than {_MIN_AGENT_PARAMS_B}B parameters do not support "
+                                f"tool-calling reliably. Using direct RAG search.",
                             ],
                         },
                     }
                 )
         except Exception as _guard_err:
-            logger.debug(f"[AgentGuard] Probe falhou (non-fatal): {_guard_err}")
+            logger.debug(f"[AgentGuard] Probe failed (non-fatal): {_guard_err}")
 
     if is_agent_mode:
 
@@ -594,7 +594,7 @@ async def kg_query_stream(
         # If we yield an in_progress event and then await the LLM call, the await
         # cannot run until the client drains the yield via TCP. If the browser tab
         # is throttled or backgrounded, the TCP window fills and the yield blocks
-        # for 30-60s — making the UI appear stuck on "Contextualizando...".
+        # for 30-60s — making the UI appear stuck on "Contextualizing...".
         # Solution: run the rewrite eagerly, then emit both events together.
         agent_query = query
         _rewrite_done = False
@@ -625,7 +625,7 @@ async def kg_query_stream(
                     "step": {
                         "id": "agent_boot_rewrite",
                         "type": "reasoning",
-                        "title": "Contextualizando histórico de conversa",
+                        "title": "Contextualizing conversation history",
                         "status": "in_progress",
                         "items": [],
                     },
@@ -646,10 +646,10 @@ async def kg_query_stream(
         _user_max_iter = global_config.get("agent_max_iterations", 0) or 0
         _effective_max_iter = _user_max_iter if _user_max_iter > 0 else 8
 
-        # Involves the stream with the trace recordr to persist the run in
-        # `agent_traces` (restore lost functionality in migration of
-        # Slices). Does not modify the NDJSON contract — only intercepts each
-        # Yield to enrich and record in the bank in background thread.
+        # Wrap the stream with the trace recorder to persist the run in
+        # `agent_traces` (restores functionality lost in the slices
+        # migration). Does not modify the NDJSON contract — only intercepts each
+        # yield to enrich it and record it in the database in a background thread.
         from pathyderm.agents.trace_recorder import record_agent_trace
 
         _agent_stream = agent_query_stream(
@@ -678,7 +678,7 @@ async def kg_query_stream(
             "step": {
                 "id": "intent",
                 "type": "reasoning",
-                "title": "Analisando intenção e extraindo palavras-chave",
+                "title": "Analyzing intent and extracting keywords",
                 "status": "in_progress",
                 "items": [],
             },
@@ -713,11 +713,11 @@ async def kg_query_stream(
                         "step": {
                             "id": "query_rewrite",
                             "type": "reasoning",
-                            "title": "Contextualizando pergunta",
+                            "title": "Contextualizing question",
                             "status": "completed",
                             "items": [
-                                f"Pergunta original: {query}",
-                                f"Pergunta reformulada: {rewritten}",
+                                f"Original question: {query}",
+                                f"Rewritten question: {rewritten}",
                             ],
                         },
                     }
@@ -736,12 +736,12 @@ async def kg_query_stream(
 
     intent_start_time = time.time()
 
-    # “Focused QA: redirects kw extraction to the main LLM” –
-    # `keyword_extraction_model` often points to a local server
-    # custom (qwen3.5-0.8b-server) that hangs in reasoning (we saw 287s in a
+    # Focused QA: redirect kw extraction to the main LLM.
+    # `keyword_extraction_model` often points to a custom local server
+    # (qwen3.5-0.8b-server) that hangs in reasoning (we saw 287s in a
     # real case). On the focused QA (default) path, force the kw extraction to
     # use the same chat model (DeepInfra) with thinking OFF — fast and
-    # deterministico.
+    # deterministic.
     _focused_qa = bool(global_config.get("addon_params", {}).get("use_focused_qa", True))
     kw_model_spec = global_config.get("keyword_extraction_model")
     if _focused_qa:
@@ -758,7 +758,7 @@ async def kg_query_stream(
             "custom",
         ):
             kw_model_spec = f"{_main_provider}:{_main_model_name}"
-            logger.info(f"[FocusedQA] kw_extraction redirecionado para {kw_model_spec}")
+            logger.info(f"[FocusedQA] kw_extraction redirected to {kw_model_spec}")
 
     try:
         # Use a dedicated fast model for keyword extraction if configured
@@ -801,8 +801,8 @@ async def kg_query_stream(
             }
             if not is_reasoning:
                 kwargs["temperature"] = 0.01
-            # Always disables thinking for keyword extraction to avoid locking on reaction models,
-            # whether or not to be in focused_qa.
+            # Always disable thinking for keyword extraction to avoid hangs on reasoning models,
+            # whether or not focused_qa is on.
             kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
 
             try:
@@ -815,10 +815,10 @@ async def kg_query_stream(
                 else:
                     raise e
         else:
-            # [MIDIFIED BY USER] Bypassing LLM call for keywords
+            # [MODIFIED BY USER] Bypassing LLM call for keywords
             # result = await use_model_func(kw_prompt, keyword_extraction=True)
             result = "{}"
-        step_timings["Extração de Intenção"] = round(time.time() - intent_start_time, 2)
+        step_timings["Intent Extraction"] = round(time.time() - intent_start_time, 2)
 
         # Log raw result for diagnostics (critical for debugging small models)
         logger.info(
@@ -852,11 +852,11 @@ async def kg_query_stream(
             )
     except Exception as e:
         logger.warning(f"Failed to perform/parse keyword extraction for stream mode: {e}")
-        step_timings["Extração de Intenção"] = round(time.time() - intent_start_time, 2)
+        step_timings["Intent Extraction"] = round(time.time() - intent_start_time, 2)
 
-        error_msg = f"Erro na extração de palavras-chave: {e!s}"
+        error_msg = f"Keyword extraction error: {e!s}"
         if "401" in str(e) or "api key" in str(e).lower():
-            error_msg = "Erro de Autenticação (401): Chave de API inválida/ausente no provedor de extração. O Grafo de Conhecimento NÃO PÔDE ser acionado."
+            error_msg = "Authentication Error (401): invalid/missing API key at the extraction provider. The Knowledge Graph COULD NOT be triggered."
 
         yield _as_event(
             {
@@ -864,10 +864,10 @@ async def kg_query_stream(
                 "step": {
                     "id": "intent",
                     "type": "reasoning",
-                    "title": "⚠️ Falha na Extração de Palavras-chave",
+                    "title": "⚠️ Keyword Extraction Failed",
                     "status": "error",
                     "items": [error_msg],
-                    "metadata": {"duration_s": step_timings.get("Extração de Intenção", 0.0)},
+                    "metadata": {"duration_s": step_timings.get("Intent Extraction", 0.0)},
                 },
             }
         )
@@ -919,17 +919,17 @@ async def kg_query_stream(
     all_keywords = list({*hl_keywords, *ll_keywords})
     _intent_items = all_keywords if all_keywords else [effective_query]
     if _kw_fallback_used:
-        _intent_items.append("⚠️ Extração automática falhou — buscando com a pergunta diretamente")
+        _intent_items.append("⚠️ Automatic extraction failed — searching with the question directly")
     yield _as_event(
         {
             "type": "thinking",
             "step": {
                 "id": "intent",
                 "type": "reasoning",
-                "title": "Analisando intenção e extraindo palavras-chave",
+                "title": "Analyzing intent and extracting keywords",
                 "status": "completed",
                 "items": _intent_items,
-                "metadata": {"duration_s": step_timings.get("Extração de Intenção", 0.0)},
+                "metadata": {"duration_s": step_timings.get("Intent Extraction", 0.0)},
             },
         }
     )
@@ -940,7 +940,7 @@ async def kg_query_stream(
             "step": {
                 "id": "graph",
                 "type": "reasoning",
-                "title": "Buscando contexto na base de conhecimento",
+                "title": "Searching the knowledge base for context",
                 "status": "in_progress",
                 "items": [],
             },
@@ -954,9 +954,9 @@ async def kg_query_stream(
     ll = ", ".join(ll_keywords) if ll_keywords else ""
     hl = ", ".join(hl_keywords) if hl_keywords else ""
 
-    # “focused_qa engine: pipeline extractive (rerank + fusion + top-N)”
-    # Default path of factual QA after unification. Default ON; only shut down
-    # via advanced_config.use_focused_qa=explicit false.
+    # focused_qa engine: extractive pipeline (rerank + fusion + top-N).
+    # Default factual-QA path after unification. Default ON; only turned off
+    # via an explicit advanced_config.use_focused_qa=false.
     _addon = global_config.get("addon_params", {}) or {}
     _use_focused_qa = bool(_addon.get("use_focused_qa", True))
     if _use_focused_qa and not is_agent_mode:
@@ -965,20 +965,20 @@ async def kg_query_stream(
         _ap = global_config.get("addon_params", {}) or {}
         # Settings-driven, no fallback. The 3 K's have been validated in rag_manager:
         #   - query_param.top_k = default_chat_chunks (k base, retrieval)
-        #   - addon_params.rerank_pool_k (pool de rerank)
+        #   - addon_params.rerank_pool_k (rerank pool)
         #   - addon_params.final_context_k (top_n final)
-        # If you're missing, you're lifting ValueError.
+        # If any is missing, raise ValueError.
         if not query_param.top_k:
             raise ValueError(
-                "[FocusedQA] query_param.top_k não definido. "
-                "Configure default_chat_chunks no UI/DB."
+                "[FocusedQA] query_param.top_k is not set. "
+                "Configure default_chat_chunks in the UI/DB."
             )
         _pool = _ap.get("rerank_pool_k")
         _top_n = _ap.get("final_context_k")
         if _pool is None or _top_n is None:
             raise ValueError(
-                "[FocusedQA] addon_params incompleto. "
-                f"pool={_pool}, top_n={_top_n}. Configure no UI."
+                "[FocusedQA] addon_params incomplete. "
+                f"pool={_pool}, top_n={_top_n}. Configure it in the UI."
             )
         _user_text_budget = query_param.max_token_for_text_unit or 32000
         query_param = _replace(
@@ -990,11 +990,11 @@ async def kg_query_stream(
             f"[FocusedQA] settings: k_base={query_param.top_k}, rerank_pool={_pool}, top_n={_top_n}"
         )
 
-    # ── Query Decomposition (Semana 2, multi-hop) ──
+    # ── Query Decomposition (Week 2, multi-hop) ──
     # Heuristic detector (free) decides if the question is multi-hop.
-    # If yes and flag opt-in on, +1 LLM call decomposes into sub-questions.
-    # Sub-questions have seen expansion_queries from _build_query_context
-    # (vector + BM25 extra; without replicating grafo/reranker).
+    # If yes and the opt-in flag is on, +1 LLM call decomposes into sub-questions.
+    # Sub-questions become expansion_queries for _build_query_context
+    # (extra vector + BM25; without replicating graph/reranker).
     expansion_queries: list[str] = []
     decomposition_report: dict = {}
     _enable_decomp = bool(
@@ -1027,7 +1027,7 @@ async def kg_query_stream(
             else:
                 decomposition_report["sub_questions"] = [query]
         except Exception as e:
-            logger.warning(f"[QueryDecomp] falhou (non-fatal): {type(e).__name__}: {e}")
+            logger.warning(f"[QueryDecomp] failed (non-fatal): {type(e).__name__}: {e}")
             decomposition_report["error"] = str(e)
 
     import asyncio
@@ -1084,20 +1084,20 @@ async def kg_query_stream(
     _db_search_time = _debug_info.get("db_search_time", 0.0)
     _search_time = _total_retrieval_time - _rerank_time
 
-    # Granularity: subdivide Search Vetores/Grafo Embedding API + Bank Search
+    # Granularity: split Vector/Graph Search into Embedding API + Database Search
     if _embedding_api_time > 0:
         step_timings["Embedding API"] = round(_embedding_api_time, 2)
     if _db_search_time > 0:
-        step_timings["Busca no Banco"] = round(_db_search_time, 2)
-    # Tempo residual (BM25, overhead, dedup, etc.)
+        step_timings["Database Search"] = round(_db_search_time, 2)
+    # Residual time (BM25, overhead, dedup, etc.)
     _residual = _search_time - _embedding_api_time - _db_search_time
     if _residual > 0.5:
-        step_timings["Busca (outros)"] = round(_residual, 2)
+        step_timings["Search (other)"] = round(_residual, 2)
     elif _embedding_api_time == 0 and _db_search_time == 0:
         # Fallback: If we don't have sub-times, show the total as before
-        step_timings["Busca de Vetores/Grafo"] = round(_search_time, 2)
+        step_timings["Vector/Graph Search"] = round(_search_time, 2)
     if _rerank_time > 0:
-        step_timings["Rerank Semântico"] = round(_rerank_time, 2)
+        step_timings["Semantic Rerank"] = round(_rerank_time, 2)
 
     compression_trace = None
     if _addon.get("llm_context_compression_enabled"):
@@ -1155,11 +1155,11 @@ async def kg_query_stream(
 
     graph_items = []
     if retrieval_info and retrieval_info.get("graph_found"):
-        graph_items.append("Entidades e relações localizadas no grafo")
+        graph_items.append("Entities and relations found in the graph")
     if retrieval_info and retrieval_info.get("vector_found"):
-        graph_items.append("Chunks recuperados via busca vetorial")
+        graph_items.append("Chunks retrieved via vector search")
     if retrieval_info and retrieval_info.get("bm25_found"):
-        graph_items.append("Resultados encontrados via busca lexical (BM25)")
+        graph_items.append("Results found via lexical search (BM25)")
 
     yield _as_event(
         {
@@ -1167,7 +1167,7 @@ async def kg_query_stream(
             "step": {
                 "id": "graph",
                 "type": "reasoning",
-                "title": "Buscando contexto na base de conhecimento",
+                "title": "Searching the knowledge base for context",
                 "status": "completed",
                 "items": graph_items,
                 "metadata": {"duration_s": round(_total_retrieval_time, 2)},
@@ -1189,9 +1189,9 @@ async def kg_query_stream(
 
     # Synchronized with FocusedQA bypass gate on LLM call (line ~1390):
     # when bypass=True, DO NOT use minimalist extractive prompt — it instructs
-    # the model to be answered "Not found in documents." in case of lack of
-    # literal match, which regresses to the 30 chars reply in typo queries
-    # or paraphrase. Under bypass falls into normal rag_response.
+    # the model to answer "Not found in documents." when there is no
+    # literal match, which regresses to 30-char replies on typo or paraphrase
+    # queries. Under bypass it falls into the normal rag_response.
     _focused_qa_bypass_for_prompt = bool(
         (global_config.get("addon_params", {}) or {}).get("focused_qa_stream_bypass", True)
     )
@@ -1200,24 +1200,24 @@ async def kg_query_stream(
         sys_prompt = usr_prompts.get("general_chat_response") or PROMPTS["general_chat_response"]
         context_data = []
         retrieval_info_dict["fallback"] = True
-        retrieval_info_dict["context"] = "Nenhum contexto recuperado."
+        retrieval_info_dict["context"] = "No context retrieved."
     elif (
         _use_focused_qa
         and not is_agent_mode
         and not query_param.system_prompt
         and not _focused_qa_bypass_for_prompt
     ):
-        # Prompt extractive minimalist: 4× more accurate than the "stricter auditor"
-        # with Qwen 0.8B. Small models do not follow complex rules — how much
-        # Simpler the prompt, more precise.
+        # Minimalist extractive prompt: 4× more accurate than the "stricter auditor"
+        # with Qwen 0.8B. Small models do not follow complex rules — the
+        # simpler the prompt, the more precise.
         prompt_context = _extract_xml_documents_block(context) or context
         sys_prompt = (
-            "Extraia a resposta literal dos documentos fornecidos. Sem paráfrase, "
-            "sem invenção. Se a informação não estiver nos documentos, diga "
-            "exatamente: 'Não encontrado nos documentos.'\n\n"
-            f"DOCUMENTOS:\n{prompt_context}\n\n"
-            "INSTRUÇÃO: Responda APENAS com o trecho literal que responde à pergunta. "
-            "Preserve identificadores (#id, Id., códigos, valores) exatamente como aparecem."
+            "Extract the literal answer from the provided documents. No paraphrasing, "
+            "no invention. If the information is not in the documents, say "
+            "exactly: 'Não encontrado nos documentos.'\n\n"
+            f"DOCUMENTS:\n{prompt_context}\n\n"
+            "INSTRUCTION: Answer ONLY with the literal excerpt that answers the question. "
+            "Preserve identifiers (#id, Id., codes, values) exactly as they appear."
         )
     elif query_param.system_prompt:
         if "{context_data}" in query_param.system_prompt:
@@ -1247,7 +1247,7 @@ async def kg_query_stream(
                     context_data=context,
                     scope_block=_build_scope_block(context_data, global_config),
                 )
-            logger.info("[SynthesisV2] prompt v2 ativo (síntese composta auditável)")
+            logger.info("[SynthesisV2] prompt v2 active (auditable composite synthesis)")
         else:
             rag_base = usr_prompts.get("rag_response") or PROMPTS["rag_response"]
             sys_prompt = rag_base.format(
@@ -1257,8 +1257,8 @@ async def kg_query_stream(
             )
 
     # Append quantitative-query disclaimer when relevant.
-    # Skip on focused_qa: the engine extractive copies these disclamers
-    # literally in the answer instead of interpreting them as instruction.
+    # Skip on focused_qa: the extractive engine copies these disclaimers
+    # literally into the answer instead of interpreting them as instructions.
     if not is_agent_mode and context is not None and not _use_focused_qa:
         _q_lower = query.lower()
         _quant_terms = [
@@ -1274,12 +1274,12 @@ async def kg_query_stream(
         ]
         if any(term in _q_lower for term in _quant_terms):
             sys_prompt += (
-                "\n\n---AVISO IMPORTANTE SOBRE CONTAGEM---\n"
-                "Você está vendo apenas uma AMOSTRA dos documentos do banco "
-                "(limitada por tokens). NÃO apresente contagens como exaustivas. "
-                "Diga explicitamente: 'Nos documentos que pude analisar, encontrei X menções. "
-                "O total real pode ser maior.' Concentre-se em listar os trechos "
-                "relevantes encontrados, não em dar uma contagem final definitiva."
+                "\n\n---IMPORTANT NOTICE ABOUT COUNTING---\n"
+                "You are seeing only a SAMPLE of the documents in the database "
+                "(limited by tokens). DO NOT present counts as exhaustive. "
+                "State explicitly: 'In the documents I was able to analyze, I found X mentions. "
+                "The actual total may be higher.' Focus on listing the relevant "
+                "excerpts found, not on giving a definitive final count."
             )
 
         # Append structural-query disclaimer when the user asks for summaries,
@@ -1307,16 +1307,16 @@ async def kg_query_stream(
         ]
         if any(term in _q_lower for term in _struct_terms):
             sys_prompt += (
-                "\n\n---AVISO IMPORTANTE SOBRE COBERTURA PARCIAL---\n"
-                "Você está vendo apenas uma AMOSTRA dos trechos do(s) documento(s) "
-                "(selecionados por relevância semântica, NÃO o documento inteiro). "
-                "REGRAS OBRIGATÓRIAS:\n"
-                "1. Liste SOMENTE as seções/tópicos que aparecem EXPLICITAMENTE "
-                "nos documentos XML acima.\n"
-                "2. NÃO invente, infira ou 'complete' seções que não estejam no contexto.\n"
-                "3. Avise o usuário: 'Os trechos abaixo representam uma amostra parcial "
-                "do documento. Seções adicionais podem existir.'\n"
-                "4. Cada seção mencionada DEVE ter uma citação [id_doc:X|pag:P|ln:L] válida."
+                "\n\n---IMPORTANT NOTICE ABOUT PARTIAL COVERAGE---\n"
+                "You are seeing only a SAMPLE of the excerpts from the document(s) "
+                "(selected by semantic relevance, NOT the whole document). "
+                "MANDATORY RULES:\n"
+                "1. List ONLY the sections/topics that appear EXPLICITLY "
+                "in the XML documents above.\n"
+                "2. DO NOT invent, infer or 'complete' sections that are not in the context.\n"
+                "3. Warn the user: 'The excerpts below represent a partial sample "
+                "of the document. Additional sections may exist.'\n"
+                "4. Every section mentioned MUST have a valid [id_doc:X|pag:P|ln:L] citation."
             )
 
     retrieval_info_dict["system_prompt"] = sys_prompt
@@ -1327,7 +1327,7 @@ async def kg_query_stream(
         retrieval_info_dict["retrieval_query"] = retrieval_query
     retrieval_info_dict["history_messages"] = query_param.history_messages
     if "context" not in retrieval_info_dict:
-        retrieval_info_dict["context"] = context if context else "Nenhum contexto recuperado."
+        retrieval_info_dict["context"] = context if context else "No context retrieved."
 
     yield _as_event({"type": "context", "data": context_data or []})
 
@@ -1361,10 +1361,10 @@ async def kg_query_stream(
         safe_kwargs.pop("top_p", None)
 
     # focused_qa: configurable temperature force (default 0.0). max_tokens
-    # depends on extractive_mode: factoid 400 (short answer, home with
+    # depends on extractive_mode: factoid 400 (short answer, matches the
     # benchmark template); rich 2048 (inline chat multi-citation).
     # Temperature default=0 eliminates variability between runs (important for
-    # Reproductive benchmark). Override via addon_params.eval_temperature.
+    # reproducible benchmarks). Override via addon_params.eval_temperature.
     if _use_focused_qa and not _temp_restricted:
         _ap_eval = global_config.get("addon_params", {}) or {}
         try:
@@ -1378,7 +1378,7 @@ async def kg_query_stream(
         if "max_tokens" not in safe_kwargs and "max_completion_tokens" not in safe_kwargs:
             safe_kwargs["max_tokens"] = 400 if _extractive_mode else 2048
         elif _extractive_mode and safe_kwargs.get("max_tokens", 999999) > 600:
-            # Faoid mode (benchmark): cap in 400 even if caller passed larger.
+            # Factoid mode (benchmark): cap at 400 even if the caller passed more.
             safe_kwargs["max_tokens"] = 400
 
     # Ensure max_tokens is always set.
@@ -1394,18 +1394,18 @@ async def kg_query_stream(
         existing_extra["chat_template_kwargs"] = ct_kwargs
         safe_kwargs["extra_body"] = existing_extra
 
-    # “focused_qa: dedicated engine (always ends here without fallback)”
-    # WHY NO fallback: stream_func default mounts prompt with TODO
+    # focused_qa: dedicated engine (always ends here, without fallback).
+    # WHY NO fallback: the default stream_func builds the prompt with ALL
     # the retrieved context (~24k tokens). Models with a small context window
-    # (Gemma 16k) pop. As the engine already has internal fallback
-    # (`_local_chat` returns ""in error, generating "Not found"),
-    # any fault here is safe — we do not need to fall into the verbose path.
+    # (Gemma 16k) blow up. Since the engine already has an internal fallback
+    # (`_local_chat` returns "" on error, producing "Not found"),
+    # any failure here is safe — we do not need to fall into the verbose path.
     #
     # Real streaming gate (Option A): when `focused_qa_stream_bypass`
-    # is in addon_params, skips the entire engine to fall into the path of
-    # streaming token-a-token abaixo. Sacrifica Phase 2 (evidence pack),
+    # is in addon_params, skip the entire engine and fall into the
+    # token-by-token streaming path below. Sacrifices Phase 2 (evidence pack),
     # Phase 4 (last-resort) and Phase 5 (multi-candidate judge) in exchange for
-    # Real streaming UX as data arrives from LLM.
+    # real streaming UX as data arrives from the LLM.
     _focused_qa_bypass = bool(
         (global_config.get("addon_params", {}) or {}).get("focused_qa_stream_bypass", True)
     )
@@ -1421,7 +1421,7 @@ async def kg_query_stream(
 
             _ap = global_config.get("addon_params", {}) or {}
             _di_api_key = _ap.get("deepinfra_api_key") or llm_kwargs.get("api_key", "")
-            # Phase 1 of the modular plane: stage-structured trace
+            # Phase 1 of the modular plan: stage-structured trace
             _engine_trace: list = []
             _final = await focused_qa_generate(
                 use_model_func=use_model_func,
@@ -1439,8 +1439,8 @@ async def kg_query_stream(
                 api_reranker_api_key=_ap.get("api_reranker_api_key"),
                 rerank_chunks_enabled=bool(_ap.get("rerank_chunks_enabled", True)),
                 eval_temperature=float(_ap.get("eval_temperature", 0.0) or 0.0),
-                rerank_pool_k=int(_ap["rerank_pool_k"]),  # required, validado em rag_manager
-                top_n_chunks=int(_ap["final_context_k"]),  # required, validado em rag_manager
+                rerank_pool_k=int(_ap["rerank_pool_k"]),  # required, validated in rag_manager
+                top_n_chunks=int(_ap["final_context_k"]),  # required, validated in rag_manager
                 max_chars_per_chunk=int(_ap.get("max_chars_per_chunk", 4000)),
                 rrf_k=int(_ap.get("rrf_k", 60)),
                 extractive_mode=bool(_ap.get("extractive_mode", False)),
@@ -1457,25 +1457,25 @@ async def kg_query_stream(
             logger.warning(f"[FocusedQA] engine error: {_sme_err}")
             _final = "Não encontrado nos documentos."
 
-        # Ensures non-empty response
+        # Ensure a non-empty response
         if not _final or not _final.strip():
             _final = "Não encontrado nos documentos."
 
         yield _as_event({"type": "token", "content": _final})
-        step_timings["Geração de Resposta"] = round(time.time() - generation_start_time, 2)
-        step_timings["Tempo Total"] = round(time.time() - total_start_time, 2)
+        step_timings["Response Generation"] = round(time.time() - generation_start_time, 2)
+        step_timings["Total Time"] = round(time.time() - total_start_time, 2)
         retrieval_info_dict["step_timings"] = step_timings
         retrieval_info_dict["qa_engine"] = "focused_extractive"
         yield _as_event({"type": "meta", "data": retrieval_info_dict})
         return
 
-    # Synthesis v2 active → solves quotes [N:"span"] after complete response
+    # Synthesis v2 active → resolve [N:"span"] citations after the complete response
     _apply_citation_resolver = bool(
         (global_config or {}).get("addon_params", {}).get("use_synthesis_v2", False)
     )
 
     def _maybe_resolve_citations(text: str) -> str:
-        """Post-process response: replaces [N:"span"] with id_doc + textual ID."""
+        """Post-process the response: replace [N:"span"] with id_doc + textual ID."""
         if not _apply_citation_resolver or not text or not context_data:
             return text
         try:
@@ -1488,7 +1488,7 @@ async def kg_query_stream(
             retrieval_info_dict["citation_report"] = report
             return resolved
         except Exception as e:
-            logger.warning(f"[CitationResolver] falhou (non-fatal): {type(e).__name__}: {e}")
+            logger.warning(f"[CitationResolver] failed (non-fatal): {type(e).__name__}: {e}")
             return text
 
     try:
@@ -1501,8 +1501,8 @@ async def kg_query_stream(
             )
             response = _maybe_resolve_citations(response)
             yield _as_event({"type": "token", "content": response})
-            step_timings["Geração de Resposta"] = round(time.time() - generation_start_time, 2)
-            step_timings["Tempo Total"] = round(time.time() - total_start_time, 2)
+            step_timings["Response Generation"] = round(time.time() - generation_start_time, 2)
+            step_timings["Total Time"] = round(time.time() - total_start_time, 2)
             retrieval_info_dict["step_timings"] = step_timings
             yield _as_event({"type": "meta", "data": retrieval_info_dict})
             return
@@ -1523,8 +1523,8 @@ async def kg_query_stream(
         _reasoning_step_emitted = False
         _has_content_tokens = False
         # Synthesis v2: buffer tokens for post-stream resolution.
-        # Only activates if `use_synthesis_v2` flag is True; otherwise streaming
-        # normal token-a-token without change.
+        # Only activates if the `use_synthesis_v2` flag is True; otherwise normal
+        # token-by-token streaming, unchanged.
         _content_buffer: list[str] = [] if _apply_citation_resolver else []
         _buffer_for_resolver = _apply_citation_resolver
 
@@ -1545,7 +1545,7 @@ async def kg_query_stream(
                             "step": {
                                 "id": "llm_reasoning",
                                 "type": "reasoning",
-                                "title": "Raciocínio do modelo",
+                                "title": "Model reasoning",
                                 "status": "in_progress",
                                 "items": [],
                             },
@@ -1569,7 +1569,7 @@ async def kg_query_stream(
                             "step": {
                                 "id": "llm_reasoning",
                                 "type": "reasoning",
-                                "title": "Raciocínio do modelo",
+                                "title": "Model reasoning",
                                 "status": "completed",
                                 "items": [summary] if summary else [],
                             },
@@ -1616,8 +1616,8 @@ async def kg_query_stream(
             resolved = _maybe_resolve_citations(full_response)
             yield _as_event({"type": "token", "content": resolved})
 
-        step_timings["Geração de Resposta"] = round(time.time() - generation_start_time, 2)
-        step_timings["Tempo Total"] = round(time.time() - total_start_time, 2)
+        step_timings["Response Generation"] = round(time.time() - generation_start_time, 2)
+        step_timings["Total Time"] = round(time.time() - total_start_time, 2)
         retrieval_info_dict["step_timings"] = step_timings
         yield _as_event({"type": "meta", "data": retrieval_info_dict})
     except Exception as e:

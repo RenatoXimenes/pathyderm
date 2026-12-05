@@ -25,7 +25,7 @@ class ToolRegistry:
             if not inspect.iscoroutinefunction(func):
                 raise ValueError(f"Tool {name} must be an async function")
             cls._registry[name] = func
-            agent_logger.debug(f"[ToolRegistry] Registrada ferramenta: {name}")
+            agent_logger.debug(f"[ToolRegistry] Registered tool: {name}")
             return func
 
         return decorator
@@ -37,7 +37,7 @@ class ToolRegistry:
         """
         func = cls._registry.get(tool_name)
         if not func:
-            raise KeyError(f"Tool '{tool_name}' não encontrada no registry.")
+            raise KeyError(f"Tool '{tool_name}' not found in the registry.")
 
         # Latent Intelligence: Dynamic Dependencies Injection
         # Each extracted tool (search, code, doc) has a unique signature (kwargs, rag_instance, namespace, etc.)

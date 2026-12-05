@@ -17,7 +17,7 @@ async def extract_fact_triples(
 ) -> list[tuple[str, str, str]]:
     """Shim: delegates to pathyderm.generation.fact_extractor (v2 dispatcher).
 
-    Why: legacy caller (`core/ingestion/pipeline.py`) passa `llm_func` opaco
+    Why: legacy caller (`core/ingestion/pipeline.py`) passes an opaque `llm_func`
     built in `config_resolver`. V2 ignores this — provider/model solve
     via setting `fact_extraction_model` on dispatcher.
     """

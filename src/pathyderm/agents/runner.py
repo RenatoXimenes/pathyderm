@@ -63,7 +63,7 @@ class AgentRunner:
                 toc_detail_level=_model_cap["toc_detail_level"],
             )
         except Exception as e:
-            agent_logger.warning(f"Preflight TOC RAG falhou e o modelo está sendo avisado: {e}")
+            agent_logger.warning(f"Preflight TOC RAG failed and the model is being warned: {e}")
             toc_map = ""
             yield (
                 json.dumps(
@@ -73,10 +73,10 @@ class AgentRunner:
                             "id": f"preflight_error_{int(time.time())}",
                             "type": "llm_call",
                             "tool": "record_findings",
-                            "title": "Aviso: Pré-Flight RAG Indisponível",
+                            "title": "Warning: Pre-Flight RAG Unavailable",
                             "status": "warning",
-                            "input": "O motor semântico falhou ao resgatar o índice (TOC) preliminar.",
-                            "output": f"O sistema irá prosseguir usando apenas a busca ativa do agente. Causa do erro: {e!s}",
+                            "input": "The semantic engine failed to retrieve the preliminary index (TOC).",
+                            "output": f"The system will proceed using only the agent's active search. Error cause: {e!s}",
                         },
                     }
                 )
@@ -112,8 +112,8 @@ class AgentRunner:
             import re
 
             system_prompt = re.sub(
-                r"# FORMATO DE RACIOCÍNIO LÓGICO \(SCRATCHPAD\).*?# POLÍTICA DE DECISÃO ÓTIMA",
-                "# POLÍTICA DE DECISÃO ÓTIMA",
+                r"# LOGICAL REASONING FORMAT \(SCRATCHPAD\).*?# OPTIMAL DECISION POLICY",
+                "# OPTIMAL DECISION POLICY",
                 system_prompt,
                 flags=re.DOTALL | re.IGNORECASE,
             )
@@ -129,7 +129,7 @@ class AgentRunner:
             if _instructions:
                 _merged = _instr_loader.merge_instructions(_instructions)
                 if _merged.strip():
-                    system_prompt += "\n\n# Instruções do Administrador\n" + _merged + "\n"
+                    system_prompt += "\n\n# Administrator Instructions\n" + _merged + "\n"
                     _injected_instructions = True
         except Exception:
             pass
@@ -137,9 +137,9 @@ class AgentRunner:
         if not _injected_instructions:
             domain_guidance = self.config.get("agent_domain_guidance")
             if domain_guidance and domain_guidance.strip():
-                system_prompt += "\n\n# Guia de Domínio\n" + domain_guidance.strip() + "\n"
+                system_prompt += "\n\n# Domain Guide\n" + domain_guidance.strip() + "\n"
 
-        # Skills (Replacering AGENT_TOOLS_SCHEMA dependency by ToolRegistry export)
+        # Skills (Replacing AGENT_TOOLS_SCHEMA dependency with ToolRegistry export)
         _active_skill = None
         try:
             from pathyderm.agents.skill_loader import apply_skill, detect_skill_in_query, load_skill
@@ -160,14 +160,14 @@ class AgentRunner:
         if chat_history and len(chat_history) > 0:
             _hist_buffer = []
             for msg in chat_history[-6:]:
-                role_name = "USUÁRIO" if msg.get("role") == "user" else "AGENTE"
+                role_name = "USER" if msg.get("role") == "user" else "AGENT"
                 content = msg.get("content", "")
                 if len(content) > 1200:
-                    content = content[:1200] + " ... [truncado]"
+                    content = content[:1200] + " ... [truncated]"
                 _hist_buffer.append(f"{role_name}:\n{content}")
             hist_text = "\n\n".join(_hist_buffer)
             system_prompt += (
-                "\n\n# Histórico Recente da Conversa\n"
+                "\n\n# Recent Conversation History\n"
                 "<conversation_history>\n" + hist_text + "\n</conversation_history>\n"
             )
 
@@ -405,11 +405,11 @@ class AgentRunner:
                 self.memory.scratchpad["valid_document_ids"] = _clean_ids
 
                 agent_logger.info(
-                    f"[AgentRunner] Sessão anterior restaurada — {len(_clean_facts)} fatos, {len(_clean_ids)} referências"
+                    f"[AgentRunner] Previous session restored — {len(_clean_facts)} facts, {len(_clean_ids)} references"
                 )
         except Exception as _sp_err:
             agent_logger.debug(
-                f"[AgentRunner] Não foi possível carregar sessão anterior: {_sp_err}"
+                f"[AgentRunner] Could not load previous session: {_sp_err}"
             )
 
         # --- AUTO-MEMORY: Loads learning of namespace ---
@@ -445,10 +445,10 @@ class AgentRunner:
                                     _vid_str
                                 )
 
-                    agent_logger.info(f"[AgentRunner] AutoMemory herdada para {namespace}")
+                    agent_logger.info(f"[AgentRunner] AutoMemory inherited for {namespace}")
             except Exception as _am_err:
                 agent_logger.debug(
-                    f"[AgentRunner] Falha ao carregar memória do namespace: {_am_err}"
+                    f"[AgentRunner] Failed to load namespace memory: {_am_err}"
                 )
 
         # --- EVENT BUS ---
@@ -461,7 +461,7 @@ class AgentRunner:
                 {"thread_uuid": thread_uuid, "query": query, "namespace": namespace},
             )
         except Exception as _bus_err:
-            agent_logger.debug(f"[AgentRunner] Falha EventBus: {_bus_err}")
+            agent_logger.debug(f"[AgentRunner] EventBus failure: {_bus_err}")
 
         # --- YIELD INITIAL THINKING STEP ---
         _boot_facts = len(self.memory.scratchpad.get("discovered_facts", []))
@@ -489,7 +489,7 @@ class AgentRunner:
         _boot_items = [f"Workspace: {_workspace_display_name}"]
         if _boot_facts > 0 or _boot_ids > 0:
             _boot_items.append(
-                f"Sessão anterior restaurada — {_boot_facts} fatos, {_boot_ids} referências"
+                f"Previous session restored — {_boot_facts} facts, {_boot_ids} references"
             )
 
         yield (
@@ -499,7 +499,7 @@ class AgentRunner:
                     "step": {
                         "id": "agent_boot",
                         "type": "reasoning",
-                        "title": "Iniciando investigação (Via AgentRunner)",
+                        "title": "Starting investigation (Via AgentRunner)",
                         "status": "in_progress",
                         "items": _boot_items,
                     },
@@ -542,13 +542,13 @@ class AgentRunner:
             json.dumps(
                 {
                     "type": "message",
-                    "content": f"Aviso: Slice 1 Portado com Sucesso. Provider detectado: {provider}",
+                    "content": f"Notice: Slice 1 Ported Successfully. Detected provider: {provider}",
                 }
             )
             + "\n"
         )
 
-        # 7. Start Preflight and Start Customers (Slice 2)
+        # 7. Start Preflight and Start Clients (Slice 2)
         async for _status in self._build_context_and_client(
             query,
             rag_instance,
@@ -567,7 +567,7 @@ class AgentRunner:
             json.dumps(
                 {
                     "type": "message",
-                    "content": "Aviso: Slice 2 (System Prompt & Preflight) Portado com Sucesso.",
+                    "content": "Notice: Slice 2 (System Prompt & Preflight) Ported Successfully.",
                 }
             )
             + "\n"
@@ -578,7 +578,7 @@ class AgentRunner:
         # (session_bootstrap.py). The preflight_payload below is prepared for when
         # the signature to accept it and the bootstrap can be skipped
         # AgentRunner is orphaned (no caller in production) and the stable path is
-        # stream.py → agent_query_stream direto.
+        # stream.py → agent_query_stream directly.
         from pathyderm.agents.agent_engine import agent_query_stream
 
         async for chunk in agent_query_stream(

@@ -486,29 +486,29 @@ class SourceRegistry:
                 for _r in _group_sorted[1:]:
                     _suppressed.add(_r.evidence_id)
 
-        lines = ["--- [FONTES DISPONÍVEIS PARA CITAÇÃO] ---"]
+        lines = ["--- [SOURCES AVAILABLE FOR CITATION] ---"]
         _collapsed_count = 0
         for r in records:
             if r.evidence_id in _suppressed:
                 _collapsed_count += 1
                 continue
-            page_info = f", pág:{r.page}" if r.page else ""
+            page_info = f", page:{r.page}" if r.page else ""
             preview = f" | «{r.content_preview[:80]}...»" if r.content_preview else ""
             # Check if this record represents a collapsed group
             _key = (r.content_preview or "")[:60].strip()
             _group = _preview_groups.get(_key, [])
-            _group_note = f" (+{len(_group) - 1} fontes similares)" if len(_group) >= 3 else ""
+            _group_note = f" (+{len(_group) - 1} similar sources)" if len(_group) >= 3 else ""
             lines.append(
-                f"[E{r.evidence_id}] arquivo={r.filename or 'N/A'}"
+                f"[E{r.evidence_id}] file={r.filename or 'N/A'}"
                 f", doc_id={r.document_id}{page_info}{preview}{_group_note}"
             )
         if _collapsed_count:
             lines.append(
-                f"[{_collapsed_count} fontes com conteúdo duplicado foram colapsadas para clareza]"
+                f"[{_collapsed_count} sources with duplicate content were collapsed for clarity]"
             )
         if max_entries and len(self._records) > max_entries:
-            lines.append(f"[... +{len(self._records) - max_entries} fontes adicionais disponíveis]")
-        lines.append("Use [E0], [E1] etc. nas suas citações.")
+            lines.append(f"[... +{len(self._records) - max_entries} additional sources available]")
+        lines.append("Use [E0], [E1] etc. in your citations.")
         lines.append("---")
         return "\n".join(lines)
 

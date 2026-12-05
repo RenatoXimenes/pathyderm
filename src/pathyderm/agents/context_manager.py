@@ -60,7 +60,7 @@ def manage_overflow(messages: list[dict], model_name: str, provider: str) -> tup
     if _est_tokens >= _usable_tokens:
         agent_logger.warning(
             f"[OverflowGuard] PROACTIVE — {_est_tokens:,} tokens >= {_usable_tokens:,} usable. "
-            f"Compaction de emergência ANTES de chamar o LLM."
+            f"Emergency compaction BEFORE calling the LLM."
         )
         messages = _prune_old_tool_outputs(messages, max_tool_tokens=8000, preserve_tail=4)
         messages = _protect_tool_invariants(
@@ -73,7 +73,7 @@ def manage_overflow(messages: list[dict], model_name: str, provider: str) -> tup
     # If use > 85%, run by budget + invariant protection
     if _context_usage_pct > 0.85:
         agent_logger.warning(
-            f"[AutoCompaction] Contexto em {_context_usage_pct:.0%} ({_total_context_chars:,} chars / {_est_context_window_chars:,} est.). Pruning AGRESSIVO ativado."
+            f"[AutoCompaction] Context at {_context_usage_pct:.0%} ({_total_context_chars:,} chars / {_est_context_window_chars:,} est.). AGGRESSIVE pruning activated."
         )
         _dynamic_max_tool_tokens = 15000
         _dynamic_max_chars = int(_est_context_window_chars * 0.75)

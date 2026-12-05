@@ -39,54 +39,54 @@ def build_trace_items(t_name: str, t_args: dict) -> list[str]:
 
     items = []
     if t_name == "rag_search":
-        items.append(f'🔎 Alvo: "{t_args.get("query", "")[:80]}"')
-        items.append("📡 Motor: Busca Vetorial Semântica + Texto Livre")
+        items.append(f'🔎 Target: "{t_args.get("query", "")[:80]}"')
+        items.append("📡 Engine: Semantic Vector Search + Free Text")
         if t_args.get("top_k"):
-            items.append(f"📊 Retorno: Top {t_args['top_k']} blocos/trechos")
+            items.append(f"📊 Returns: Top {t_args['top_k']} blocks/excerpts")
     elif t_name == "pathrag_search":
-        items.append(f'🕸️ Alvo: "{t_args.get("query", "")[:80]}"')
-        items.append("📡 Motor: Grafo de Entidades Conectadas + Vetorial")
+        items.append(f'🕸️ Target: "{t_args.get("query", "")[:80]}"')
+        items.append("📡 Engine: Connected Entity Graph + Vector")
         if t_args.get("top_k"):
-            items.append(f"📊 Limite: Top {t_args['top_k']} conexões/nós")
+            items.append(f"📊 Limit: Top {t_args['top_k']} connections/nodes")
     elif t_name in ("keyword_search", "exact_search"):
-        items.append(f'🎯 Query Textual: "{t_args.get("query", "")[:80]}"')
+        items.append(f'🎯 Text Query: "{t_args.get("query", "")[:80]}"')
     elif t_name == "grep_search_db":
         items.append(f'🔎 Regex: "{t_args.get("regex_pattern", "")[:60]}"')
         if t_args.get("mode"):
-            items.append(f"🎛️ Estratégia: {t_args['mode']}")
+            items.append(f"🎛️ Strategy: {t_args['mode']}")
     elif t_name == "sql_query":
-        items.append(f"🗃️ Consulta SQL: {t_args.get('query', '')[:80]}")
+        items.append(f"🗃️ SQL Query: {t_args.get('query', '')[:80]}")
     elif t_name == "read_document":
-        items.append(f"📖 Identificador Alvo: {t_args.get('document_id', '')}")
+        items.append(f"📖 Target Identifier: {t_args.get('document_id', '')}")
         if t_args.get("offset_chars"):
-            items.append(f"📍 Marco Temporal/Espacial (Offset): {t_args['offset_chars']}")
+            items.append(f"📍 Temporal/Spatial Marker (Offset): {t_args['offset_chars']}")
     elif t_name == "spawn_worker":
         t_args = _sanitize_structured_args(t_args)
-        items.append(f"🤖 Escopo da Missão: {t_args.get('prompt', t_args.get('task', ''))[:80]}")
+        items.append(f"🤖 Mission Scope: {t_args.get('prompt', t_args.get('task', ''))[:80]}")
     elif t_name in ("locate_section", "inspect_document"):
-        items.append(f'📌 Varredura de Seção Mapeada: "{t_args.get("section_hint", "")[:60]}"')
+        items.append(f'📌 Mapped Section Scan: "{t_args.get("section_hint", "")[:60]}"')
     elif t_name == "read_chunk_detail":
-        items.append(f"🔬 Identificador de Trecho Focado: {t_args.get('chunk_id', '')}")
+        items.append(f"🔬 Focused Excerpt Identifier: {t_args.get('chunk_id', '')}")
     elif t_name == "run_python":
         _code_preview = t_args.get("code", "")[:80].replace("\n", " ")
-        items.append(f"🐍 Instrução (Código): {_code_preview}")
+        items.append(f"🐍 Instruction (Code): {_code_preview}")
         _doc_ids = t_args.get("document_ids", [])
         if _doc_ids:
-            items.append(f"📚 Contexto injetado na memória: {len(_doc_ids)} docs pré-carregados")
+            items.append(f"📚 Context injected into memory: {len(_doc_ids)} preloaded docs")
     elif t_name == "submit_answer":
         if _reasoning := t_args.get("internal_reasoning"):
             _reason_clipped = _reasoning if len(_reasoning) < 150 else _reasoning[:147] + "..."
-            items.append(f"🧠 Conclusão Latente: {_reason_clipped}")
+            items.append(f"🧠 Latent Conclusion: {_reason_clipped}")
         score = t_args.get("confidence_score", t_args.get("confidence", "?"))
         saf_emoji = "✅" if str(score) > "0.7" else "⚠️"
-        items.append(f"{saf_emoji} Verificação de Certeza (Score): {score}")
+        items.append(f"{saf_emoji} Certainty Check (Score): {score}")
     else:
         for k, v in list(t_args.items())[:2]:
             items.append(f"🔸 {k.capitalize()}: {str(v)[:60]}")
     return items
 
 
-# “Face 0: Devil’s Advocate ” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate” – “Devil’s Advocate – “Devil”
+# ──────────────────────────── Phase 0: Devil's Advocate ────────────────────────────
 
 
 def should_trigger_devils_advocate(
@@ -97,12 +97,12 @@ def should_trigger_devils_advocate(
 ) -> bool:
     """Decide if the Devil's Advocate challenge should block the submit.
 
-    Never shoots for models <2B (Qwen 0.5-1.5B, Gemma-2B, Phi-2, etc.).
-    In small models, the Devil's Advocate prompt (which mentions "additions",
-    "contraexamples", "refutation") turns SEED from hallucination instead of correction:
-    the model starts inventing entities that need to refute (e.g. "R$10.000
-    as an addition" that never existed in the query)
-    thread 350dbb74 (Qwen 0.75B) — DA caused semantic loop loop in 3 iters.
+    Never fires for models <2B (Qwen 0.5-1.5B, Gemma-2B, Phi-2, etc.).
+    In small models, the Devil's Advocate prompt (which mentions "amendments",
+    "counterexamples", "refutation") becomes a SEED of hallucination instead of correction:
+    the model starts inventing entities it needs to refute (e.g. "R$10.000
+    as an amendment" that never existed in the query).
+    Thread 350dbb74 (Qwen 0.75B) — DA caused a semantic loop in 3 iters.
     """
     if 0 < est_params_b < 2:
         return False
@@ -115,9 +115,9 @@ def should_trigger_devils_advocate(
     _has_concrete_citations = bool(
         re.search(r"\[E\d+\|", _answer_text) or re.search(r"\[id_doc:\d+", _answer_text)
     )
-    # PHASE_DE_REFUTATION enforcement: only allows skip if the agent has executed
-    # >= 2 searches. With only 1 search, strong citations can be biased
-    # confirmation — the first source found was cited without contradicting.
+    # REFUTATION_PHASE enforcement: only allow skipping if the agent has executed
+    # >= 2 searches. With only 1 search, strong citations can be confirmation
+    # bias — the first source found was cited without trying to contradict it.
     _has_multiple_searches = len(getattr(memory, "search_queries", [])) >= 2
     _skip_challenge = (
         _has_concrete_citations and _answer_confidence >= 0.85 and _has_multiple_searches
@@ -133,14 +133,14 @@ def build_devils_advocate_response(tc_id: str, iteration: int) -> tuple[dict, st
         "tool_call_id": tc_id,
         "name": "submit_answer",
         "content": (
-            "ATENÇÃO (MÉTODO CIENTÍFICO): Sua resposta inicial foi interceptada pela Segurança do Sistema.\n"
-            "Antes de submeter a resposta definitiva decida se a sua FASE_DE_REFUTAÇÃO foi realmente executada de forma honesta.\n"
-            "Avalie mentalmente:\n"
-            "1. Minha submissão tem o viés da primeira busca de confirmação?\n"
-            "2. Eu chamei explicitamente e ativamente uma tool para provar o cenário oposto (exceções, revogações, aditamentos ou outro documento)?\n\n"
-            "AÇÃO EXIGIDA:\n"
-            "- Se você preencheu o scratchpad mas NÃO efetuou uma chamada de tool na sua FASE_DE_REFUTAÇÃO para buscar contraexemplos: Faça essa busca agora.\n"
-            "- Caso já tenha DERRUBADO O CONTRAEXEMPLO usando uma ferramente formal: chame 'submit_answer' novamente preenchendo a síntese final."
+            "ATTENTION (SCIENTIFIC METHOD): Your initial answer was intercepted by System Security.\n"
+            "Before submitting the definitive answer, decide whether your FASE_DE_REFUTAÇÃO was truly carried out honestly.\n"
+            "Evaluate mentally:\n"
+            "1. Does my submission carry the bias of the first confirmation search?\n"
+            "2. Did I explicitly and actively call a tool to prove the opposite scenario (exceptions, revocations, amendments or another document)?\n\n"
+            "REQUIRED ACTION:\n"
+            "- If you filled in the scratchpad but did NOT make a tool call in your FASE_DE_REFUTAÇÃO to search for counterexamples: Do that search now.\n"
+            "- If you have already REFUTED THE COUNTEREXAMPLE using a formal tool: call 'submit_answer' again filling in the final synthesis."
         ),
     }
     trace = (
@@ -150,10 +150,10 @@ def build_devils_advocate_response(tc_id: str, iteration: int) -> tuple[dict, st
                 "step": {
                     "id": f"dev_adv_{iteration}",
                     "type": "reasoning",
-                    "title": "🛡️ Acionando Protocolo de Análise Contraditória (Revisão Forçada)",
+                    "title": "🛡️ Triggering Adversarial Analysis Protocol (Forced Review)",
                     "status": "in_progress",
                     "items": [
-                        "O sistema forçou o modelo a questionar sua própria precisão e granularidade da resposta antes do envio definitivo."
+                        "The system forced the model to question its own accuracy and the granularity of the answer before final submission."
                     ],
                 },
             },
@@ -164,7 +164,7 @@ def build_devils_advocate_response(tc_id: str, iteration: int) -> tuple[dict, st
     return tool_result, trace
 
 
-# “...” – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
+# ──────────────────────────── Phase 1: Ground Truth (L3) ────────────────────────────
 
 
 async def run_ground_truth_validation(
@@ -195,12 +195,12 @@ async def run_ground_truth_validation(
 
     if not _relevant_facts:
         agent_logger.info(
-            "[L3 Ground Truth] Nenhum fato relevante para a resposta submetida — pulando validação."
+            "[L3 Ground Truth] No facts relevant to the submitted answer — skipping validation."
         )
         return _l3_warnings
 
     agent_logger.info(
-        f"[⏱ L3 Ground Truth] Iniciando validação... ({len(_relevant_facts)} fatos relevantes de {len(memory.scratchpad['discovered_facts'])} total)"
+        f"[⏱ L3 Ground Truth] Starting validation... ({len(_relevant_facts)} relevant facts out of {len(memory.scratchpad['discovered_facts'])} total)"
     )
     log_citation_event(
         "ground_truth_start",
@@ -222,7 +222,7 @@ async def run_ground_truth_validation(
     except Exception as e:
         if "TimeoutError" in type(e).__name__:
             agent_logger.warning(
-                "[L3 Ground Truth] TIMEOUT após 45s — pulando validação para não bloquear UI."
+                "[L3 Ground Truth] TIMEOUT after 45s — skipping validation to avoid blocking the UI."
             )
             log_citation_event(
                 "ground_truth_timeout",
@@ -232,7 +232,7 @@ async def run_ground_truth_validation(
                 relevant_facts=_relevant_facts,
             )
         else:
-            agent_logger.warning(f"[L3 Ground Truth] Erro: {e}")
+            agent_logger.warning(f"[L3 Ground Truth] Error: {e}")
         _l3_warnings = []
     finally:
         memory.scratchpad["discovered_facts"] = _original_facts
@@ -257,10 +257,10 @@ def build_l3_reroute_response(tc_id: str, iteration: int, _l3_warnings: list) ->
         "tool_call_id": tc_id,
         "name": "submit_answer",
         "content": (
-            f"ATENÇÃO: A validação de fatos (L3 Ground Truth) detectou INCONSISTÊNCIAS na sua resposta:\n"
+            f"ATTENTION: Fact validation (L3 Ground Truth) detected INCONSISTENCIES in your answer:\n"
             f"{_contradiction_details}\n\n"
-            f"Você DEVE corrigir essas inconsistências antes de submeter. "
-            f"Revise os fatos no seu Scratchpad e chame 'submit_answer' novamente com a resposta corrigida."
+            f"You MUST fix these inconsistencies before submitting. "
+            f"Review the facts in your Scratchpad and call 'submit_answer' again with the corrected answer."
         ),
     }
     trace = (
@@ -270,7 +270,7 @@ def build_l3_reroute_response(tc_id: str, iteration: int, _l3_warnings: list) ->
                 "step": {
                     "id": f"l3_reroute_{iteration}",
                     "type": "reasoning",
-                    "title": "⚠️ Validação L3: Contradições detectadas — corrigindo...",
+                    "title": "⚠️ L3 Validation: Contradictions detected — correcting...",
                     "status": "in_progress",
                     "items": [w.get("warning", "")[:150] for w in _l3_warnings],
                 },
@@ -294,7 +294,7 @@ def sanitize_final_answer(raw_answer: str, source_registry: dict) -> str:
     # F-pre: Small models (Qwen 4B, Gemma 2B) often generate
     # literal escape sequences ('\\n') instead of real newlines.
     # The UI displays literal '\n\n' where it should insert a paragraph break.
-    # Sanitizes first of all so that the rest of the pipeline operates with clean text.
+    # Sanitize first of all so that the rest of the pipeline operates on clean text.
     if "\\n" in final_answer:
         final_answer = final_answer.replace("\\n", "\n")
 
@@ -355,7 +355,7 @@ def sanitize_final_answer(raw_answer: str, source_registry: dict) -> str:
     return final_answer
 
 
-# “Face 2c: Citation Validation ““ – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
+# ──────────────────────────── Phase 2c: Citation Validation ────────────────────────────
 
 
 def validate_citations(
@@ -396,7 +396,7 @@ def collect_valid_ids(memory, messages: list) -> set:
     return valid_ids
 
 
-# “...” – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – – –
+# ──────────────────────────── Phase 3: Actor-Critic (L4) ────────────────────────────
 
 
 async def run_actor_critic(
@@ -422,7 +422,7 @@ async def run_actor_critic(
 
     memory.scratchpad["_critic_rerouted"] = True
     agent_logger.info(
-        "[L4 Actor-Critic] Iniciando avaliação dual: Devil's Advocate + Overlooked Evidence..."
+        "[L4 Actor-Critic] Starting dual evaluation: Devil's Advocate + Overlooked Evidence..."
     )
     _l4_t = _ae_time.time()
 
@@ -450,11 +450,11 @@ async def run_actor_critic(
         _doubt_b = _l4b_res.get("doubt", "")
         _overlooked = _l4b_res.get("overlooked_entities", [])
 
-        # Thresholds diferenciados:
-        # L4a (speculative hypothesis) → only blocks in severity >= 7
-        #   (hypotheses without a documentary basis should be below that)
-        # L4b (evidence ignored in sources) → blocks in >= 5
-        #   (data omission which are already in the documents is more serious)
+        # Differentiated thresholds:
+        # L4a (speculative hypothesis) → only blocks at severity >= 7
+        #   (hypotheses without documentary basis should be below that)
+        # L4b (evidence ignored in sources) → blocks at >= 5
+        #   (omitting data that is already in the documents is more serious)
         _L4A_BLOCK_THRESHOLD = 7
         _L4B_BLOCK_THRESHOLD = 5
 
@@ -462,7 +462,7 @@ async def run_actor_critic(
         _should_block_b = _severity_b >= _L4B_BLOCK_THRESHOLD
         _should_block = _should_block_a or _should_block_b
 
-        # Effective Severity: Respects Differentiated Threats
+        # Effective severity: respects the differentiated thresholds
         _severity = (
             max(
                 _severity_a if _should_block_a else 0,
@@ -472,18 +472,18 @@ async def run_actor_critic(
             else max(_severity_a, _severity_b)
         )
         _winning_check = (
-            "L4a (hipóteses)"
+            "L4a (hypotheses)"
             if _should_block_a and not _should_block_b
-            else "L4b (evidência ignorada)"
+            else "L4b (overlooked evidence)"
         )
 
         _doubt_parts = []
         if _doubt_a and _severity_a >= 3:
-            _doubt_parts.append(f"[Hipótese alternativa] {_doubt_a}")
+            _doubt_parts.append(f"[Alternative hypothesis] {_doubt_a}")
         if _doubt_b and _severity_b >= 3:
             overlooked_str = ", ".join(_overlooked[:5]) if _overlooked else ""
-            suffix = f" (entidades omitidas: {overlooked_str})" if overlooked_str else ""
-            _doubt_parts.append(f"[Evidência ignorada] {_doubt_b}{suffix}")
+            suffix = f" (omitted entities: {overlooked_str})" if overlooked_str else ""
+            _doubt_parts.append(f"[Overlooked evidence] {_doubt_b}{suffix}")
         _doubt = " | ".join(_doubt_parts) if _doubt_parts else _doubt_a or _doubt_b
 
         agent_logger.info(
@@ -495,24 +495,24 @@ async def run_actor_critic(
 
         if _should_block:
             agent_logger.warning(
-                f"[L4 Actor-Critic] Resposta bloqueada. Severidade: {_severity}/10. Dúvida: {_doubt}"
+                f"[L4 Actor-Critic] Answer blocked. Severity: {_severity}/10. Doubt: {_doubt}"
             )
 
             if _severity_b >= _severity_a and _overlooked:
                 _block_msg = (
-                    f"🚨 ALERTA DO AUDITOR DE COMPLETUDE: Sua resposta preliminar foi bloqueada.\n"
-                    f"Motivo (Severidade {_severity}/10): {_doubt}\n\n"
-                    f"As seguintes informações-chave apareceram nos trechos recuperados mas foram OMITIDAS da resposta: {', '.join(_overlooked[:5])}\n\n"
-                    f"Verifique se você não está esquecendo informação relevante que já foi recuperada. "
-                    f"Se necessário, use exact_search ou read_document para confirmar esses dados "
-                    f"ANTES de submeter a resposta novamente."
+                    f"🚨 COMPLETENESS AUDITOR ALERT: Your preliminary answer was blocked.\n"
+                    f"Reason (Severity {_severity}/10): {_doubt}\n\n"
+                    f"The following key pieces of information appeared in the retrieved excerpts but were OMITTED from the answer: {', '.join(_overlooked[:5])}\n\n"
+                    f"Check whether you are leaving out relevant information that was already retrieved. "
+                    f"If necessary, use exact_search or read_document to confirm this data "
+                    f"BEFORE submitting the answer again."
                 )
             else:
                 _block_msg = (
-                    f"🚨 ALERTA DO AUDITOR CRÍTICO: Sua resposta preliminar foi bloqueada temporariamente.\n"
-                    f"Motivo (Severidade {_severity}/10): {_doubt}\n\n"
-                    f"Faça IMEDIATAMENTE uma nova busca (pathrag_search, exact_search ou read_document) "
-                    f"para investigar ou sanar essa dúvida alternativa ANTES de tentar submeter a resposta novamente."
+                    f"🚨 CRITICAL AUDITOR ALERT: Your preliminary answer was temporarily blocked.\n"
+                    f"Reason (Severity {_severity}/10): {_doubt}\n\n"
+                    f"IMMEDIATELY run a new search (pathrag_search, exact_search or read_document) "
+                    f"to investigate or resolve this alternative doubt BEFORE trying to submit the answer again."
                 )
 
             tool_result = {
@@ -523,9 +523,9 @@ async def run_actor_critic(
             }
 
             _ui_title = (
-                "⚠️ Auditor detectou informação ignorada nos sources"
+                "⚠️ Auditor detected overlooked information in the sources"
                 if _severity_b >= _severity_a
-                else "⚠️ Auditor Crítico bloqueou a resposta"
+                else "⚠️ Critical Auditor blocked the answer"
             )
             trace = (
                 json.dumps(
@@ -536,7 +536,7 @@ async def run_actor_critic(
                             "type": "reasoning",
                             "title": _ui_title,
                             "status": "in_progress",
-                            "items": [f"Severidade {_severity}/10: {_doubt[:150]}"],
+                            "items": [f"Severity {_severity}/10: {_doubt[:150]}"],
                         },
                     },
                     ensure_ascii=False,
@@ -547,15 +547,15 @@ async def run_actor_critic(
 
     except Exception as e:
         if "TimeoutError" in type(e).__name__:
-            agent_logger.warning("[L4 Actor-Critic] TIMEOUT após 30s — ignorando crítica.")
+            agent_logger.warning("[L4 Actor-Critic] TIMEOUT after 30s — ignoring critique.")
         else:
-            agent_logger.warning(f"[L4 Actor-Critic] Falha ignorada: {e}")
+            agent_logger.warning(f"[L4 Actor-Critic] Failure ignored: {e}")
 
     agent_logger.info(f"[⏱ L4 Actor-Critic] {_ae_time.time() - _l4_t:.2f}s")
     return None  # Approved
 
 
-# “Face 3b: Confidence Guardrail “Â” – “Â” – “Â” – “Â” – “I love you!” – “I love you!” – “I love you!” – “I love you!
+# ──────────────────────────── Phase 3b: Confidence Guardrail ────────────────────────────
 
 
 def check_confidence_gate(
@@ -578,18 +578,18 @@ def check_confidence_gate(
     ):
         memory.scratchpad["_confidence_rerouted"] = True
         agent_logger.warning(
-            f"[ConfidenceGate] Rejeitando submit com confidence={_submitted_conf} "
-            f"contendo citações — forçando investigação adicional."
+            f"[ConfidenceGate] Rejecting submit with confidence={_submitted_conf} "
+            f"containing citations — forcing additional investigation."
         )
         return {
             "role": "tool",
             "tool_call_id": tc_id,
             "name": "submit_answer",
             "content": (
-                f"Sua confiança ({_submitted_conf}) está muito baixa para uma resposta que contém citações. "
-                f"Isso sugere que você não tem certeza dos dados. Investigue mais com as ferramentas "
-                f"disponíveis e submeta novamente com maior confiança, ou remova as citações "
-                f"e informe que não encontrou dados conclusivos."
+                f"Your confidence ({_submitted_conf}) is too low for an answer that contains citations. "
+                f"This suggests you are not sure about the data. Investigate further with the available "
+                f"tools and submit again with higher confidence, or remove the citations "
+                f"and state that you did not find conclusive data."
             ),
         }
     return None
@@ -606,9 +606,9 @@ def sync_inline_citations(
     """Sync inline citation IDs with the citations array.
     Returns (final_citations, final_confidence)."""
     final_citations = t_args.get("citations", [])
-    # Confidence: prioritizes model value when filled (> 0).
-    # Small models (4B) often omit this field — fallback
-    # for deterministic calculation based on objective signals.
+    # Confidence: prefer the model's value when filled in (> 0).
+    # Small models (4B) often omit this field — fall back
+    # to a deterministic calculation based on objective signals.
     model_confidence = t_args.get("confidence_score", t_args.get("confidence", 0.0))
     try:
         model_confidence = float(model_confidence)
@@ -640,18 +640,18 @@ def sync_inline_citations(
     if model_confidence > 0.0:
         final_confidence = model_confidence
     else:
-        # Sinais objetivos:
+        # Objective signals:
         _n_citations = len(inline_ids)
         _n_searches = len(memory.scratchpad.get("search_history", []))
         _has_content = len(final_answer.strip()) > 50
         _has_da = memory.scratchpad.get("_devil_advocate_triggered", False)
 
         if _n_citations >= 2 and _n_searches >= 2:
-            final_confidence = 0.85  # Multiple fonts + multiple searches
+            final_confidence = 0.85  # Multiple sources + multiple searches
         elif _n_citations >= 1 and _has_content:
-            final_confidence = 0.70  # At least 1 valid quote
+            final_confidence = 0.70  # At least 1 valid citation
         elif _has_content:
-            final_confidence = 0.50  # It has content but no quotes
+            final_confidence = 0.50  # Has content but no citations
         else:
             final_confidence = 0.30  # Empty or minimal response
 

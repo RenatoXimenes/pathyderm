@@ -1,14 +1,14 @@
 """PipelineRequest — full input of a user query.
 
 Immutable. Contains EVERYTHING the pipeline needs to answer:
-- query + history (essencial)
-- thread/user/folder ids (escopo)
+- query + history (essential)
+- thread/user/folder ids (scope)
 - config overrides (model_override, top_k, etc. — overwrite PipelineConfig)
-- selected_documents (discover specific docs search)
+- selected_documents (restrict search to specific docs)
 - mode (which pipeline has been chosen)
 
 DO NOT contain:
-- DB session, dispatcher, audit, cancellation → vai em PipelineContext
+- DB session, dispatcher, audit, cancellation → goes in PipelineContext
 - static knobs (default models, budgets) → goes on PipelineConfig
 """
 
@@ -20,12 +20,12 @@ from typing import Any
 
 @dataclass(frozen=True, slots=True)
 class PipelineRequest:
-    """Unchangeable input of a user query.
+    """Immutable input of a user query.
 
     Attributes:
         query: current user question
         history: list [{role, content}] of previous turns
-        thread_id: thread/conversa ID
+        thread_id: thread/conversation ID
         user_id: User ID (multitenant)
         folder_id: optional filter by document folder
         selected_document_ids: optional filter by specific docs
@@ -33,7 +33,7 @@ class PipelineRequest:
         request_id: Single request ID (come from FastAPI middleware)
         overrides: request-specific knobs (model_override,
                    top_k_override, system_prompt_override, etc).
-                   Sobrescrevem PipelineConfig em runtime.
+                   Override PipelineConfig at runtime.
     """
 
     query: str

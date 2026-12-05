@@ -85,7 +85,7 @@ def _fetch_public_reference_metrics() -> list[dict]:
             "recall10": None,
             "map10": None,
             "mrr10": None,
-            "source": "BEIR dense/lexical sheet (NDCG only). MAP/MRR/Recall SciFact nao publicados nessa fonte.",
+            "source": "BEIR dense/lexical sheet (NDCG only). SciFact MAP/MRR/Recall not published in this source.",
             "url": "https://docs.google.com/spreadsheets/d/1L8aACyPaXrL8iEelJLGqlMqXKPX2oSP_R10pZoy77Ns/edit#gid=0",
         },
         "contriever_scifact": {
@@ -95,7 +95,7 @@ def _fetch_public_reference_metrics() -> list[dict]:
             "recall10": None,
             "map10": None,
             "mrr10": None,
-            "source": "BEIR dense/lexical sheet (NDCG only). MAP/MRR/Recall SciFact nao publicados nessa fonte.",
+            "source": "BEIR dense/lexical sheet (NDCG only). SciFact MAP/MRR/Recall not published in this source.",
             "url": "https://docs.google.com/spreadsheets/d/1L8aACyPaXrL8iEelJLGqlMqXKPX2oSP_R10pZoy77Ns/edit#gid=0",
         },
         "ance_scifact": {
@@ -105,7 +105,7 @@ def _fetch_public_reference_metrics() -> list[dict]:
             "recall10": None,
             "map10": None,
             "mrr10": None,
-            "source": "BEIR dense/lexical sheet (NDCG only). MAP/MRR/Recall SciFact nao publicados nessa fonte.",
+            "source": "BEIR dense/lexical sheet (NDCG only). SciFact MAP/MRR/Recall not published in this source.",
             "url": "https://docs.google.com/spreadsheets/d/1L8aACyPaXrL8iEelJLGqlMqXKPX2oSP_R10pZoy77Ns/edit#gid=0",
         },
         "e5_scifact": {
@@ -115,7 +115,7 @@ def _fetch_public_reference_metrics() -> list[dict]:
             "recall10": None,
             "map10": None,
             "mrr10": None,
-            "source": "MTEB leaderboard nao publica MAP/MRR de SciFact no mesmo formato BEIR.",
+            "source": "MTEB leaderboard does not publish SciFact MAP/MRR in the same BEIR format.",
             "url": "https://huggingface.co/spaces/mteb/leaderboard",
         },
         "bge_scifact": {
@@ -125,7 +125,7 @@ def _fetch_public_reference_metrics() -> list[dict]:
             "recall10": None,
             "map10": None,
             "mrr10": None,
-            "source": "MTEB leaderboard nao publica MAP/MRR de SciFact no mesmo formato BEIR.",
+            "source": "MTEB leaderboard does not publish SciFact MAP/MRR in the same BEIR format.",
             "url": "https://huggingface.co/spaces/mteb/leaderboard",
         },
         "cohere_scifact": {
@@ -135,7 +135,7 @@ def _fetch_public_reference_metrics() -> list[dict]:
             "recall10": None,
             "map10": None,
             "mrr10": None,
-            "source": "BEIR API examples sao scripts; nao ha tabela publica padronizada de MAP/MRR SciFact.",
+            "source": "BEIR API examples are scripts; there is no standardized public SciFact MAP/MRR table.",
             "url": "https://github.com/beir-cellar/beir/tree/main/examples/retrieval/evaluation/apis",
         },
     }

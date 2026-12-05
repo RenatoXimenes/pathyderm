@@ -2,24 +2,24 @@
 [Slice 40] Semantic Doom Loop Detector — detects repetitive thinking of LLM.
 
 Complements the Worker Doom Loop (worker_resilience.py), which only detects
-Identical `tool_name + args`. Here we detect the MENTAL loop — LLM generates
+identical `tool_name + args`. Here we detect the MENTAL loop — the LLM generates
 similar content in successive iterations.
 
-## Two layers + Jaccard similarity (tolera short paraphrase)
+## Two layers + Jaccard similarity (tolerates short paraphrase)
 
-- **Lady 1 — Consecutive**: 3 consecutive thoughts with similarity
-  ≥0.85 → break. Covers the pattern "model rewrites the same phrase 3x followed
-  trocando 1-2 palavras".
+- **Layer 1 — Consecutive**: 3 consecutive thoughts with similarity
+  ≥0.85 → break. Covers the pattern "model rewrites the same phrase 3x in a row
+  swapping 1-2 words".
 
 - **Layer 2 — Sliding window**: if ≥3 of the last 5 thoughts are
-  similar to each other (Jaccard ≥0.85) → break. Copper loop interspersed by
+  similar to each other (Jaccard ≥0.85) → break. Covers loops interspersed with
   empty answers or tool calls.
 
 Why Jaccard and not hash? Small models rarely repeat literally
-— paraphrase 1-2 words ("question" vs "original question")
+— paraphrasing 1-2 words ("question" vs "original question"); hashing
 failed in these cases (observed in thread 91aba832). Jaccard similarity ≥0.85 over
 signature of 15 initial tokens tolerates superficial variation without confusing
-com thoughts genuinamente diferentes.
+with genuinely different thoughts.
 """
 
 import logging
@@ -29,8 +29,8 @@ from typing import Any
 agent_logger = logging.getLogger("PathRAG_Agent")
 
 _WINDOW_SIZE = 5
-_WINDOW_THRESHOLD = 3  # >= 3 thoughts similares na janela → break
-_SIMILARITY_THRESHOLD = 0.85  # Jaccard ≥0.85 = "mesma thought"
+_WINDOW_THRESHOLD = 3  # >= 3 similar thoughts in the window → break
+_SIMILARITY_THRESHOLD = 0.85  # Jaccard ≥0.85 = "same thought"
 
 
 def _thought_signature(content: str) -> frozenset[str]:
@@ -86,11 +86,11 @@ def detect_semantic_doom(memory: Any, message_content: str | None) -> bool:
         memory.scratchpad["_semantic_doom_count"] = consec_count
         if consec_count == 2:
             agent_logger.warning(
-                f"[SemanticDoom] Pensamento similar consecutivo (2x): {preview_text!r}..."
+                f"[SemanticDoom] Consecutive similar thought (2x): {preview_text!r}..."
             )
         elif consec_count >= 3:
             agent_logger.error(
-                f"[SemanticDoom] Loop mental consecutivo ({consec_count}x). Forçando saída."
+                f"[SemanticDoom] Consecutive mental loop ({consec_count}x). Forcing exit."
             )
             return True
     else:
@@ -98,7 +98,7 @@ def detect_semantic_doom(memory: Any, message_content: str | None) -> bool:
 
     memory.scratchpad["_last_thought_sig"] = list(current_sig)
 
-    # Layer 2: Slider window (counts how many of the last N are similar to the current one)
+    # Layer 2: Sliding window (counts how many of the last N are similar to the current one)
     window = memory.scratchpad.get("_thought_window_sigs", [])
     window.append(list(current_sig))
     if len(window) > _WINDOW_SIZE:
@@ -114,8 +114,8 @@ def detect_semantic_doom(memory: Any, message_content: str | None) -> bool:
         )
         if similar_count >= _WINDOW_THRESHOLD:
             agent_logger.error(
-                f"[SemanticDoom/Window] {similar_count} thoughts similares nas últimas "
-                f"{len(window)} iters (Jaccard ≥{_SIMILARITY_THRESHOLD}). Forçando saída. "
+                f"[SemanticDoom/Window] {similar_count} similar thoughts in the last "
+                f"{len(window)} iters (Jaccard ≥{_SIMILARITY_THRESHOLD}). Forcing exit. "
                 f"Thought: {preview_text!r}..."
             )
             return True

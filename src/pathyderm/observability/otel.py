@@ -6,7 +6,7 @@ and session, enabling production debugging and performance analysis."
 
 Conditional activation: PATHRAG_ENABLE_TELEMETRY=1
 
-Uso:
+Usage:
     from pathyderm.observability.otel import get_tracer, trace_tool, trace_llm, trace_session
 
     tracer = get_tracer()
@@ -88,10 +88,10 @@ def get_tracer():
 
         trace.set_tracer_provider(provider)
         _tracer = trace.get_tracer("pathyderm.agent")
-        agent_logger.info("[Tracing] OpenTelemetry inicializado com sucesso")
+        agent_logger.info("[Tracing] OpenTelemetry initialized successfully")
 
     except ImportError as e:
-        agent_logger.warning(f"[Tracing] OpenTelemetry SDK não instalado: {e}")
+        agent_logger.warning(f"[Tracing] OpenTelemetry SDK not installed: {e}")
         from opentelemetry import trace
 
         _tracer = trace.get_tracer("pathyderm.noop")
@@ -150,15 +150,15 @@ def _ensure_metrics():
     meter = get_meter()
     _iterations_counter = meter.create_counter(
         "agent.iterations_total",
-        description="Total de iterações do agente",
+        description="Total agent iterations",
     )
     _tool_calls_counter = meter.create_counter(
         "agent.tool_calls_total",
-        description="Total de chamadas de ferramentas",
+        description="Total tool calls",
     )
     _response_histogram = meter.create_histogram(
         "agent.response_time_seconds",
-        description="Tempo de resposta do agente em segundos",
+        description="Agent response time in seconds",
         unit="s",
     )
 
@@ -187,14 +187,14 @@ def record_response_time(duration_s: float, namespace: str = "default"):
     _response_histogram.record(duration_s, {"namespace": namespace})
 
 
-# --- Context Managers para Spans ---
+# --- Context Managers for Spans ---
 
 
 @contextmanager
 def trace_tool(tool_name: str, args_summary: str = ""):
     """Context manager to create tool call span.
 
-    Uso:
+    Usage:
         with trace_tool("pathrag_search", "query=contrato") as span:
             result = await execute_tool(...)
             span.set_attribute("output_size", len(result))

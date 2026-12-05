@@ -100,7 +100,7 @@ class PathRAG(PathRAGIngestionMixin, PathRAGManagementMixin):
     # of set_logger running, making the logger inherit from root (usually ERROR
     # when running via test_qa_accuracy). Result: no INFO wrote
     # on PathRAG.log during benchmark. Override via PathRAG(log_level=...)
-    # se quiser silenciar.
+    # to silence it.
     log_level: int | str = field(default=logging.DEBUG)
 
     chunk_token_size: int = 600

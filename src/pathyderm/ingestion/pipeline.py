@@ -317,12 +317,12 @@ class PathRAGIngestionMixin:
                 timings["chunk_overlap_token_size"] = self.chunk_overlap_token_size
                 timings["chunk_min_token_size"] = getattr(self, "chunk_min_token_size", 100)
 
-            # --- [Arquitetura 2] Fact-triples extraction (opt-in) ---
-            # KG state independent wheel (entidades/relações). Same
+            # --- [Architecture 2] Fact-triples extraction (opt-in) ---
+            # Runs independently of KG state (entities/relations). Even
             # if entity extraction failed or found nothing, triples
-            # can be extracted from chunks as direct retrieval.
-            # History bug: when maybe_new_kg=None returned early,
-            # Jumping fact-triples quietly.
+            # can be extracted from chunks for direct retrieval.
+            # Historical bug: when maybe_new_kg=None returned early,
+            # fact-triples were silently skipped.
             try:
                 _ft_enabled = bool(self.addon_params.get("fact_triples_enabled", False))
                 if _ft_enabled and inserting_chunks:
@@ -337,7 +337,7 @@ class PathRAGIngestionMixin:
             self.chunk_entity_relation_graph = maybe_new_kg
 
             # --- Automatic Deterministic Dedup (safety net) ---
-            # It only makes sense when there is KG (entidades/relações). Jump if empty.
+            # It only makes sense when there is a KG (entities/relations). Skip if empty.
             try:
                 from ..graph.resolution.entity_resolution import EntityResolutionPipeline
 

@@ -11,12 +11,12 @@ from pathyderm.schemas.llm import LLMRequest, Message, MessageRole
 
 
 def _req(**overrides):
-    defaults = dict(
-        role="synthesis",
-        setting_used="synthesis_model",
-        messages=[Message(role=MessageRole.USER, content="x")],
-        trace_id="t1",
-    )
+    defaults = {
+        "role": "synthesis",
+        "setting_used": "synthesis_model",
+        "messages": [Message(role=MessageRole.USER, content="x")],
+        "trace_id": "t1",
+    }
     defaults.update(overrides)
     return LLMRequest(**defaults)
 
@@ -36,7 +36,7 @@ def test_parse_provider_model_with_slash_in_model():
 
 
 def test_parse_provider_model_invalid():
-    with pytest.raises(ValueError, match="Formato esperado"):
+    with pytest.raises(ValueError, match="Expected format"):
         _parse_provider_model("invalido-sem-colon")
 
 
@@ -79,5 +79,5 @@ async def test_resolve_raises_when_nothing_configured(monkeypatch):
     monkeypatch.delenv("PATHYDERM_MODEL_SYNTHESIS", raising=False)
 
     req = _req()
-    with pytest.raises(ValueError, match="resolver model"):
+    with pytest.raises(ValueError, match="resolve model"):
         await resolve(req)

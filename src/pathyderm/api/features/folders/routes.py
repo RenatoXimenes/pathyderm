@@ -101,10 +101,10 @@ def update_folder(
 ):
     """Partial folder update. Used for fact_triples_enabled toggle.
 
-    Nota sobre fact_triples_enabled:
+    Note on fact_triples_enabled:
       - None = inherits from user_settings.advanced_config (system default)
       - True = extract triples during ingestion in this folder (cost +30-50%)
-      - False = never extract triples in this folder, even if the user called globally
+      - False = never extract triples in this folder, even if the user enabled it globally
     """
     folder = (
         db.query(Folder).filter(Folder.id == folder_id, Folder.user_id == current_user.id).first()
@@ -115,8 +115,8 @@ def update_folder(
     # Partial update — only apply fields that came non-None on payload
     if update.name is not None:
         folder.name = update.name
-    # Note: fact_triples_enabled=None has meaning ("herdar"), so only
-    # we update if the payload has the key (model_fields_set of pydantic v2).
+    # Note: fact_triples_enabled=None has meaning ("inherit"), so we only
+    # update if the payload has the key (model_fields_set of pydantic v2).
     if "fact_triples_enabled" in update.model_fields_set:
         folder.fact_triples_enabled = update.fact_triples_enabled
 

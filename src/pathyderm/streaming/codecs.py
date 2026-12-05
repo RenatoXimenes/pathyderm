@@ -1,15 +1,15 @@
 """
 Codecs: PipelineEvent ↔ wire format.
 
-Keeps compatible with current frontend (NDJSON with schema legacy) — none
+Stays compatible with the current frontend (NDJSON with the legacy schema) — no
 new pipeline should serialize manually. Always `to_legacy_dict(event)` →
-`to_ndjson_line(dict)` ou `to_ndjson_line(event)` direto.
+`to_ndjson_line(dict)` or `to_ndjson_line(event)` directly.
 
-When we need another Wire format (SSE structured, binary WebSocket,
+When we need another wire format (structured SSE, binary WebSocket,
 etc), we add a function here — pipelines DO NOT change.
 
 Inverse (`from_legacy_dict`) exists for `LegacyPipelineAdapter` to map events
-from legacy to new guys.
+from legacy to the new ones.
 """
 
 from __future__ import annotations
@@ -39,20 +39,20 @@ from .events import (
 # Event → legacy dict
 # ---------------------------------------------------------------------------
 def to_legacy_dict(event: PipelineEvent) -> dict[str, Any]:
-    """Convert typed event to dict legacy {type: ..., ...} that frontend awaits.
+    """Convert a typed event to the legacy dict {type: ..., ...} the frontend expects.
 
-    Compatibility map (preserve exactly not to break UI):
+    Compatibility map (preserve exactly so as not to break the UI):
     - Thinking         → {"type": "thinking", "step": {...}}
     - Status           → {"type": "meta", "data": {...}}
     - Retrieved        → {"type": "context", "data": [...]}
     - TokenDelta       → {"type": "token", "content": "..."}  (reasoning=False)
                        → {"type": "reasoning", "content": "..."}  (reasoning=True)
     - Error            → {"type": "error", "message": "..."}
-    - RawEvent         → payload tal qual
+    - RawEvent         → payload as-is
 
-    Eventos novos (Started/Evidence/ToolCall*/CitationValidated/Final) ainda
-    have no legacy representation — current frontend does not know
-    `type: pipelineEvento_em_snake_case` as a distinct prefix not to collide.
+    New events (Started/Evidence/ToolCall*/CitationValidated/Final) still
+    have no legacy representation — the current frontend does not know them.
+    They use `type: v2_<event_in_snake_case>` as a distinct prefix to avoid collisions.
     """
     if isinstance(event, Thinking):
         return {"type": "thinking", "step": event.step}
@@ -68,8 +68,8 @@ def to_legacy_dict(event: PipelineEvent) -> dict[str, Any]:
         return {"type": wire_type, "content": event.content}
 
     if isinstance(event, Error):
-        # Legacy emits with `content` in stream.py:282; we preserve this for UI
-        # current and we added redundant `message` to new customers.
+        # Legacy emits with `content` in stream.py:282; we preserve this for the
+        # current UI and add a redundant `message` for new consumers.
         d: dict[str, Any] = {
             "type": "error",
             "content": event.message,
@@ -95,8 +95,8 @@ def to_legacy_dict(event: PipelineEvent) -> dict[str, Any]:
     if isinstance(event, RawEvent):
         return dict(event.payload)
 
-    # New events — no legacy representation. Prefix "v2_" for UI to know
-    # which is new event (and ignore even support).
+    # New events — no legacy representation. Prefix "v2_" so the UI knows
+    # it is a new event (and ignores it until supported).
     if isinstance(event, Started):
         return {
             "type": "v2_started",
@@ -153,7 +153,7 @@ def to_legacy_dict(event: PipelineEvent) -> dict[str, Any]:
 # Event → NDJSON
 # ---------------------------------------------------------------------------
 def to_ndjson_line(event: PipelineEvent) -> str:
-    """Serializa event for 1 line NDJSON (UTF-8 preserved, \\n betraying).
+    """Serialize an event to 1 NDJSON line (UTF-8 preserved, trailing \\n).
 
     Same format as the `_as_event` legacy — does not break current frontend.
     """
@@ -164,12 +164,12 @@ def to_ndjson_line(event: PipelineEvent) -> str:
 # Legacy dict → Event (used by LegacyPipelineAdapter)
 # ---------------------------------------------------------------------------
 def from_legacy_dict(payload: dict[str, Any]) -> PipelineEvent:
-    """Inverse of `to_legacy_dict`: dict legacy → typed event.
+    """Inverse of `to_legacy_dict`: legacy dict → typed event.
 
-    If `type` is unknown, it returns `RawEvent(payload)` (passthrough)
-    allows `LegacyPipelineAdapter` to consummate legacy stream without
-    losing data — future bugs appear as `RawEvent` that we then mapped
-    aqui.
+    If `type` is unknown, it returns `RawEvent(payload)` (passthrough), which
+    lets `LegacyPipelineAdapter` consume a legacy stream without
+    losing data — future gaps show up as `RawEvent`, which we then map
+    here.
     """
     t = payload.get("type")
 
@@ -192,7 +192,7 @@ def from_legacy_dict(payload: dict[str, Any]) -> PipelineEvent:
         return TokenDelta(content=payload.get("content", ""), reasoning=True)
 
     if t == "error":
-        # Legacy issues `content`, new ones emit `message`. Accept both.
+        # Legacy emits `content`, new ones emit `message`. Accept both.
         msg = payload.get("message") or payload.get("content") or ""
         return Error(
             message=msg,
@@ -214,7 +214,7 @@ def from_legacy_dict(payload: dict[str, Any]) -> PipelineEvent:
 
 
 def from_legacy_ndjson_line(line: str) -> PipelineEvent:
-    """Parse 1 line NDJSON of legacy and returns typed event."""
+    """Parse 1 legacy NDJSON line and return a typed event."""
     payload = json.loads(line)
     if not isinstance(payload, dict):
         return RawEvent(payload={"raw": payload})

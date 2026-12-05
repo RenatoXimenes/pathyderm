@@ -29,11 +29,11 @@ def get_client():
     try:
         from openai import AsyncOpenAI
     except ImportError as exc:
-        raise RuntimeError("openai package não instalado. `uv add openai`") from exc
+        raise RuntimeError("openai package not installed. `uv add openai`") from exc
 
     settings = get_settings()
     if not settings.openai_api_key:
-        raise RuntimeError("OPENAI_API_KEY não setado. Defina no .env.")
+        raise RuntimeError("OPENAI_API_KEY not set. Define it in .env.")
     return AsyncOpenAI(api_key=settings.openai_api_key)
 
 

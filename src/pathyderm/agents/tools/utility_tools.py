@@ -31,10 +31,10 @@ async def _tool_record_findings(kwargs, memory=None) -> str:
         except json.JSONDecodeError:
             facts = [facts] if facts.strip() else []
     if not facts:
-        return "Nenhum fato fornecido."
+        return "No facts provided."
 
     if memory is None:
-        return "Erro interno: memória de sessão não disponível."
+        return "Internal error: session memory not available."
 
     existing = set(memory.scratchpad.get("discovered_facts", []))
     added = 0
@@ -92,7 +92,7 @@ async def _tool_record_findings(kwargs, memory=None) -> str:
         memory.scratchpad["discovered_facts"] = memory.scratchpad["discovered_facts"][-100:]
 
     total = len(memory.scratchpad["discovered_facts"])
-    agent_logger.info(f"[record_findings] +{added} fatos registrados (total: {total})")
+    agent_logger.info(f"[record_findings] +{added} facts recorded (total: {total})")
     log_citation_event(
         "record_findings_update",
         added=added,
@@ -100,7 +100,7 @@ async def _tool_record_findings(kwargs, memory=None) -> str:
         added_facts=facts,
         tracked_valid_ids=memory.scratchpad.get("valid_document_ids", []),
     )
-    return f"✅ {added} fatos registrados na memória ({total} total). Eles serão preservados mesmo que resultados de ferramentas sejam compactados."
+    return f"✅ {added} facts recorded in memory ({total} total). They will be preserved even if tool results are compacted."
 
 
 @register_tool("manage_todos")
@@ -108,7 +108,7 @@ async def _tool_manage_todos(kwargs, memory=None) -> str:
     """Runs the update of the agent task list (TodoWrite pattern)."""
     todos = kwargs.get("todos", [])
     if memory is None:
-        return "Erro: memória de sessão indisponível para gerenciamento de tarefas."
+        return "Error: session memory unavailable for task management."
 
     result = memory.update_todos(todos)
 
@@ -118,37 +118,37 @@ async def _tool_manage_todos(kwargs, memory=None) -> str:
     completed = sum(1 for t in todos if t.get("status") == "completed")
 
     agent_logger.info(
-        f"[TodoWrite] Lista atualizada: {pending} pendentes, {in_prog} em progresso, {completed} concluídos."
+        f"[TodoWrite] List updated: {pending} pending, {in_prog} in progress, {completed} completed."
     )
 
-    return f"{result} Pendentes: {pending} | Em progresso: {in_prog} | Concluídos neste turno: {completed}. Prossiga com as tarefas pendentes."
+    return f"{result} Pending: {pending} | In progress: {in_prog} | Completed this turn: {completed}. Proceed with the pending tasks."
 
 
 # Simple cache in memory with TTL 15 minutes
 _web_fetch_cache: dict[str, tuple[float, str]] = {}
-_WEB_FETCH_CACHE_TTL = 900  # 15 minutos
+_WEB_FETCH_CACHE_TTL = 900  # 15 minutes
 _WEB_FETCH_MAX_CHARS = 8000
 _WEB_FETCH_CACHE_MAX = 256  # hard cap against unlimited growth
 
 
 @register_tool("web_fetch")
 async def _tool_web_fetch(kwargs: dict) -> str:
-    """Search for content from a URL and convert to markdown."""
+    """Fetch content from a URL and convert it to markdown."""
     import time as _time
 
     url = kwargs.get("url", "").strip()
     if not url:
-        return "[Erro] URL não fornecida."
+        return "[Error] URL not provided."
 
     if not url.startswith(("http://", "https://")):
-        return f"[Erro] URL inválida: '{url}'. Use formato completo (https://...)."
+        return f"[Error] Invalid URL: '{url}'. Use the full format (https://...)."
 
     # Check cache
     now = _time.time()
     if url in _web_fetch_cache:
         cached_time, cached_content = _web_fetch_cache[url]
         if now - cached_time < _WEB_FETCH_CACHE_TTL:
-            agent_logger.info(f"[web_fetch] Cache hit para {url}")
+            agent_logger.info(f"[web_fetch] Cache hit for {url}")
             return cached_content
 
     try:
@@ -164,15 +164,15 @@ async def _tool_web_fetch(kwargs: dict) -> str:
         async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
             async with session.get(url) as response:
                 if response.status != 200:
-                    return f"[Erro] HTTP {response.status} ao acessar {url}"
+                    return f"[Error] HTTP {response.status} when accessing {url}"
 
                 content_type = response.headers.get("Content-Type", "")
                 if "text/html" not in content_type and "application/xhtml" not in content_type:
-                    return f"[Erro] Tipo de conteúdo não suportado: {content_type}"
+                    return f"[Error] Unsupported content type: {content_type}"
 
                 html = await response.text(errors="replace")
 
-        # Converte HTML → Markdown
+        # Convert HTML → Markdown
         converter = html2text.HTML2Text()
         converter.ignore_links = False
         converter.ignore_images = True
@@ -181,20 +181,20 @@ async def _tool_web_fetch(kwargs: dict) -> str:
 
         markdown = converter.handle(html)
 
-        # Trunca if too long
+        # Truncate if too long
         if len(markdown) > _WEB_FETCH_MAX_CHARS:
             markdown = markdown[:_WEB_FETCH_MAX_CHARS]
-            markdown += "\n\n[...conteúdo truncado]"
+            markdown += "\n\n[...content truncated]"
 
         # Tag as external source
         result = (
-            f"[⚠️ FONTE EXTERNA - não-verificável pelo RAG]\n"
+            f"[⚠️ EXTERNAL SOURCE - not verifiable by the RAG]\n"
             f"URL: {url}\n"
             f"---\n"
             f"{markdown}\n"
             f"---\n"
-            f"[AVISO: Este conteúdo é externo. NÃO use [E0] para citá-lo. "
-            f"Se precisar referenciar, use [web:{url}]]"
+            f"[WARNING: This content is external. DO NOT use [E0] to cite it. "
+            f"If you need to reference it, use [web:{url}]]"
         )
 
         # Cleans expired cache entries (lazy cleanup) before inserting
@@ -208,14 +208,14 @@ async def _tool_web_fetch(kwargs: dict) -> str:
 
         _web_fetch_cache[url] = (now, result)
 
-        agent_logger.info(f"[web_fetch] Sucesso: {url} → {len(markdown)} chars")
+        agent_logger.info(f"[web_fetch] Success: {url} → {len(markdown)} chars")
         return result
 
     except ImportError:
-        return "[Erro] Dependências não instaladas: pip install aiohttp html2text"
+        return "[Error] Dependencies not installed: pip install aiohttp html2text"
     except Exception as e:
-        agent_logger.warning(f"[web_fetch] Falha ao buscar {url}: {e}")
-        return f"[Erro] Falha ao buscar URL: {e!s}"
+        agent_logger.warning(f"[web_fetch] Failed to fetch {url}: {e}")
+        return f"[Error] Failed to fetch URL: {e!s}"
 
 
 @register_tool("intuition_exploration")
@@ -225,9 +225,9 @@ async def _tool_intuition_exploration(kwargs, global_config) -> str:
 
     topic = kwargs.get("topic", "")
     if not topic.strip():
-        return "Erro: topic é obrigatório para explorar."
+        return "Error: topic is required for exploration."
 
-    agent_logger.info(f"[intuition_exploration] Explorando conceito: {topic}")
+    agent_logger.info(f"[intuition_exploration] Exploring concept: {topic}")
 
     # Model resolution from Settings only (no hardcoded fallbacks)
     addon = global_config.get("addon_params", {})
@@ -237,7 +237,7 @@ async def _tool_intuition_exploration(kwargs, global_config) -> str:
         or global_config.get("llm_model_name")
     )
     if not model_str:
-        return "Erro: Nenhum modelo configurado nas Settings."
+        return "Error: No model configured in Settings."
 
     pvd = "openai"
     distill_model = model_str
@@ -287,25 +287,25 @@ async def _tool_intuition_exploration(kwargs, global_config) -> str:
             client = _get_openai_async_client(api_key=api_key_val or "local", base_url=base_url_val)
 
         system_prompt = (
-            "Você é a Intuição Racional (HyDE) de uma IA investigadora de documentos.\n"
-            "Sua função é quebrar o 'Gap Semântico'. O agente chamou você com uma dúvida."
-            "Freqüentemente, os documentos contêm jargões técnicos, burocráticos ou muito diretos, em vez dos conceitos guarda-chuva ou abstratos informados no Tópico.\n"
-            "Dado o tópico fornecido pela IA investigadora:\n"
-            "1. Crie uma hipótese rápida (2 ou 3 frases) de como a resposta poderia estar registrada em um documento do mundo real em um ambiente corporativo ou técnico.\n"
-            "2. Forneça uma 'Bag of Words': Liste palavras exatas, jargões cruciais, sinônimos, nomes hipotéticos de documentos ou termos correlatos fortes que seriam essenciais para achar esse trecho via busca léxica.\n"
-            "Entregue diretamente a resposta, de forma limpa e direta em markdown sem introduções."
+            "You are the Rational Intuition (HyDE) of a document-investigating AI.\n"
+            "Your role is to break the 'Semantic Gap'. The agent called you with a question."
+            "Frequently, documents contain technical, bureaucratic or very direct jargon, instead of the umbrella or abstract concepts given in the Topic.\n"
+            "Given the topic provided by the investigating AI:\n"
+            "1. Create a quick hypothesis (2 or 3 sentences) of how the answer could be recorded in a real-world document in a corporate or technical setting.\n"
+            "2. Provide a 'Bag of Words': List exact words, crucial jargon, synonyms, hypothetical document names or strong related terms that would be essential to find this excerpt via lexical search.\n"
+            "Deliver the answer directly, in a clean and direct way in markdown without introductions."
         )
 
         resp = await client.chat.completions.create(
             model=distill_model,
             messages=[
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": f"Tópico ou dúvida da investigação atual: {topic}"},
+                {"role": "user", "content": f"Topic or question of the current investigation: {topic}"},
             ],
             temperature=0.8,
             max_tokens=600,
         )
         hypos = resp.choices[0].message.content
-        return f"\n[RACIOCÍNIO INTUITIVO - HyDE]\n{hypos}\n\n-> ALERTA: As informações acima vieram puramente da *sua inteligência artificial latente*, NÃO foram extraídas de nenhum documento do banco. Use os valiosos jargões, ganchos e blocos de termos que você acabou de gerar para alimentar e refinar seu próximo `keyword_search` estruturado ou `grep_search_db`, garantindo que não perca os documentos por questões de lacuna semântica.\n"
+        return f"\n[INTUITIVE REASONING - HyDE]\n{hypos}\n\n-> ALERT: The information above came purely from *your latent artificial intelligence*, it was NOT extracted from any document in the database. Use the valuable jargon, hooks and term blocks you just generated to feed and refine your next structured `keyword_search` or `grep_search_db`, making sure you do not miss documents due to semantic gap issues.\n"
     except Exception as e:
-        return f"[Erro na exploração intuitiva: {e!s}]"
+        return f"[Error in intuitive exploration: {e!s}]"

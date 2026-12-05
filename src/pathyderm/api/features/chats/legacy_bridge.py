@@ -59,7 +59,7 @@ async def kg_query_stream_via_registry(
     async for event in pipeline.run(request, config, context):
         # Started/Final are Lifecycle of Pipeline Contract — Current Frontend
         # does not know "v2_started"/"v2_final" and does not need to. Filter keeps
-        # wire 100% compat com legacy direto.
+        # wire 100% compatible with calling legacy directly.
         if isinstance(event, (Started, Final)):
             continue
         yield to_ndjson_line(event)

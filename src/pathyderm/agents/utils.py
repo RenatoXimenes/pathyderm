@@ -9,25 +9,25 @@ from pathyderm.lib.utils import logger as agent_logger
 
 # Mapping of technical names → Friendly names for the frontend
 _FRIENDLY_TOOL_NAMES = {
-    "pathrag_search": "Busca Estruturada (Grafo + Vetor)",
-    "rag_search": "Busca Rápida (Vetor + Texto)",
-    "keyword_search": "Busca Exata (Palavra-Chave)",
-    "exact_search": "Busca de Trecho Exato na Íntegra",
-    "grep_search_db": "Scan Refinado (Expressão Regular)",
-    "read_document": "Leitura Completa de Documento",
-    "read_chunk_detail": "Inspeção Minuciosa de Trecho",
-    "list_documents": "Mapeamento do Repositório (Listagem)",
-    "locate_section": "Mapeamento de Índice/Seções",
-    "inspect_document": "Navegação Topológica",
-    "distill_context": "Refinamento Semântico de Contexto",
-    "sql_query": "Consulta Direta aos Metadados (SQL)",
-    "spawn_worker": "Delegação (Invocando Especialista)",
-    "submit_answer": "Síntese e Resposta Final",
-    "submit_worker": "Relatório do Sub-Agente",
-    "manage_todos": "Atualização do Cronograma",
-    "search_worker": "Agente Coletor Otimizado",
-    "run_python": "Sandbox (Análise de Dados / Python)",
-    "record_findings": "Registro de Fatos",
+    "pathrag_search": "Structured Search (Graph + Vector)",
+    "rag_search": "Quick Search (Vector + Text)",
+    "keyword_search": "Exact Search (Keyword)",
+    "exact_search": "Full Exact Excerpt Search",
+    "grep_search_db": "Refined Scan (Regular Expression)",
+    "read_document": "Full Document Reading",
+    "read_chunk_detail": "Detailed Excerpt Inspection",
+    "list_documents": "Repository Mapping (Listing)",
+    "locate_section": "Index/Section Mapping",
+    "inspect_document": "Topological Navigation",
+    "distill_context": "Semantic Context Refinement",
+    "sql_query": "Direct Metadata Query (SQL)",
+    "spawn_worker": "Delegation (Invoking Specialist)",
+    "submit_answer": "Synthesis and Final Answer",
+    "submit_worker": "Sub-Agent Report",
+    "manage_todos": "Schedule Update",
+    "search_worker": "Optimized Collector Agent",
+    "run_python": "Sandbox (Data Analysis / Python)",
+    "record_findings": "Fact Recording",
 }
 
 
@@ -54,7 +54,7 @@ _RETRY_DELAY_TEXT_RE = re.compile(
     re.IGNORECASE,
 )
 # Internal reasoning patterns leaking as an answer
-# (Devil's Advocate, validation phases, agent meta-ration)
+# (Devil's Advocate, validation phases, agent meta-reasoning)
 _INTERNAL_REASONING_PATTERNS = re.compile(
     r"(?:"
     r"FASE_DE_REFUTA[ÇC][ÃA]O"
@@ -89,7 +89,7 @@ def _is_garbage_text(text: str) -> bool:
     if _TOOL_CALL_PATTERN.search(clean_text):
         return True
 
-    # Texts that begin purely with intentions ("Go", "Necessa", etc.)
+    # Texts that begin purely with intentions ("Vou", "Necessito", etc.)
     if _THINKING_PATTERN.match(clean_text):
         return True
 
@@ -98,7 +98,7 @@ def _is_garbage_text(text: str) -> bool:
     if _INTERNAL_REASONING_PATTERNS.search(clean_text[:300]):
         return True
 
-    # Heuristic: if the clean text ends explicitly indicating that goes buscar/verificar something
+    # Heuristic: if the clean text ends explicitly stating that it will search/check something
     # (common when the LLM forgets the tool call and writes intention as plain text)
     if re.search(
         r"(?:vou verificar|vou realizar|vou buscar|preciso confirmar|procurar por|aguardo o retorno|farei uma busca)\b[^.!?]*$",
@@ -111,7 +111,7 @@ def _is_garbage_text(text: str) -> bool:
 
 
 # Patterns that mark the beginning of the "real answer" within mixed text
-# (ration + response). Strip captures everything from the marketer.
+# (reasoning + response). Strip captures everything from the marker.
 _ANSWER_SECTION_MARKERS = re.compile(
     r"(?:^|\n)\s*(?:"
     r"\*{0,2}Resposta\s+Final\s*[:：]\*{0,2}"
@@ -127,13 +127,13 @@ _ANSWER_SECTION_MARKERS = re.compile(
 def _strip_reasoning_preamble(text: str) -> str:
     """Removes internal agent reasoning when mixed with real response.
 
-    Small models (4B) often write Devil's reasoning
-    Advocate as direct text followed by "Final Answer:" with the answer
+    Small models (4B) often write Devil's Advocate reasoning
+    as direct text followed by "Resposta Final:" with the answer.
     This function detects this pattern and extracts only the useful part.
 
-    If you do not find a response section marker, check if the text
-    starts with internal reasoning patterns and, if so, returns empty string
-    for recovery_handler to fall on RAG Fallback.
+    If no answer section marker is found, check whether the text
+    starts with internal reasoning patterns and, if so, return an empty string
+    so recovery_handler falls back to the RAG Fallback.
 
     Returns the clean text (can be empty string if everything was reasoning).
     """
@@ -461,7 +461,7 @@ def _extract_answer_from_leaked_text(raw_text: str) -> dict | None:
       3. submit_answer\n{...} (bare tool name + JSON)
       4. JSON block with "answer" field loose in text
       5. submit_answer( answer="...", citations=[], confidence=0.8 ) (Python function-call style)
-    Returns dict with {answer, citations, confidence} or None if you haven't detected leak.
+    Returns dict with {answer, citations, confidence} or None if no leak was detected.
     """
     import json as _json
 
@@ -636,30 +636,30 @@ def _protect_tool_invariants(messages: list[dict], max_chars: int = 90000) -> li
 
     if start_index > 1:
         agent_logger.info(
-            f"Proteção de contexto ativada: Histórico cortado no índice {start_index} para evitar estouro de tokens ({current_chars} chars previstos), mantendo os tool calls intactos."
+            f"Context protection activated: History cut at index {start_index} to avoid token overflow ({current_chars} chars projected), keeping tool calls intact."
         )
         return [
             system_prompt,
             {
                 "role": "user",
-                "content": "[AVISO DO SISTEMA: Interações anteriores omitidas por limite de memória. Seus fatos descobertos estão garantidos no Scratchpad do system prompt acima. Continue sua investigação a partir daqui.]",
+                "content": "[SYSTEM NOTICE: Previous interactions omitted due to memory limit. Your discovered facts are preserved in the system prompt Scratchpad above. Continue your investigation from here.]",
             },
         ] + messages[start_index:]
 
     return messages
 
 
-# --- MICROCOMPACT V2 UNIFICADO (Nanobot/Hermes pattern) ---
+# --- UNIFIED MICROCOMPACT V2 (Nanobot/Hermes pattern) ---
 _COMPACTABLE_TOOLS = frozenset(
     {
-        "pathrag_search",  # XML chunk results - largest consumer, vital compact the old
+        "pathrag_search",  # XML chunk results - largest consumer, vital to compact old ones
         "rag_search",  # Hybrid/Vector results
         "keyword_search",  # Textual matches — already absorbed
-        "exact_search",  # Accurate Search — Already Absorbed
+        "exact_search",  # Exact Search — already absorbed
         "grep_search_db",  # Regex matches — already absorbed
         "list_documents",  # Structural listing — disposable
-        "inspect_document",  # Headings/navegação — disposable
-        "read_chunk_detail",  # Point reading — Disposable
+        "inspect_document",  # Headings/navigation — disposable
+        "read_chunk_detail",  # Targeted reading — disposable
         "read_document",  # Full reading — large but re-readable
         "sql_query",  # Numerical results — already processed
         "manage_todos",  # Task Status — Disposable
@@ -668,7 +668,7 @@ _COMPACTABLE_TOOLS = frozenset(
         "search_worker",  # Extraction Search — Disposable
     }
 )
-# Microcompact v2: constantes (Nanobot pattern)
+# Microcompact v2: constants (Nanobot pattern)
 _MICROCOMPACT_KEEP_RECENT = 6  # Number of recent tool results kept intact
 _MICROCOMPACT_MIN_CHARS = 300  # Only compact if content > N chars
 
@@ -677,15 +677,15 @@ def _extract_tool_meta(tool_name: str, content: str) -> str:
     """Extracts meta-information from the result of a tool for the rich placeholder.
 
     Instead of generic "[Output removed]", it generates an information one-liner:
-    "query='term fetched', 3 returned documents, 8.500 chars"
+    "query='searched term', 3 documents returned, 8,500 chars"
 
-    This allows the model to know WHAT has already been sought without rereading the content,
+    This allows the model to know WHAT has already been searched without rereading the content,
     preventing duplicate searches (Hermes Structured Compaction pattern).
     """
     chars = len(content)
 
     if tool_name in ("rag_search", "pathrag_search", "keyword_search", "exact_search"):
-        # Extract content query ( XML or JSON standard)
+        # Extract query from content (XML or JSON format)
         q_match = re.search(r'query["\s:=]+["\']?([^"\'<\n]{3,80})', content[:500])
         query_info = f"query='{q_match.group(1).strip()[:60]}'" if q_match else ""
         # Count returned documents
@@ -696,15 +696,15 @@ def _extract_tool_meta(tool_name: str, content: str) -> str:
             doc_ids = re.findall(r"\[E(\d+)\]", content)
         id_suffix = f" (IDs: {', '.join(doc_ids[:8])})" if doc_ids else ""
         if doc_count:
-            return f"{query_info}, {doc_count} documentos retornados{id_suffix}, {chars:,} chars"
+            return f"{query_info}, {doc_count} documents returned{id_suffix}, {chars:,} chars"
         # Count generic matches
         match_count = content.count("\n") + 1
-        return f"{query_info}, ~{match_count} resultados, {chars:,} chars"
+        return f"{query_info}, ~{match_count} results, {chars:,} chars"
 
     elif tool_name == "read_document":
         doc_id_match = re.search(r'(?:document_id|id)["\s:=]+["\']?(\w+)', content[:200])
         doc_id = doc_id_match.group(1) if doc_id_match else "?"
-        return f"doc_id={doc_id}, {chars:,} chars lidos"
+        return f"doc_id={doc_id}, {chars:,} chars read"
 
     elif tool_name == "read_chunk_detail":
         chunk_match = re.search(r'chunk[_\s]?id["\s:=]+["\']?(\w+)', content[:200])
@@ -723,7 +723,7 @@ def _extract_tool_meta(tool_name: str, content: str) -> str:
         pattern_match = re.search(r'(?:regex|pattern)["\s:=]+["\']?(.{3,40})', content[:300])
         pattern = pattern_match.group(1).strip("\"'") if pattern_match else ""
         match_count = content.count("\n")
-        return f"pattern='{pattern[:30]}', ~{match_count} linhas, {chars:,} chars"
+        return f"pattern='{pattern[:30]}', ~{match_count} lines, {chars:,} chars"
 
     elif tool_name == "sql_query":
         sql_match = re.search(r"(?:SELECT|INSERT|UPDATE)\s+.{5,60}", content[:300], re.IGNORECASE)
@@ -732,10 +732,10 @@ def _extract_tool_meta(tool_name: str, content: str) -> str:
 
     elif tool_name == "list_documents":
         doc_count = content.count("id_doc:") + content.count('"id"')
-        return f"{doc_count} documentos listados, {chars:,} chars"
+        return f"{doc_count} documents listed, {chars:,} chars"
 
     elif tool_name in ("inspect_document", "locate_section"):
-        return f"navegação/headings, {chars:,} chars"
+        return f"navigation/headings, {chars:,} chars"
 
     # Generic Fallback
     return f"{chars:,} chars"
@@ -744,16 +744,16 @@ def _extract_tool_meta(tool_name: str, content: str) -> str:
 def _microcompact(messages: list[dict]) -> list[dict]:
     """Nanobot-style microcompact: replaces old tool results with rich one-liners.
 
-    Algoritmo:
+    Algorithm:
     1. Identifies all role="tool" messages with name in _COMPACTABLE_TOOLS
     2. Keep the latest _MICROCOMPACT_KEEP_RECENT intact
     3. Replace the old with placeholder with preserved meta-information
 
     Characteristics:
     - DO NOT use LLM — it is pure string manipulation, O(n) and zero cost
-    - DO NOT muta messages original — create a milky copy (only if there is something to compact)
-    - Preserve tool_call_id and name (evita orphan tool_result errors)
-    - Placeholder RICO: "[pathrag_search: Query='X', 3 docs, 8500 chars — omitted]"
+    - DOES NOT mutate the original messages — creates a lazy copy (only if there is something to compact)
+    - Preserves tool_call_id and name (avoids orphan tool_result errors)
+    - RICH placeholder: "[pathrag_search: Query='X', 3 docs, 8500 chars — omitted]"
       instead of the generic "[Output removed]", preventing duplicate searches
     """
     # Collects contents of all compactable tools
@@ -784,12 +784,12 @@ def _microcompact(messages: list[dict]) -> list[dict]:
         if not isinstance(content, str) or len(content) < _MICROCOMPACT_MIN_CHARS:
             continue
         # Already compacted?
-        if content.startswith("[") and "omitido" in content[:80]:
+        if content.startswith("[") and "omitted" in content[:80]:
             continue
 
         tool_name = msg.get("name", "tool")
         meta = _extract_tool_meta(tool_name, content)
-        placeholder = f"[{tool_name}: {meta} — resultado omitido do contexto]"
+        placeholder = f"[{tool_name}: {meta} — result omitted from context]"
 
         if updated is None:
             updated = [dict(m) for m in messages]
@@ -805,9 +805,9 @@ def _microcompact(messages: list[dict]) -> list[dict]:
 
     if compacted_count > 0:
         agent_logger.info(
-            f"[MicroCompact v2] {compacted_count} tool results compactados com placeholders ricos. "
-            f"~{tokens_freed:,} tokens liberados. "
-            f"{len(compactable_indices) - len(stale_indices)} resultados recentes preservados intactos."
+            f"[MicroCompact v2] {compacted_count} tool results compacted with rich placeholders. "
+            f"~{tokens_freed:,} tokens freed. "
+            f"{len(compactable_indices) - len(stale_indices)} recent results preserved intact."
         )
 
     return updated if updated is not None else messages
@@ -838,7 +838,7 @@ def _prune_old_tool_outputs(
             continue
         content = str(msg.get("content", ""))
         # Skip already compressed by _microcompact
-        if content.startswith("[") and "omitido" in content[:80]:
+        if content.startswith("[") and "omitted" in content[:80]:
             continue
         est_tokens = len(content) // 4
         tool_indices.append((i, est_tokens, tool_name))
@@ -859,15 +859,15 @@ def _prune_old_tool_outputs(
             "role": "tool",
             "tool_call_id": messages[idx].get("tool_call_id", ""),
             "name": tool_name,
-            "content": f"[Output podado] [{tool_name}: {meta} — resultado omitido (overflow guard)]",
+            "content": f"[Output pruned] [{tool_name}: {meta} — result omitted (overflow guard)]",
         }
         tokens_to_prune -= est_tokens
         pruned_count += 1
 
     if pruned_count > 0:
         agent_logger.info(
-            f"[OverflowGuard] {pruned_count} tool outputs podados por token budget. "
-            f"Tokens liberados: ~{tool_token_total - max_tool_tokens:,}."
+            f"[OverflowGuard] {pruned_count} tool outputs pruned by token budget. "
+            f"Tokens freed: ~{tool_token_total - max_tool_tokens:,}."
         )
 
     return messages

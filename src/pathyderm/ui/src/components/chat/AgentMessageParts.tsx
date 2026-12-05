@@ -650,7 +650,7 @@ export const AgentMessagePart: React.FC<PartProps> = (props) => {
     const { part, isSessionThinking, isLast } = props;
 
     if (part.type === 'reasoning') {
-        const isLLMThought = part.id?.startsWith('agent_thought_') || part.tool === 'Pensamento da IA';
+        const isLLMThought = part.id?.startsWith('agent_thought_') || (part.tool === 'AI Reasoning' || part.tool === 'Pensamento da IA');
 
         if (isLLMThought) {
             return <ThinkingBlock text={part.text} isStreaming={isLast} isLast={isLast} title="Reason for the AI" isSessionThinking={isSessionThinking} />;

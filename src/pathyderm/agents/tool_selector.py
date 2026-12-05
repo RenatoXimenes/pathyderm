@@ -9,17 +9,17 @@ Apply three layers:
    (must be delegated to spawn_worker)
 3. Conditional injection of WEB_FETCH_SCHEMA
 4. Shield in danger zone (iteration >= max_iterations - 1): reduces to
-   submit_answer/manage_todos and injects neutral Portuguese completion prompt
-   (evita safety filters from Gemma with terms like "CRITICAL")
+   submit_answer/manage_todos and injects a neutral completion prompt
+   (avoids Gemma safety filters with terms like "CRITICAL")
 
-Regra de tool_choice:
+tool_choice rule:
 - Default "auto"
-- iteration >= 2 and no real tools used → "required" (evita model
-  escrever tool call como texto)
+- iteration >= 2 and no real tools used → "required" (prevents the model
+  from writing tool calls as text)
 - Shield: Always "auto" (Gemini/Google does not support mode=ANY forced)
 
-In-place Mutation: if shield shoots, append completion message in
-`messages`. Retorna (active_tools, tool_choice).
+In-place Mutation: if the shield fires, appends a completion message to
+`messages`. Returns (active_tools, tool_choice).
 """
 
 import logging
@@ -87,7 +87,7 @@ def select_tools_and_choice(
     if iteration >= max_iterations - 1 and not memory.scratchpad.get("shield_activated"):
         memory.scratchpad["shield_activated"] = True
         agent_logger.warning(
-            f"Iteração {iteration} atingiu zona de perigo. Acionando Blindagem de Redirecionamento (Submit-Only)."
+            f"Iteration {iteration} reached the danger zone. Triggering Redirection Shield (Submit-Only)."
         )
         active_tools = [
             t
@@ -100,11 +100,11 @@ def select_tools_and_choice(
             {
                 "role": "user",
                 "content": (
-                    "Você atingiu o limite de iterações disponíveis. "
-                    "Por favor, finalize sua investigação agora usando a ferramenta 'submit_answer' "
-                    "com base nas informações já coletadas no seu Scratchpad. "
-                    "Se não encontrou dados suficientes, informe isso claramente na resposta "
-                    "e indique baixa confiança. Ferramentas de busca não estão mais disponíveis nesta rodada."
+                    "You have reached the limit of available iterations. "
+                    "Please finish your investigation now using the 'submit_answer' tool "
+                    "based on the information already collected in your Scratchpad. "
+                    "If you did not find enough data, state this clearly in the answer "
+                    "and indicate low confidence. Search tools are no longer available in this round."
                 ),
             }
         )

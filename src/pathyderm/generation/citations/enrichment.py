@@ -145,7 +145,7 @@ def _strip_orphan_citation_blocks(text: str) -> str:
         `\\n\\n"[id_doc:doc-197|pag:5|ln:118-145]"`
     — quotes/backticks/blockquote markers wrapping nothing but a tag.
 
-    Markdown blockquotes with literal text (e.g. `> "trecho real" [id_doc:X]`)
+    Markdown blockquotes with literal text (e.g. `> "real excerpt" [id_doc:X]`)
     are preserved; only blocks where the citation is the *entire* substantive
     content of the paragraph are removed.
     """

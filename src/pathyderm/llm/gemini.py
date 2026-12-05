@@ -80,7 +80,7 @@ def _normalize_project_id(value) -> str | None:
 def _resolve_effective_model(model: str) -> str:
     if not isinstance(model, str) or not model.strip():
         raise ValueError(
-            "O modelo Gemini deve ser definido explicitamente. Nenhum fallback automático é aplicado."
+            "The Gemini model must be set explicitly. No automatic fallback is applied."
         )
     cleaned = model.strip()
     if "/" in cleaned:
@@ -95,7 +95,7 @@ def _validate_code_assist_model(model: str) -> None:
         return
     supported = ", ".join(sorted(GEMINI_CODE_ASSIST_SUPPORTED_MODELS))
     raise ValueError(
-        f"O modelo '{model}' não está disponível no Gemini OAuth (Code Assist). Modelos suportados: {supported}."
+        f"Model '{model}' is not available on Gemini OAuth (Code Assist). Supported models: {supported}."
     )
 
 

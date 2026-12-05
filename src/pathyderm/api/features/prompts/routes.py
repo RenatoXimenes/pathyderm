@@ -769,7 +769,7 @@ async def generate_document(
         new_doc_id = copied_file.get("id")
 
         # Get destination folder name (optional for return if possible)
-        folder_name = "Raiz"
+        folder_name = "Root"
         if request.folderId:
             try:
                 folder = drive_service.files().get(fileId=request.folderId, fields="name").execute()
@@ -778,7 +778,7 @@ async def generate_document(
                 logger.warning(f"Could not get folder name: {e}")
 
         # Download the document only once to map all variables and conditions
-        logger.info(f"Analisando texto do documento {new_doc_id}")
+        logger.info(f"Analyzing text of document {new_doc_id}")
         doc = docs_service.documents().get(documentId=new_doc_id).execute()
 
         text_pieces = []
@@ -867,7 +867,7 @@ async def generate_document(
                 ).execute()
 
         # 3. Process Conditional Logic [[IF:VAR]] ... [[/IF:VAR]]
-        logger.info(f"Processando lógicas condicionais no documento {new_doc_id}")
+        logger.info(f"Processing conditional logic in document {new_doc_id}")
 
         # IMPORTANT: We need to download the document AGAIN here because the replaceAllText
         # above changed document size and original character indexes
@@ -985,7 +985,7 @@ async def generate_document(
 
         return {
             "status": "success",
-            "message": "Documento criado com sucesso",
+            "message": "Document created successfully",
             "docId": new_doc_id,
             "docUrl": doc_url,
             "folderName": folder_name,
@@ -1236,7 +1236,7 @@ async def import_variables(
 
         return {
             "success": True,
-            "message": f"Importadas {created_count} novas variáveis",
+            "message": f"Imported {created_count} new variables",
             "total_found": len(variables),
             "imported_count": created_count,
             "variables": variables,

@@ -4,14 +4,14 @@
 Executed when `submit_answer_found == True`, BEFORE `break` exits
 action loop. Responsible for:
 
-1. EventBus: issues `pre_submit` with answer/citations/confidence/valid_doc_ids
-   (observers downstream reagem — p.ex. UI trace, analytics).
+1. EventBus: emits `pre_submit` with answer/citations/confidence/valid_doc_ids
+   (downstream observers react — e.g. UI trace, analytics).
 2. SessionPersistence: `mark_completed(thread_uuid)` — closes session.
 3. AutoMemory (Claude Code pattern): persists facts discovered and valid IDs
-   within the scope of `namespace` for inheritance between sessions
+   within the scope of `namespace` for inheritance between sessions. Strips
    `[E0]`, `[id_doc:...]`, `[filename (doc-XXXX)]` BEFORE recording — these
    tags are session-scoped and corrupt future sessions if they leak.
-4. Filters integrated-only IDs (parsing noise) before persisting.
+4. Filters integer-only IDs (parsing noise) before persisting.
 
 Best-effort: failures in any step log warning but do not block the
 flow (the answer has already been accepted by the user).
@@ -35,7 +35,7 @@ async def finalize_submit_success(
     thread_uuid: str,
     namespace: str,
 ) -> None:
-    """Emite pre_submit + mark_completed + save_namespace_memory. Best-effort."""
+    """Emit pre_submit + mark_completed + save_namespace_memory. Best-effort."""
     if event_bus:
         event_bus.emit(
             "pre_submit",
@@ -53,7 +53,7 @@ async def finalize_submit_success(
     try:
         await asyncio.to_thread(session_persistence.mark_completed, thread_uuid)
     except Exception as _e:
-        agent_logger.warning(f"[SessionPersistence] mark_completed falhou: {_e}")
+        agent_logger.warning(f"[SessionPersistence] mark_completed failed: {_e}")
 
     # AutoMemory: persists in namespace even if mark_completed fails
     try:
@@ -78,7 +78,7 @@ async def finalize_submit_success(
                 ids_to_save,
             )
             agent_logger.info(
-                f"[AutoMemory] {len(facts_to_save)} fatos e {len(ids_to_save)} IDs persistidos no namespace '{namespace}'"
+                f"[AutoMemory] {len(facts_to_save)} facts and {len(ids_to_save)} IDs persisted in namespace '{namespace}'"
             )
     except Exception as _e:
-        agent_logger.warning(f"[AutoMemory] Falha ao salvar namespace memory: {_e}")
+        agent_logger.warning(f"[AutoMemory] Failed to save namespace memory: {_e}")

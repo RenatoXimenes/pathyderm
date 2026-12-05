@@ -35,7 +35,7 @@ interface RetrievalInfoTooltipProps {
 
 // Friendly names for category labels
 const CATEGORY_LABELS: Record<string, string> = {
-    llm_call: 'LLM Orquestrador',
+    llm_call: 'LLM Orchestrator',
     worker_llm_call: 'LLM Sub-Agent',
     fast_llm_call: 'Single-Call Generation',
     distill_worker: 'Context Distillation (Layer 3)',
@@ -56,8 +56,10 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 // Agent badge colors
 const AGENT_COLORS: Record<string, { bg: string; text: string; border: string }> = {
+    'Orchestrator': { bg: 'bg-blue-50 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-300', border: 'border-blue-200 dark:border-blue-800' },
     'Orquestrador': { bg: 'bg-blue-50 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-300', border: 'border-blue-200 dark:border-blue-800' },
-    'Sub-Agente': { bg: 'bg-violet-50 dark:bg-violet-900/30', text: 'text-violet-700 dark:text-violet-300', border: 'border-violet-200 dark:border-violet-800' },
+    'Sub-Agent': { bg: 'bg-violet-50 dark:bg-violet-900/30', text: 'text-violet-700 dark:text-violet-300', border: 'border-violet-200 dark:border-violet-800' },
+    'Layer 3': { bg: 'bg-amber-50 dark:bg-amber-900/30', text: 'text-amber-700 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800' },
     'Camada 3': { bg: 'bg-amber-50 dark:bg-amber-900/30', text: 'text-amber-700 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800' },
 };
 
@@ -100,9 +102,9 @@ const SpanDetail: React.FC<{ span: ProfilerSpan; index: number; maxDuration: num
     const ToolIcon = getToolIcon(span.tool);
     const hasDetails = span.system_prompt || span.user_prompt || span.full_response || span.input_full || span.output_full;
 
-    const barColor = span.agent.includes('Orquestrador')
+    const barColor = (span.agent.includes('Orchestrator') || span.agent.includes('Orquestrador'))
         ? 'bg-blue-500'
-        : span.agent.includes('Sub-Agente')
+        : span.agent.includes('Sub-Agent')
             ? 'bg-violet-500'
             : 'bg-amber-500';
 
@@ -235,9 +237,9 @@ const TempoView: React.FC<{
 }> = ({ stepTimings, engineTrace, profiler, categoryBreakdown }) => {
     const stepEntries = useMemo(() => {
         if (!stepTimings) return [];
-        const total = Number(stepTimings['Tempo Total'] || 0);
+        const total = Number(stepTimings['Total Time'] || stepTimings['Tempo Total'] || 0);
         return Object.entries(stepTimings)
-            .filter(([k]) => k !== 'Tempo Total')
+            .filter(([k]) => k !== 'Total Time' && k !== 'Tempo Total')
             .map(([label, secs]) => ({
                 label,
                 seconds: Number(secs) || 0,
@@ -266,7 +268,7 @@ const TempoView: React.FC<{
             .sort((a, b) => b.ms - a.ms);
     }, [engineTrace]);
 
-    const stepTotal = Number(stepTimings?.['Tempo Total'] ?? 0);
+    const stepTotal = Number(stepTimings?.['Total Time'] ?? stepTimings?.['Tempo Total'] ?? 0);
     const profilerTotal = profiler?.total_elapsed_s ?? null;
 
     const hasAny = stepEntries.length > 0 || engineEntries.length > 0 || profiler;
@@ -693,7 +695,7 @@ const RetrievalInfoTooltip: React.FC<RetrievalInfoTooltipProps> = ({ retrievalMe
                                         const triplesCount = Array.isArray(retrievalMeta?.debug?.fact_triples)
                                             ? retrievalMeta.debug.fact_triples.length
                                             : 0;
-                                        const tempoTotal = retrievalMeta?.step_timings?.['Tempo Total']
+                                        const tempoTotal = (retrievalMeta?.step_timings?.['Total Time'] ?? retrievalMeta?.step_timings?.['Tempo Total'])
                                             ?? retrievalMeta?.profiler?.total_elapsed_s
                                             ?? null;
                                         return (

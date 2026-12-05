@@ -1,13 +1,13 @@
 """
 Typed error codes for `Error` events issued by pipelines.
 
-Instead of scattered ad-hoc strings, all errores issued by pipeline layer
-use constants from here. Allows filtros/agregações in logs/audit without string
-fragile matching.
+Instead of scattered ad-hoc strings, all errors issued by the pipeline layer
+use constants from here. Allows filtering/aggregation in logs/audit without
+fragile string matching.
 
 Convention:
 - Prefix `cancelled` → request cancelled (HTTP disconnect/timeout)
-- Prefixo `config_*`  → setup/contexto faltando
+- Prefix `config_*`  → missing setup/context
 - `provider_*` Prefix → LLM provider error (network, 401, etc.)
 - Prefix `parse_*` → response parsing error
 - Prefix `legacy_*` → error coming from legacy path (via adapter)
@@ -20,45 +20,45 @@ from typing import Final
 
 # Cancellation
 CANCELLED: Final[str] = "cancelled"
-"""Request foi cancelada via context.cancel_token."""
+"""Request was cancelled via context.cancel_token."""
 
 TIMEOUT: Final[str] = "timeout"
-"""Request excedeu budget de tempo configurado."""
+"""Request exceeded the configured time budget."""
 
 # Config / setup
 CONFIG_ERROR: Final[str] = "config_error"
-"""Configuração faltando ou inválida (resources, settings, secrets)."""
+"""Missing or invalid configuration (resources, settings, secrets)."""
 
 CONFIG_MISSING_RESOURCE: Final[str] = "config_missing_resource"
-"""Recurso esperado em context.resources não foi injetado."""
+"""Expected resource in context.resources was not injected."""
 
 # Provider / LLM
 PROVIDER_ERROR: Final[str] = "provider_error"
-"""Erro genérico do LLM provider (network, 5xx, etc)."""
+"""Generic LLM provider error (network, 5xx, etc)."""
 
 PROVIDER_AUTH_ERROR: Final[str] = "provider_auth_error"
-"""401/403 do provider — credenciais inválidas/ausentes."""
+"""401/403 from the provider — invalid/missing credentials."""
 
 PROVIDER_RATE_LIMIT: Final[str] = "provider_rate_limit"
-"""429 do provider — rate limit hit."""
+"""429 from the provider — rate limit hit."""
 
 PROVIDER_QUOTA_EXCEEDED: Final[str] = "provider_quota_exceeded"
-"""Cota/budget do provider excedido."""
+"""Provider quota/budget exceeded."""
 
 # Parse / response
 PARSE_ERROR: Final[str] = "parse_error"
-"""Resposta do provider veio mal formatada (JSON inválido, etc)."""
+"""Provider response was malformed (invalid JSON, etc)."""
 
 # Legacy bridge
 LEGACY_EXCEPTION: Final[str] = "legacy_exception"
-"""Exception não capturada vinda do caminho legacy (kg_query_stream)."""
+"""Uncaught exception coming from the legacy path (kg_query_stream)."""
 
 # Validation
 VALIDATION_NO_EVIDENCE: Final[str] = "validation_no_evidence"
-"""Synthesis sem evidências suficientes pra responder."""
+"""Synthesis lacks enough evidence to answer."""
 
 VALIDATION_NO_CITATIONS: Final[str] = "validation_no_citations"
-"""Resposta sem citations válidas após validator."""
+"""Answer has no valid citations after the validator."""
 
 
 # Set of all codes — useful for validation in tests
