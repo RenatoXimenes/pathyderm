@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  python:
+    name: Python (lint + typecheck + unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Sync deps (locked)
+        run: uv sync --extra dev --locked
+
+      - name: Lint (ruff check)
+        run: uv run ruff check src tests
+
+      - name: Format check (ruff format)
+        run: uv run ruff format --check src tests
+
+      - name: Type check (pyright)
+        run: uv run pyright
+
+      - name: Import linter (architectural dependency rules)
+        run: uv run lint-imports
+        continue-on-error: true   # Keep reporting while dependency rules are being adopted.
+
+      - name: Smoke import test
+        run: |
+          uv run python -c "import pathyderm; print('OK:', pathyderm.__file__)"
+          uv run python -c "import pathyderm.lib.prompts; print('lib OK')"
+          uv run python -c "import pathyderm.cli; print('cli OK')"
+          uv run python -m compileall -q src
+
+      - name: Unit tests
+        run: uv run --locked --extra dev pytest tests/unit -v --tb=short
+
+  frontend:
+    name: Frontend (build + lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ hashFiles('src/pathyderm/ui/package.json') != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: src/pathyderm/ui/package-lock.json
+
+      - name: Install
+        run: npm ci --legacy-peer-deps
+        working-directory: src/pathyderm/ui
+
+      - name: Build
+        run: npm run build
+        working-directory: src/pathyderm/ui
+
+  guard:
+    name: Guards (no large files, no secrets, no junk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Reject large files (>5MB) added in this commit
+        run: |
+          changed=$(git diff --name-only HEAD~1 HEAD || git ls-files)
+          for f in $changed; do
+            if [[ -f "$f" ]] && [[ $(stat -c%s "$f") -gt 5242880 ]]; then
+              echo "::error file=$f::File exceeds 5 MB ($(stat -c%s $f) bytes)"
+              exit 1
+            fi
+          done
+
+      - name: Reject node_modules / build artifacts
+        run: |
+          if git ls-files | grep -E "(^|/)(node_modules|build|dist|__pycache__|\.pyc$|\.log$)" | head -1; then
+            echo "::error::Generated files are tracked"
+            git ls-files | grep -E "(^|/)(node_modules|build|dist|__pycache__|\.pyc$|\.log$)"
+            exit 1
+          fi

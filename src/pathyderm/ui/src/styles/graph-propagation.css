@@ -1,0 +1,173 @@
+/* ═══════════════════════════════════════════════════════
+   PathRAG Graph Propagation Animation Styles
+   ═══════════════════════════════════════════════════════ */
+
+/* ── Seed Node Pulse ── */
+@keyframes seedPulse {
+    0% {
+        r: 12;
+        opacity: 0.7;
+    }
+
+    100% {
+        r: 40;
+        opacity: 0;
+    }
+}
+
+/* ── Edge Drawing ── */
+@keyframes edgeDraw {
+    from {
+        stroke-dashoffset: 1000;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+/* ── CSS Classes ── */
+.propagation-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ffffff;
+    border-radius: 8px;
+}
+
+.propagation-svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* ── Controls Bar ── */
+.propagation-controls {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    padding: 6px 14px;
+    border-radius: 10px;
+    border: 1px solid #e4e4e7;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    z-index: 20;
+}
+
+.propagation-controls button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: none;
+    background: #f4f4f5;
+    color: #52525b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.propagation-controls button:hover {
+    background: #e0eaff;
+    color: #3b55e0;
+}
+
+.propagation-controls button.active {
+    background: #e0eaff;
+    color: #3b55e0;
+}
+
+.propagation-controls .speed-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 70px;
+    height: 3px;
+    border-radius: 2px;
+    background: #e4e4e7;
+    outline: none;
+}
+
+.propagation-controls .speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #3b55e0;
+    cursor: pointer;
+    border: 2px solid #fff;
+    box-shadow: none;
+}
+
+/* ── Phase Label ── */
+.phase-label {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    padding: 5px 14px;
+    border-radius: 6px;
+    border: 1px solid #e4e4e7;
+    color: #3044c4;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    z-index: 20;
+    white-space: nowrap;
+    box-shadow: none;
+}
+
+/* ── Legend ── */
+.propagation-legend {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #e4e4e7;
+    z-index: 20;
+    font-size: 10px;
+    color: #52525b;
+    box-shadow: none;
+}
+
+.propagation-legend .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.propagation-legend .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.propagation-legend .legend-line {
+    width: 16px;
+    height: 2.5px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.propagation-legend .legend-line-dashed {
+    width: 16px;
+    height: 0;
+    border-top: 2px dashed #d75656;
+    flex-shrink: 0;
+    opacity: 0.5;
+}

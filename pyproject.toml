@@ -1,0 +1,179 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pathyderm"
+version = "0.2.0"
+description = "Pathyderm: RAG platform with multiple retrieval algorithms (PathRAG, naive vector, BM25, hybrid graph)"
+authors = [{name = "Renato Ximenes", email = "renatoximenesss@users.noreply.github.com"}]
+readme = "README.md"
+requires-python = ">=3.12"
+license = {text = "Apache-2.0"}
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    # Web framework
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "orjson",
+    # ORM + DB
+    "sqlalchemy",
+    "alembic",
+    "psycopg[binary]",
+    "pgvector",
+    # Validation/config
+    "pydantic",
+    "pydantic-settings",
+    "python-dotenv",
+    # Auth
+    "PyJWT",
+    "passlib[bcrypt]",
+    "email-validator",
+    "python-jose[cryptography]",
+    # LLM providers
+    "openai",
+    "tiktoken",
+    "google-genai",
+    "google-auth",
+    "google-auth-oauthlib",
+    "google-auth-httplib2",
+    "google-api-python-client",
+    # Retrieval / graph
+    "numpy",
+    "networkx",
+    "nano-vectordb",
+    # Document processing
+    "beautifulsoup4",
+    "pypdf2",
+    "pdfplumber",
+    "pymupdf",
+    "pdf2image",
+    "docx2txt",
+    "python-pptx",
+    "openpyxl",
+    "easyocr",
+    "striprtf",
+    "odfpy",
+    "ebooklib",
+    "docling",
+    "rapidocr-onnxruntime",
+    "markdown-it-py",
+    # Utilities
+    "tenacity",
+    "aiohttp",
+    "tqdm",
+    "transformers",
+    "pyspellchecker",
+    # CLI
+    "typer",
+]
+
+[project.urls]
+Homepage = "https://github.com/RenatoXimenes/pathyderm"
+Repository = "https://github.com/RenatoXimenes/pathyderm"
+Issues = "https://github.com/RenatoXimenes/pathyderm/issues"
+
+[project.optional-dependencies]
+benchmark = ["datasets"]
+dev = [
+    # Testing
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "httpx",
+    "requests",
+    # Lint + format + types
+    "ruff",
+    "pyright",
+    "import-linter",
+    # Pre-commit
+    "pre-commit",
+]
+
+[project.scripts]
+pathyderm = "pathyderm.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# ---------------------------------------------------------------------------
+# pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["src"]
+testpaths = ["tests/unit"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+]
+markers = [
+    "unit: fast unit tests (no I/O)",
+    "integration: needs postgres+pgvector",
+    "e2e: end-to-end tests via API",
+    "slow: tests that take >5s",
+]
+
+# ---------------------------------------------------------------------------
+# ruff (lint + format)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [
+    "db/alembic/versions",     # generated migrations
+    "build",
+    "dist",
+    "*.egg-info",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific
+]
+ignore = [
+    "E501",  # line too long (handled by formatter)
+    "B008",  # function calls in default arguments (FastAPI Depends)
+    "SIM108", # ternary
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]  # assert False ok in tests
+"db/alembic/**" = ["E402", "F401"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ---------------------------------------------------------------------------
+# pyright (type check)
+# ---------------------------------------------------------------------------
+[tool.pyright]
+include = ["src/pathyderm"]
+exclude = [
+    "**/__pycache__",
+    "**/node_modules",
+    "db/alembic/versions",
+]
+typeCheckingMode = "basic"
+pythonVersion = "3.12"
+reportMissingImports = "warning"
+reportMissingTypeStubs = false

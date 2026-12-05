@@ -1,0 +1,51 @@
+services:
+  app:
+    build:
+      context: .
+      target: api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-pathyderm}:${POSTGRES_PASSWORD:-local-dev-password}@postgres:5432/${POSTGRES_DB:-pathyderm_dev}}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:${UI_PORT:-3000}}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:${API_PORT:-8000}/auth/google/callback}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - app-data:/app/data
+      - app-uploads:/app/uploads
+
+  web:
+    build:
+      context: .
+      target: web
+    depends_on:
+      app:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "127.0.0.1:${UI_PORT:-3000}:8080"
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      # These defaults are for local development only.
+      POSTGRES_USER: ${POSTGRES_USER:-pathyderm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-password}
+      POSTGRES_DB: ${POSTGRES_DB:-pathyderm_dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  app-data:
+  app-uploads:
+  postgres-data:

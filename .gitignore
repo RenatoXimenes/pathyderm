@@ -1,0 +1,262 @@
+# =============================================================================
+# Pathyderm — .gitignore agressivo
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Python
+# -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+/lib/
+/lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+*.manifest
+*.spec
+pip-log.txt
+pip-delete-this-directory.txt
+
+# -----------------------------------------------------------------------------
+# Virtualenvs (ALL — only use .venv/)
+# -----------------------------------------------------------------------------
+.venv/
+.venv-*/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+
+# -----------------------------------------------------------------------------
+# Test / coverage
+# -----------------------------------------------------------------------------
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+cover/
+
+# -----------------------------------------------------------------------------
+# Lint / type / format caches
+# -----------------------------------------------------------------------------
+.ruff_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+
+# -----------------------------------------------------------------------------
+# Node / frontend
+# -----------------------------------------------------------------------------
+node_modules/
+apps/web/node_modules/
+apps/web/build/
+apps/web/dist/
+apps/web/.next/
+apps/web/.cache/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Root level front trash (must all be in apps/web/)
+/package.json
+/package-lock.json
+/yarn.lock
+
+# -----------------------------------------------------------------------------
+# IDE / editor
+# -----------------------------------------------------------------------------
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+*.swo
+.DS_Store
+
+# -----------------------------------------------------------------------------
+# Secrets — NUNCA commitar
+# -----------------------------------------------------------------------------
+.env
+.env.local
+.env.*.local
+credentials.env
+ultra_credentials.json
+*.pem
+*.key
+*.crt
+.npmrc
+
+# -----------------------------------------------------------------------------
+# Reference subprojects (moved to ~/refs/pathrag-references/)
+# -----------------------------------------------------------------------------
+outros_repositorios/
+antigravity-awesome-skills/
+chatbots-pathrag/
+scratch_gemini_auth/
+servers/
+.gemini/
+.gemini_scratch/
+.opencode/
+.opencode-server/
+.opencode_sandbox/
+.opencode-Bun/
+.agent/
+.claude/
+.npmrc
+
+# -----------------------------------------------------------------------------
+# Logs (all)
+# -----------------------------------------------------------------------------
+*.log
+log_*.txt
+log_dump*.txt
+logs/
+trace_*.jsonl
+trace_*.txt
+trace_dump.txt
+
+# -----------------------------------------------------------------------------
+# Reports/outputs (gitignored — generated, unversioned)
+# -----------------------------------------------------------------------------
+relatorio_*.json
+benchmarks/reports/
+benchmark/qa_report_*.md
+benchmark/qa_report_*_logs/
+benchmark/qa_report_*.json
+benchmark/runs/
+benchmark/academic/ultradomain/*.jsonl
+benchmark/academic/ultradomain/extracted/
+benchmark/academic/traces.jsonl
+reports/
+trace_dump.txt
+archive/
+
+# -----------------------------------------------------------------------------
+# External / vendor (do not version — non-core local resources)
+# -----------------------------------------------------------------------------
+vendor/references/
+vendor/third_party/
+vendor/servers/
+vendor/workspace/
+
+# -----------------------------------------------------------------------------
+# Date / uploads (do not version)
+# -----------------------------------------------------------------------------
+data/
+uploads/
+src/uploads/
+pathrag_chunks/
+pathyderm_chunks/
+.git_llm/
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-journal
+
+# -----------------------------------------------------------------------------
+# Docker volumes locais
+# -----------------------------------------------------------------------------
+docker/volumes/
+postgres-data/
+
+# -----------------------------------------------------------------------------
+# Notas WIP / scratch
+# -----------------------------------------------------------------------------
+notas.txt
+notas-*.txt
+notas_*.md
+scratch/
+tmp/
+test_output.log
+debug_output.txt
+
+# -----------------------------------------------------------------------------
+# Build artifacts gerais
+# -----------------------------------------------------------------------------
+*.bak
+*.orig
+*.rej
+
+# -----------------------------------------------------------------------------
+# Sphinx docs
+# -----------------------------------------------------------------------------
+docs/_build/
+
+# -----------------------------------------------------------------------------
+# Cython
+# -----------------------------------------------------------------------------
+cython_debug/
+
+# -----------------------------------------------------------------------------
+# Jupyter
+# -----------------------------------------------------------------------------
+.ipynb_checkpoints
+profile_default/
+ipython_config.py
+
+# -----------------------------------------------------------------------------
+# pdm
+# -----------------------------------------------------------------------------
+.pdm.toml
+.pdm-python
+.pdm-build/
+__pypackages__/
+
+# -----------------------------------------------------------------------------
+# Misc
+# -----------------------------------------------------------------------------
+celerybeat-schedule
+celerybeat.pid
+*.sage.py
+.spyderproject
+.spyproject
+.ropeproject
+/site
+.pypirc
+
+# --- Open-source hardening (added for public release) ---
+.env*
+!.env.example
+!test.env.example
+credentials.env
+uploads/
+data/
+vendor/
+*.db-wal
+*.db-shm
+logs/
+reports/
+__pycache__/
+.venv/
+*.pid
+
+# Local demo / launch material (not part of the project)
+demo-transcript.md
+launch/

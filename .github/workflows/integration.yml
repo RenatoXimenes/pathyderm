@@ -1,0 +1,71 @@
+name: Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/pathyderm/db/**"
+      - "db/**"
+      - "tests/integration/**"
+      - "tests/e2e/**"
+      - "pyproject.toml"
+      - "uv.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Postgres + pgvector + Alembic + integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: pathyderm
+          POSTGRES_PASSWORD: pathyderm
+          POSTGRES_DB: pathyderm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql+psycopg://pathyderm:pathyderm@localhost:5432/pathyderm_test
+      PATHYDERM_ENV: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.12
+
+      - name: Sync deps
+        run: uv sync --extra dev --locked
+
+      - name: Alembic upgrade head
+        run: uv run alembic -c db/alembic.ini upgrade head
+
+      - name: App import smoke test (real entry point)
+        run: uv run python -c "from pathyderm.main import app; print('app OK')"
+
+      - name: Alembic downgrade test (downgrade -1 then upgrade head)
+        # Ensures that every new migration is reversible
+        run: |
+          uv run alembic -c db/alembic.ini downgrade -1
+          uv run alembic -c db/alembic.ini upgrade head
+
+      - name: Integration tests
+        run: uv run --locked --extra dev pytest tests/integration tests/e2e -v --tb=short

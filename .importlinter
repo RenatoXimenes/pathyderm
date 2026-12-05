@@ -1,0 +1,83 @@
+[importlinter]
+root_package = pathyderm
+
+# ----------------------------------------------------------------------------
+# Contrato 1: schemas/ é puro (não importa nada do projeto)
+# ----------------------------------------------------------------------------
+[importlinter:contract:schemas_is_pure]
+name = schemas é puro (só tipos)
+type = forbidden
+source_modules =
+    pathyderm.schemas
+forbidden_modules =
+    pathyderm.agents
+    pathyderm.generation
+    pathyderm.retrieval
+    pathyderm.kg
+    pathyderm.llm
+    pathyderm.api
+    pathyderm.cli
+    pathyderm.ingestion
+    pathyderm.observability
+    pathyderm.config
+    pathyderm.db
+
+# ----------------------------------------------------------------------------
+# Contrato 2: dependências da infraestrutura LLM
+# ----------------------------------------------------------------------------
+[importlinter:contract:llm_is_infra]
+name = llm é infra (só importa schemas/observability/config)
+type = forbidden
+source_modules =
+    pathyderm.llm
+forbidden_modules =
+    pathyderm.agents
+    pathyderm.generation
+    pathyderm.retrieval
+    pathyderm.kg
+    pathyderm.api
+    pathyderm.cli
+    pathyderm.ingestion
+
+# ----------------------------------------------------------------------------
+# Contrato 4: kg → db/schemas
+# ----------------------------------------------------------------------------
+[importlinter:contract:kg_layer]
+name = kg pode importar db/schemas/observability
+type = forbidden
+source_modules =
+    pathyderm.kg
+forbidden_modules =
+    pathyderm.agents
+    pathyderm.generation
+    pathyderm.retrieval
+    pathyderm.api
+    pathyderm.cli
+    pathyderm.ingestion
+
+# ----------------------------------------------------------------------------
+# Contrato 5: retrieval → não importa de generation/agents/api
+# ----------------------------------------------------------------------------
+[importlinter:contract:retrieval_layer]
+name = retrieval só importa kg/db/llm/schemas
+type = forbidden
+source_modules =
+    pathyderm.retrieval
+forbidden_modules =
+    pathyderm.agents
+    pathyderm.generation
+    pathyderm.api
+    pathyderm.cli
+
+# ----------------------------------------------------------------------------
+# Contrato 6: generation → não importa de agents/api/cli
+# ----------------------------------------------------------------------------
+[importlinter:contract:generation_layer]
+name = generation pode importar retrieval/kg/db/llm/schemas
+type = forbidden
+source_modules =
+    pathyderm.generation
+forbidden_modules =
+    pathyderm.agents
+    pathyderm.api
+    pathyderm.cli

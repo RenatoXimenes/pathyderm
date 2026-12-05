@@ -1,0 +1,311 @@
+:root {
+  /* Fonts */
+  --font-family-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-family-mono: "IBM Plex Mono", monospace;
+
+  /* Font Sizes */
+  --font-size-small: 13px;
+  --font-size-base: 14px;
+  --font-size-large: 16px;
+  --font-size-x-large: 20px;
+
+  /* Spacing */
+  --spacing: 0.25rem;
+
+  /* Colors (Smoke - Grayscale) */
+  --smoke-dark-1: #131010;
+  --smoke-dark-2: #1b1818;
+  --smoke-dark-3: #252121;
+  --smoke-dark-4: #2d2828;
+  --smoke-dark-5: #343030;
+  --smoke-dark-6: #3e3939;
+  --smoke-dark-7: #4b4646;
+  --smoke-dark-8: #645f5f;
+  --smoke-dark-9: #716c6b;
+  --smoke-dark-10: #7f7979;
+  --smoke-dark-11: #b7b1b1;
+  --smoke-dark-12: #f1ecec;
+
+  --smoke-light-1: #fdfcfc;
+  --smoke-light-2: #f9f8f8;
+  --smoke-light-3: #f1f0f0;
+  --smoke-light-4: #e9e8e8;
+  --smoke-light-5: #e2e0e0;
+  --smoke-light-6: #dad9d9;
+  --smoke-light-7: #cfcecd;
+  --smoke-light-8: #bcbbbb;
+  --smoke-light-9: #8e8b8b;
+  --smoke-light-10: #848181;
+  --smoke-light-11: #656363;
+  --smoke-light-12: #211e1e;
+
+  /* Colors (Cobalt - Blue) */
+  --cobalt-light-1: #fcfdff;
+  --cobalt-light-2: #f5faff;
+  --cobalt-light-3: #eaf2ff;
+  --cobalt-light-4: #daeaff;
+  --cobalt-light-5: #c8e0ff;
+  --cobalt-light-6: #b4d2ff;
+  --cobalt-light-7: #98bfff;
+  --cobalt-light-9: #034cff;
+  --cobalt-light-10: #0443de;
+  --cobalt-light-11: #1251ec; 
+
+  /* Semantic Variables (Light Mode Default) */
+  --background-base: #f8f7f7;
+  --background-weak: var(--smoke-light-3);
+  --background-strong: var(--smoke-light-1);
+  --background-stronger: #fcfcfc;
+  
+  --surface-base: rgba(37, 0, 0, 0.03); /* smoke-light-alpha-2 approx */
+  --surface-raised-base: rgba(85, 0, 0, 0.01); /* smoke-light-alpha-1 approx */
+  --surface-weak: rgba(17, 0, 0, 0.06); /* smoke-light-alpha-3 */
+  
+  --input-base: var(--smoke-light-1);
+  --input-hover: var(--smoke-light-2);
+  --input-active: var(--cobalt-light-1);
+  
+  --text-base: var(--smoke-light-11);
+  --text-weak: var(--smoke-light-9);
+  --text-strong: var(--smoke-light-12);
+  
+  --border-base: rgba(11, 6, 0, 0.2);
+  --border-weak: rgba(17, 0, 0, 0.12);
+  
+  --icon-base: var(--smoke-light-9);
+  --icon-hover: var(--smoke-light-11);
+  
+  /* Syntax Highlighting */
+  --syntax-comment: var(--text-weak);
+  --syntax-keyword: var(--text-weak);
+  --syntax-string: #006656;
+  --syntax-variable: var(--text-strong);
+  
+  /* Markdown */
+  --markdown-code-block: #1a1a1a;
+  --markdown-text: #1a1a1a;
+}
+
+/* Dark Mode Overrides */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background-base: var(--smoke-dark-1);
+    --background-weak: #1c1717;
+    --background-strong: #151313;
+    --background-stronger: #191515;
+
+    --text-base: var(--smoke-dark-alpha-11);
+    --text-weak: var(--smoke-dark-alpha-9);
+    --text-strong: var(--smoke-dark-alpha-12);
+    
+    --surface-base: var(--smoke-dark-alpha-2);
+    --surface-raised-base: var(--smoke-dark-alpha-3);
+    
+    --input-base: var(--smoke-dark-2);
+    
+    --icon-base: var(--smoke-dark-9);
+    
+    --markdown-text: #eeeeee;
+    --markdown-code-block: #eeeeee;
+  }
+}
+
+/* Component Specific: Session Turn */
+.session-turn {
+  --session-turn-sticky-height: 0px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+}
+
+.session-turn-content {
+  flex-grow: 1;
+  width: 100%;
+  overflow-y: auto;
+}
+
+.session-turn-message-container {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px; 
+}
+
+.session-turn-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: var(--background-stronger);
+  /* padding-bottom: 12px; */
+  border-bottom: 1px solid transparent; /* Transition hook */
+}
+
+/* Response Trigger (The "Thinking" button) */
+.session-turn-response-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--text-weak);
+  font-size: var(--font-size-small);
+}
+
+.session-turn-response-trigger:hover {
+  color: var(--text-base);
+}
+
+/* Collapsible Content (Steps) */
+.session-turn-collapsible-content {
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border-base);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Message Part */
+.message-part-tool {
+  border: 1px solid var(--border-weak);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-base);
+}
+
+.message-part-tool-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface-raised-base);
+  border-bottom: 1px solid var(--border-weak);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.message-part-tool-content {
+  padding: 12px;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-small);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.message-part-reasoning {
+  font-style: italic;
+  color: var(--text-weak);
+  padding: 8px 0;
+  border-left: 2px solid var(--border-weak);
+  padding-left: 12px;
+}
+
+/* Agentic Futuristic Transitions */
+@keyframes agentSlideFadeIn {
+  0% { 
+    opacity: 0; 
+    transform: translateY(12px) scale(0.97); 
+    filter: blur(5px); 
+  }
+  100% { 
+    opacity: 1; 
+    transform: translateY(0) scale(1); 
+    filter: blur(0); 
+  }
+}
+
+@keyframes agentPulseGlow {
+  0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5); }
+  70% { box-shadow: 0 0 15px 5px rgba(59, 130, 246, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+}
+
+.animate-step-in {
+  animation: agentSlideFadeIn 0.5s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+.animate-pulse-glow {
+  animation: agentPulseGlow 2s infinite;
+}
+
+/* ================================================================
+   REASONING PANEL — Clean Minimal Design
+   ================================================================ */
+
+/* Entry animation for reasoning items */
+@keyframes reasonSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-reason-in {
+  animation: reasonSlideIn 0.35s ease-out forwards;
+}
+
+/* Streaming typing cursor */
+@keyframes blinkCursor {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.reasoning-streaming .reasoning-text-content > *:last-child::after,
+.reasoning-streaming > *:last-child::after {
+  content: '▊';
+  display: inline;
+  color: rgba(59, 130, 246, 0.6);
+  font-size: 0.85em;
+  animation: blinkCursor 0.8s steps(1) infinite;
+  margin-left: 1px;
+  vertical-align: baseline;
+}
+
+.reasoning-text-block {
+  padding-left: 4px;
+}
+
+.reasoning-text-content {
+  position: relative;
+}
+
+/* Tool running pulse */
+@keyframes toolRunPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.reasoning-tool-running {
+  animation: toolRunPulse 2s ease-in-out infinite;
+}
+
+/* Custom scrollbar for reasoning panel */
+.reasoning-scroll-panel::-webkit-scrollbar {
+  width: 4px;
+}
+
+.reasoning-scroll-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.reasoning-scroll-panel::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 4px;
+}
+
+.reasoning-scroll-panel::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+.reasoning-scroll-panel {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+
