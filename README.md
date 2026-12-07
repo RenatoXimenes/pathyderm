@@ -3,6 +3,9 @@
 [![CI](https://github.com/RenatoXimenes/pathyderm/actions/workflows/ci.yml/badge.svg)](https://github.com/RenatoXimenes/pathyderm/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
+[![Docker Compose](https://img.shields.io/badge/docker%20compose-up-2496ED)](docker-compose.yml)
+
+[![Pathyderm demo — PathRAG follows a graph path across documents to answer with citations](assets/demo/pathyderm-demo-preview.gif)](assets/demo/pathyderm-demo-v7.mp4)
 
 [README em português](README.pt-BR.md) · [Primeiros passos em português](docs/getting-started.pt-BR.md)
 
