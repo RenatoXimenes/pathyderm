@@ -21,6 +21,13 @@ The public benchmark harness lets you evaluate retrieval and answer quality
 with a recorded configuration. The project is in early access. [Research
 references](docs/references.md) · [Benchmark guide](benchmark/README.md)
 
+## Demo
+
+A 3-minute silent walkthrough of Pathyderm: upload the sample documents, ask a
+question that spans multiple sources, and review the cited answer.
+
+[▶ Watch the demo video (MP4, 29 MB)](assets/demo/pathyderm-demo-v7.mp4)
+
 ## Quickstart
 
 Install Docker with the Compose plugin. From a terminal:
